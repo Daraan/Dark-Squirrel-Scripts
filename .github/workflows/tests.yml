@@ -1,0 +1,43 @@
+# Offline test suites. None of these is the engine; DromEd stays the final check.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Both harnesses skip the build when their sq binary already exists.
+      - name: Cache dstest sq
+        uses: actions/cache@v6
+        with:
+          path: tools/dstest/.build/sq
+          key: dstest-sq-${{ runner.os }}-${{ hashFiles('tools/dstest/get_sq.sh') }}
+
+      - name: Cache sqtest sq
+        uses: actions/cache@v6
+        with:
+          path: tools/sqtest/build/sq
+          key: sqtest-sq-${{ runner.os }}-${{ hashFiles('tools/sqtest/build_sq.sh') }}
+
+      - name: Python (MCP bridge protocol + client)
+        run: python3 -m unittest discover -s tests -t .
+
+      # Later steps run even if an earlier suite failed, so every suite reports.
+      - name: dstest (DScript against the mock engine)
+        if: ${{ !cancelled() }}
+        run: bash tools/dstest/run_tests.sh
+
+      - name: sqtest (File&Blob byte logic)
+        if: ${{ !cancelled() }}
+        run: bash tools/sqtest/build_sq.sh && bash tools/sqtest/run.sh
+
+      # Census only: --base compares raw bracket counts (strings and comments
+      # included), which reports false drift across a multi-commit PR.
+      - name: Encoding census
+        if: ${{ !cancelled() }}
+        run: python3 tools/check_files.py
