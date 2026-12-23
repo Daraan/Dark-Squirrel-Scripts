@@ -12,7 +12,7 @@ DTest("DCopyPropertyTrap copies a property to ScriptParams targets", function ()
 	AssertEq(Property.Get(tgt, "RenderAlpha"), 0.5)
 })
 
-DTest("DCopyPropertyTrap: Source/[me] redirect (T-29 eats the first + entry)", function () {
+DTest("DCopyPropertyTrap: Source/[me] redirect copies every + entry (T-29)", function () {
 	local src = World.NewObj("Marker", "PropDonor")
 	local trap = World.NewObj("Marker")
 	Property.SetSimple(src, "RenderAlpha", 0.25)
@@ -23,9 +23,7 @@ DTest("DCopyPropertyTrap: Source/[me] redirect (T-29 eats the first + entry)", f
 	World.AddScript(trap, "DCopyPropertyTrap")
 	World.Send(0, trap, "TurnOn")
 	World.Pump()
-	// the + operator loses its first element (T-29): RenderAlpha never arrives.
-	// When T-29 is fixed, assert 0.25 here too.
-	AssertEq(Property.Get(trap, "RenderAlpha"), 0, "T-29 got fixed? assert 0.25")
+	AssertEq(Property.Get(trap, "RenderAlpha"), 0.25, "first + entry must not be dropped")
 	AssertEq(Property.Get(trap, "Scale"), 2)
 })
 
