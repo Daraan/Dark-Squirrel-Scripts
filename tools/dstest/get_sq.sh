@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build a vanilla Squirrel 3.2 interpreter into tools/dstest/.build/ (gitignored).
+# Build a vanilla Squirrel 3.2 interpreter (pinned to tag v3.2, same as tools/sqtest/build_sq.sh) into tools/dstest/.build/ (gitignored).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 BUILD="$HERE/.build"
@@ -16,7 +16,7 @@ done
 mkdir -p "$BUILD"
 SRC="$BUILD/squirrel-src"
 if [ ! -d "$SRC" ]; then
-	git clone --depth 1 https://github.com/albertodemichelis/squirrel.git "$SRC"
+	git clone --depth 1 --branch v3.2 https://github.com/albertodemichelis/squirrel.git "$SRC"
 fi
 make -C "$SRC" sq32 >/dev/null 2>&1 || make -C "$SRC" >/dev/null
 cp "$SRC/bin/sq" "$BUILD/sq"
