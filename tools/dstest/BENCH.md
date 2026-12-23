@@ -150,3 +150,43 @@ What the numbers say:
   O(n log n) string build that is then discarded — ~3x a plain scan.
 - `dblob("…")` built from a string pays an interpreted per-byte `writen` and then scans
   again, although the constructor already held the string.
+
+### After — commit `a334efc` (lane C), 3 runs
+
+Steady state: `bench_fileio.nut` now runs each path twice before timing (see "one-off costs").
+The machine was busier than for the baseline: in interleaved old/new runs the unchanged cold
+rows (`dblob(str)…`, `dCSV`) came out equal, both ~20 % above the baseline table.
+
+| Path | µs/eval run 1 / 2 / 3 | before | opens/eval |
+|---|---:|---:|---:|
+| `>` getParam, key at end, 1 KB | 10.0 / 12.1 / 10.3 | 145.7 | 1 |
+| `>` getParam, key at start, 1 KB | 10.5 / 13.8 / 11.9 | 26.0 | 1 |
+| `>` getParam2 line form, 1 KB | 15.9 / 19.4 / 14.2 | 109.6 | 1 |
+| `>` getParam after offset key, 1 KB | 19.0 / 22.5 / 13.2 | 372.6 | 1 |
+| `>` getParam, key at end, 8 KB | 10.0 / 21.1 / 13.0 | 810.6 | 1 |
+| `>` getParam, key at start, 8 KB | 10.4 / 14.9 / 26.2 | 26.5 | 1 |
+| `>` getParam2 line form, 8 KB | 15.4 / 11.7 / 12.0 | 768.8 | 1 |
+| `>` getParam after offset key, 8 KB | 11.6 / 14.5 / 11.7 | 2438.2 | 1 |
+| `>` getParam, key at end, 32 KB | 17.6 / 18.9 / 14.6 | 2686.3 | 1 |
+| `>` getParam, key at start, 32 KB | 14.2 / 14.3 / 14.5 | 19.8 | 1 |
+| `>` getParam2 line form, 32 KB | 24.6 / 19.3 / 11.7 | 2787.6 | 1 |
+| `>` getParam after offset key, 32 KB | 15.5 / 16.4 / 12.1 | 8885.0 | 1 |
+| `dblob.open(f).getParam`, 32 KB | 8.9 / 17.8 / 15.1 | 2902.9 | 1 |
+| string build alone (`_joinBytes`), 32 KB | 6110.8 / 5454.7 / 5758.6 | ~7400–8400 (A/B) | 0 |
+| `dblob(str).tostring()`, 32 KB | 11098.1 / 11119.7 / 10639.0 | 12247.0 | 0 |
+
+The other rows (`DCheckString` floor 0.4–0.5, `.str` 2.2–2.5, fresh `dblob(str)` find/getParam,
+`dCSV`) did not change beyond noise; `dCSV` is editor-only and was left alone.
+
+What changed:
+
+- **`dblob.open` caches each file by full path** (`b30657c`). A `>` evaluation is now one
+  `open`+`len` check, a native copy of the bytes, and native `string.find`/`slice` — flat
+  ~10–25 µs whatever the file size. One-off costs per file: the 1st evaluation scans as before,
+  the 2nd builds the string form once (the `_joinBytes` row), every later one is the table.
+- **Native value reads on a warm blob** (`fac41ba`): `getParam`/`getParam2` take the value with
+  one `find`+`slice` when the range holds no `\`, integer `find` and `tostring()` answer from
+  the cached string.
+- **`_joinBytes` ~1.3x** (`8510eaf`): byte→char table, 16-byte leaves, iterative merge.
+- **Invalidation:** file length, checked on every open. A same-length edit is only seen after
+  `script_reload` (pinned in `tools/sqtest/test_open.nut`).
