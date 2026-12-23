@@ -16,7 +16,19 @@ bash tools/dstest/run_tests.sh bench.nut
   and counts calls over 100 more messages. Counts include recursive `DCheckString` calls.
   "effects/msg" = `DoOn`/`DoOff` calls or messages that reached the relay target.
 
-## Results (3 runs)
+## Current baseline — after the T-29 fix (commit `39386f5`, 3 runs)
+
+Same machine and method. The relay now applies every `+` entry, so its effects and
+`DCheckString` count went up — a behaviour change, not a regression. **Compare optimisations
+against this table.**
+
+| Scenario | µs/msg run 1 / 2 / 3 | `userparams` | `DGetParam` | `DGetParamRaw` | `DCheckString` | effects/msg |
+|---|---|---:|---:|---:|---:|---:|
+| `DBaseTrap` subclass, typical DN | 97.4 / 85.9 / 87.8 | 6 | 10 | 7 | 13 | 1 |
+| `DRelayTrap`, typical DN | 281.9 / 248.1 / 266.3 | 8 | 14 | 11 | 18 | 4 |
+| `DRelayTrap`, no Design Note | 113.2 / 104.1 / 106.2 | 7 | 12 | 10 | 12 | 1 |
+
+## First baseline — before the T-29 fix (3 runs)
 
 µs per message:
 
