@@ -227,6 +227,10 @@ Three layers, cheapest first. Report which ones actually ran; neither harness is
 | dstest | `bash tools/dstest/run_tests.sh` (`--load-only`: do all files still compile+load?) | Real `.nut` files under stock Squirrel 3.2 against a mock `squirrel.osm`: objects, Design Notes, links, message pump, virtual-clock timers, save/load |
 | sqtest | `bash tools/sqtest/run.sh` | `dfile`/`dblob`/`dCSV` byte logic only, no engine mock. See [`tools/sqtest/README.md`](tools/sqtest/README.md) |
 
+- CI (`.github/workflows/tests.yml`) runs all three plus the `tools/check_files.py` census on every
+  push and PR.
+- Performance: `bash tools/dstest/run_tests.sh bench.nut`, baseline in
+  [`tools/dstest/BENCH.md`](tools/dstest/BENCH.md).
 - After any behavioural change: add a test in `tools/dstest/tests/` for the behaviour you touched
   (how: [`tools/dstest/USAGE.md`](tools/dstest/USAGE.md)).
 - dstest loads the files listed in `tools/dstest/runner.nut`. `DScript MCPBridge.nut` is loaded
