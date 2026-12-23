@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Post-edit sanity check for the .nut files. Run it after ANY edit.
 
-Nothing in this repo can be compiled, linted or run outside DromEd, so this is
-the only automated check available. It catches the two failure modes that have
-actually happened here:
+It catches the two failure modes that have actually happened here (behaviour
+is tested separately by tools/dstest/):
 
 1. **Encoding damage.** A UTF-8-assuming tool rewrote `DScript Core.nut` and
    turned all 82 latin-1 high bytes into U+FFFD, which would have broken the
@@ -19,7 +18,8 @@ It does NOT check Squirrel syntax - a balanced-but-wrong edit still needs
 Usage
 -----
     python3 tools/check_files.py                  # census of every .nut in the root
-    python3 tools/check_files.py --base HEAD~1    # also diff brackets against a git ref
+    python3 tools/check_files.py --base HEAD      # uncommitted edits: diff brackets vs last commit
+    python3 tools/check_files.py --base HEAD~1    # the commit you just made
     python3 tools/check_files.py --base 40a9e0a "DScript Core.nut"
 """
 

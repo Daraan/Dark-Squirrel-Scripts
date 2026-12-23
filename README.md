@@ -18,8 +18,8 @@ This branch is a **pre-alpha rewrite** that split the old single-file DScript in
 *not* a stable release and has only been minimally tested.
 
 **Read [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) before building a mission on it.** Two static
-review passes confirmed 141 defects; several scripts — `DHub`, `DHitScanTrap`, the persistent-save
-family, `DTrigQVar`, `DImUndercover`'s modes — do not work at all yet. The full task list is
+review passes confirmed 141 defects. Most now have a fix, but none of those fixes has run in DromEd
+yet, and some scripts — `DHub` first among them — are still broken. The full task list is
 [`docs/OPEN_TASKS.md`](docs/OPEN_TASKS.md).
 
 If you need something that works today, use the last v1 release rather than this branch.
@@ -82,8 +82,9 @@ did not fire. Errors appear in `monolog.txt` (editor) or `Thief2.log` / `Shock2.
 
 - [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) — what is broken in this pre-alpha. Start here.
 - [`docs/OPEN_TASKS.md`](docs/OPEN_TASKS.md) — the developer task list, with file:line.
-- `docs/DScript Documentation.pdf` — the user manual, but for **v0.28a**. Roughly 40% of the current
-  features are missing from it, and some described behaviour has changed. Trust the code.
+- `DOC/squirrel_script/DScript0.81.odt` — the user manual for this version. The old v0.28a manual,
+  `docs/DScript Documentation.pdf`, is superseded.
+- [`CLAUDE.md`](CLAUDE.md) — the developer/agent guide: architecture, gotchas, how to test.
 - `docs/userDefineLang_Squirrel DScript.xml` — **Notepad++** user-defined language: syntax
   highlighting plus the fold markers this codebase uses (`## /-- … --\`). Import it via
   *Language → User Defined Language → Define your language… → Import*. There is a matching set for

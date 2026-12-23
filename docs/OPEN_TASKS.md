@@ -37,8 +37,9 @@ feature still usable · **P3** polish, cleanup, docs
    line numbers before trusting them.
 2. Line numbers here are from the snapshot. Confirm with `grep -an "<symbol>" "DScript Core.nut"`
    (the `-a` is mandatory — see CLAUDE.md).
-3. **Nothing can be run, built or tested in this repo.** Fixes are reviewed by reading; behavioural
-   verification happens in DromEd via `script_reload`. Never report a change as "tested".
+3. Logic can be tested offline with `tools/dstest/` (see CLAUDE.md → Verification); add a test for
+   the fix there. Engine behaviour is verified only in DromEd via `script_reload` — never report a
+   change as "verified" before that.
 4. Work groups top-down. T-01 (legacy files shadowing V2) is **resolved** as of the 2026-08-04
    merge — start with Group B instead.
 
