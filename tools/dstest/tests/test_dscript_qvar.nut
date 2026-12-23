@@ -55,18 +55,22 @@ DTest("DTrigQVar with AllowRepeats fires on every matching change", function () 
 	AssertEq(::gCaught.len(), 2, "one relay per change")
 })
 
-DTest("DTrapDeleteQVar throws at 0.81 (T-120) -- documents the defect", function () {
-	// DScript.DeleteQVar's bare Quest.* calls resolve to DScript.Quest (the
-	// trigger registry shadows the engine service since Core:2956), so every
-	// call throws. When T-120 is fixed, flip this to assert the QVar is gone.
+DTest("DTrapDeleteQVar deletes the QVar (T-120)", function () {
+	// DeleteQVar must use ::Quest - a bare Quest.* inside the DScript table hits
+	// the DScript.Quest trigger registry, not the engine service.
 	Quest.Set("dstest_doomed", 9)
 	local trap = World.NewObj("Marker")
 	World.SetDN(trap, "DTrapDeleteQVarName=dstest_doomed")
 	World.AddScript(trap, "DTrapDeleteQVar")
-	local threw = false
-	try { World.Send(0, trap, "TurnOn") } catch (e) { threw = true }
-	AssertTrue(threw, "T-120 got fixed? Great -- assert deletion instead")
-	AssertTrue(Quest.Exists("dstest_doomed"), "the QVar survives the throw")
+	World.Send(0, trap, "TurnOn")
+	AssertFalse(Quest.Exists("dstest_doomed"))
+})
+
+DTest("DScript.DeleteQVar returns the deleted value (T-120)", function () {
+	Quest.Set("dstest_doomed2", 4)
+	AssertEq(::DScript.DeleteQVar("dstest_doomed2"), 4)
+	AssertFalse(Quest.Exists("dstest_doomed2"))
+	AssertEq(::DScript.DeleteQVar("dstest_never_set"), "[null]", "absent QVar: sentinel, no throw")
 })
 
 DTest("DStackToQVar writes the stack count on Combine", function () {

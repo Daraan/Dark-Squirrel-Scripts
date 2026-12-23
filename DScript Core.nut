@@ -921,12 +921,12 @@ DScript <- {
 		name = name.tolower()
 		if (::Quest.BinExists(name) && (type == null || type < eDQVarType.kNonScalarCampaign)){
 			try
-				temp = Quest.BinGetTable(name)
+				temp = ::Quest.BinGetTable(name)
 			catch(wasblob)
-				temp = Quest.BinGet(name)
+				temp = ::Quest.BinGet(name)
 			::Quest.BinDelete(name)
 		}
-		if (Quest.BinExists(kSharedBinTable) && (type == null || type == eDQVarType.kScalarCampaign)){
+		if (::Quest.BinExists(kSharedBinTable) && (type == null || type == eDQVarType.kScalarCampaign)){
 			local table = ::Quest.BinGetTable(kSharedBinTable)
 			if (name in table){
 				temp = delete table[name]
@@ -936,7 +936,7 @@ DScript <- {
 		if (::DHandler.IsDataSet("qvar_" + name) && (type == null || type == eDQVarType.kScalarMission))
 			temp = ::DHandler.ClearData("qvar_" + name)
 		if (::Quest.Exists(name) && (type == null || type >= eDQVarType.kIntegerMission)){
-			temp = Quest.Get(name)
+			temp = ::Quest.Get(name)
 			::Quest.Delete(name)
 		}
 		return temp
