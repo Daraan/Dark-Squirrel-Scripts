@@ -212,7 +212,15 @@ DTest("DHudObject DoOn reads ExactRotation once and caches the offset matrix", f
 	World.SetDN(o2, "DHudObjectRotation=<0,0,90")
 	local basic = World.AddScript(o2, "DHudObject")
 	basic.DoOn(basic.userparams(), World.NewObj("Marker"))
+	local o3 = World.NewObj("Marker")
+	World.SetDN(o3, "DHudObjectSpin=2;DHudObjectExactRotation=1")   // a plain number Spin
+	local num = World.AddScript(o3, "DHudObject")
+	num.DoOn(num.userparams(), World.NewObj("Marker"))
 	DScript.ScaleToMaxSize = scale
+
+	Cam(0, 0, 0)
+	num.GetRotation()
+	SameRot(num.GetRotation(), vector(2, 2, 2), "number Spin = all three axes, also in exact mode")
 
 	AssertTrue(inst.rot_matrix != null, "exact mode cached R(Rotation)")
 	MatClose(inst.rot_matrix, Flat(RZ(90)), "cached matrix")
