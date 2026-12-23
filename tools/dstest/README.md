@@ -82,6 +82,12 @@ Add the method there (behavioral if DScript logic depends on the result, a
 `World.Trace` stub otherwise). Engine enum values come from
 `DOC/squirrel_script/Custom-API-reference.nut`.
 
+## Known bugs
+
+`known_bugs/test_*.nut` pin DScript defects that are logged in `docs/OPEN_TASKS.md` but not
+fixed. They fail on purpose and are outside the default glob; run one with
+`run_tests.sh known_bugs/test_x.nut`, and move it into `tests/` once its fix lands.
+
 ## Known fidelity gaps
 
 - Vanilla Squirrel 3.2, not NewDark's build — `#` comments and the
