@@ -1117,6 +1117,7 @@ class _MockService {
 		// Opt-in: set ::gMockFileDir to a directory and every lookup resolves into it.
 		if (!("gMockFileDir" in ::getroottable()) || ::gMockFileDir == null)
 			return false
+		try { ::file(::gMockFileDir + file, "r").close() } catch (e) { return false }	// like the engine: only files that exist
 		if (sref) sref.set(::gMockFileDir + file)
 		return true
 	}
