@@ -232,7 +232,30 @@ DTest("DHudObject DoOn reads ExactRotation once and caches the offset matrix", f
 	AssertTrue(World.GetScript(o, "DHudObject").rot_matrix != null, "exact mode survives a reload")
 })
 
+DTest("DHudCompass DoOn: its default Rotation is in place before the exact matrix is built", function () {
+	local o = World.NewObj("Marker")
+	World.SetDN(o, "DHudCompassExactRotation=1")
+	local scale = DScript.ScaleToMaxSize
+	DScript.ScaleToMaxSize = function (...) {}
+	local inst = World.AddScript(o, "DHudCompass")
+	inst.DoOn(inst.userparams(), World.NewObj("Marker"))
+	DScript.ScaleToMaxSize = scale
+	MatClose(inst.rot_matrix, Flat(RZ(90)), "compass default <0,0,90> cached")
+	Cam(0, 20, 30)
+	SameRot(inst.GetRotation(), vector(0, 0, 60), "exact compass: Rz(-30)*Rz(90)")
+})
+
 // --- DObjectFaceTarget / DObjectPanTo ---
+
+DTest("DObjectPanTo ExactRotation=1 pans to the composed end facing", function () {
+	local viewer = World.NewObj("Marker"), target = World.NewObj("Marker", "DstPanTarget")
+	Object.Teleport(viewer, vector(), vector())
+	Object.Teleport(target, vector(4, 0, 4), vector())
+	World.SetDN(viewer, "DObjectPanToTarget=DstPanTarget;DObjectPanToOffset=<0,0,-90;DObjectPanToSpeed=1000;DObjectPanToExactRotation=1")
+	World.AddScript(viewer, "DObjectPanTo")
+	World.Send(0, viewer, "TurnOn")                    // Speed 1000: snaps to the end facing on the first update
+	SameRot(Property.Get(viewer, "PhysState", "Facing"), vector(45, 0, -90), "end facing R(face)*Rz(-90)")
+})
 
 DTest("FacingTo: exact heading correction points the model's +y at a target above", function () {
 	local from = World.NewObj("Marker"), to = World.NewObj("Marker")

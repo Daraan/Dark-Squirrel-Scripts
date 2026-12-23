@@ -9,6 +9,7 @@ Branch `lane/hud-math`. Commits:
 - `cd73d24` restores the basic mode and adds the exact mode.
 - `f138745` adds the tests and the bench.
 - `ea4e468` fixes a number `Spin` in exact mode.
+- `6cb4047` adds this document; a follow-up commit corrects the recipe and adds tests.
 
 **Nothing here has run in DromEd.** The offline tests prove the algebra. Whether the engine
 works the way the algebra assumes is what the [recipe](#dromed-ab-recipe) checks.
@@ -217,7 +218,7 @@ Implementation notes:
 
 ## Offline proof
 
-`tools/dstest/tests/test_hud_rotation.nut`, 13 tests. Suite: **168 passed, 0 failed** (baseline
+`tools/dstest/tests/test_hud_rotation.nut`, 15 tests. Suite: **170 passed, 0 failed** (baseline
 155). Python `unittest`: 47 OK.
 
 - `AnglesToMatrix` against hand-built `Rz·Ry·Rx` (each single axis and three axes).
@@ -234,7 +235,9 @@ Implementation notes:
 - The multi-axis cases where they differ, checked against the reference product.
 - `DoOn` reads the mode, caches the matrix, writes the exact `rel rot` in `FrameUpdate`, and
   survives `World.Reload()`. A number `Spin` works in exact mode.
+- `DHudCompass.DoOn` in exact mode: the default `Rotation` is cached.
 - `DObjectFaceTarget` exact `Offset <0,0,-90>`: the model's +y points at a target 45° above.
+- `DObjectPanTo` exact: reaches the same composed end facing.
 
 Not provable offline: the engine's angle convention, the `rel rot` semantics, the parent frame,
 and `CameraToWorld`/`WorldToObject` (the mock does not rotate).
@@ -265,7 +268,7 @@ Design Note: DHudObjectOn=FrobInvEnd;DHudObjectOff=FrobInvEnd;DHudObjectMaxSize=
 
 | Step | Do | Expect | If not |
 |---|---|---|---|
-| P1 parent frame | Look ~60° down; eval `Object.Facing(::PlayerID)` and `Camera.GetFacing()` | Player `y` ≈ 0 (no pitch on the object), camera `y` ≈ 60 | the T-164 assumption is broken: both modes tilt the object twice as far as the camera |
+| P1 parent frame (the key probe) | Look ~60° down. Eval `(function(){ local p = vector(), f = vector(); Object.CalcRelTransform(::PlayerID, ::PlayerID, p, f, 4, 0); return f })()`. This is the player object's facing relative to physics submodel 0, the actual link parent. | `f` ≈ `<0,0,0>` (the head has the player object's rotation). Also `Object.Facing(::PlayerID).y` ≈ 0 while `Camera.GetFacing().y` ≈ 60. | T-164: the parent frame carries pitch or bank. Both modes then tilt the object twice as far as the camera, and `rel pos` drifts with pitch. The fix: compose with `R(f)` (see T-164). |
 | P2 pitch sign | Look down 30°, then up 30° | `Camera.GetFacing().y` ≈ 30, then ≈ 330 | the pitch sign is reversed against `AnglesToMatrix`; report it |
 | P3 lean bank | Lean left/right; eval `Camera.GetFacing().x` | Note the value. If it stays 0, step D is moot and T-162 can be closed. | — |
 
@@ -297,7 +300,7 @@ wrong. Record what you see.
 | Do | Basic | Exact |
 |---|---|---|
 | Level view | a steady turntable about the screen's vertical axis | the same |
-| Look down 60° | the spin axis is the player's vertical, not the object's: on screen it wobbles or precesses | still a steady turntable about the screen's vertical axis |
+| Look down 60° | a steady spin about the player's (world) vertical axis, which on screen is tilted 60° towards you. The object's own up axis sweeps a cone, so it tumbles rather than turning on a turntable. | still a steady turntable about the screen's vertical axis |
 
 ### D — `DHudCompass`, defaults (`Rotation <0,0,90>`), lean test (T-162)
 
@@ -330,7 +333,7 @@ the viewer's facing (`Object.Facing`).
 
 | | Basic | Exact (`;DObjectFaceTargetExactRotation=1`) |
 |---|---|---|
-| Facing `<x,y,z>` | `<0, 315, 270>`: pitched down 45° | `<45, 0, 270>`: banked 45° |
+| Facing `<x,y,z>` | `<0, 315, 270>`: pitched **up** 45° (pitch −45) | `<45, 0, 270>`: banked 45° |
 | Visual | the model's +y side faces the target's heading but stays level | the model's +y side points straight at the target |
 
 The same applies to `DObjectPanTo` (end facing).
