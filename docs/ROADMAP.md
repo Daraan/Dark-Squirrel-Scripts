@@ -1,0 +1,72 @@
+# DScript V2 — Roadmap to 1.0
+
+Focus: the **base and core** — `DBasics`, `DBaseTrap`, `DRelayTrap`, `DTrigger`, `DScriptHandler`,
+the `DScript` library table and the parameter operators in `DCheckString`. Every shipped script
+inherits from them, so a core bug is a bug in every script, and a core cost is paid on every
+message. Individual scripts (General, SFX, File&Blob, Overlays) come after.
+
+Task IDs (`T-nn`) refer to [`OPEN_TASKS.md`](OPEN_TASKS.md).
+
+## Priorities
+
+| Priority | Meaning |
+|---|---|
+| **P0** | Blocks working on anything else (process, CI, branch state) |
+| **P1** | Core crashes or a core feature is dead |
+| **P2** | Core gives wrong results or is measurably slow; a script is dead |
+| **P3** | Script-level wrong behaviour, polish, unimplemented extras, docs |
+
+A task is **done** only when it has (a) a fix, (b) a dstest test that fails without the fix, and
+(c) for engine-facing behaviour, a DromEd check. "Fixed by reading" is not done.
+
+---
+
+## Phase 0 — Foundation (P0)
+
+| # | Item | Done when |
+|---|---|---|
+| 0.1 | **Ticket system.** Move the ~29 open `OPEN_TASKS.md` rows into tickets with labels `P0`–`P3`, `area:core / general / sfx / fileblob / overlays / tools`, `type:bug / perf / feature / docs`, `needs-dromed`. `OPEN_TASKS.md` keeps the closed history and a `T-nn` → ticket map | Every open row has a ticket; new work starts from a ticket |
+| 0.2 | **CI.** GitHub Actions on Ubuntu: `tools/dstest/run_tests.sh`, `tools/sqtest/run.sh`, `python -m unittest discover -s tests -t .`, `tools/check_files.py --base <PR base>` | Every push/PR shows green or red; nobody needs a local toolchain to know |
+| 0.3 | **Branch state.** Land the merged cleanup-alpha + MCP-bridge line on `DScript-2`; retire the superseded branches | `DScript-2` is the one development branch |
+| 0.4 | ~~**Green baseline.**~~ Done 2026-12-23: on the merged tree dstest 60/60, sqtest 76/76, Python 47/47; `DScript MCPBridge.nut` now loaded by `tools/dstest/runner.nut` | — |
+
+## Phase 1 — Core works (P1/P2)
+
+| # | Item | Tasks |
+|---|---|---|
+| 1.1 | Fix the open core P1s, test-first | T-120 (`DeleteQVar` hits `DScript.Quest`), T-28 (`&%anchor%` throws), T-29 (`+` drops first entry) |
+| 1.2 | **One tokenizer that keeps empty fields.** `split()` dropping empty tokens caused T-20, T-29, T-104, T-117. Replace the ad-hoc `split` + index fix-ups in the operator parsers with one helper and test it | T-104, T-117 (+ guards T-20/T-29 regressions) |
+| 1.3 | **Stop mutating `_script`.** `RepeatForCopies`, `DTrigger` and `DHub` rewrite `_script` and must restore it; a missed restore corrupts every later parameter lookup. Pass the effective name explicitly instead | T-91, T-102, T-112 |
+| 1.4 | **Coverage of the universal parameters.** dstest cases for `Count`, `Capacitor`(+`Falloff`), `Delay`, `Repeat`, `ExclusiveDelay`, `FailChance`, `Condition`, `ExclusiveMessage`, `Copies` — On and Off paths, and across `World.Reload()` | T-38 answered by test where the mock can, DromEd otherwise |
+| 1.5 | **DromEd verification of the core fix wave.** Walk the core rows of `CHANGES_AND_VERIFICATION.md`, scripted through the MCP bridge where possible; flip `☑ pending DromEd` to verified | All core `☑` rows verified or reopened |
+
+Turn-off and cleanup paths get the same attention as turn-on — the review found them
+systematically worse.
+
+## Phase 2 — Core is efficient (P2)
+
+Measure first; optimise only what the numbers name.
+
+| # | Item |
+|---|---|
+| 2.1 | **Benchmark harness.** A dstest bench mode: N messages through `DBaseTrap` / `DRelayTrap` with typical Design Notes, reporting wall time under `sq` plus call counts of `userparams()`, `DGetParam`, `DCheckString` per message. Commit the baseline |
+| 2.2 | **Hot-path candidates**, in expected order of payoff: re-parsing the same parameter strings in `DCheckString` on every message (cache the parsed form per Design Note string); repeated `userparams()` calls in one dispatch (pass `DN` down — `DBaseFunction` already receives it); `DGetParam` lookups for parameters a Design Note does not contain; per-frame handler overhead in `DScriptHandler` |
+| 2.3 | **Confirm in-engine.** `sq` timing is a proxy; re-measure each accepted optimisation with `DPerformanceTest` in DromEd |
+
+## Phase 3 — Scripts on top (P2/P3)
+
+| # | Item | Tasks |
+|---|---|---|
+| 3.1 | `DHub`: fix after 1.3, or mark experimental and leave it out of 1.0 | T-40 |
+| 3.2 | File&Blob and persistence leftovers | T-76, T-77, T-103, T-118 |
+| 3.3 | Decide implement-or-drop for documented-but-missing features | T-71, T-72, T-73, T-74, T-51 |
+| 3.4 | Modding tools | T-79, T-101, T-119, T-100 |
+| 3.5 | System Shock 2 gaps — needs an SS2 tester | T-78 |
+| 3.6 | Hygiene | T-04, T-67, T-93 |
+
+## Phase 4 — 1.0 release
+
+- No open P0/P1; no open P2 in `area:core`.
+- Core verified in DromEd on Thief 2, plus a smoke test on Thief 1/Gold and SS2.
+- `KNOWN_ISSUES.md` lists no core class.
+- Manual regenerated with `tools/odt_docgen.py`; `DScriptVersion` bumped.

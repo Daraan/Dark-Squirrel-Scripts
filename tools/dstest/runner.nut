@@ -28,6 +28,7 @@ local DSCRIPT_FILES = [
 	"DScript Core.nut",
 	"DScript File&Blob.nut",
 	"DScript General.nut",
+	"DScript MCPBridge.nut",    // dev tooling; loaded so the suite at least proves it compiles
 	"DScript Overlays.nut",
 	"DScript SFX.nut",
 	"DScript_ModdingTools.nut",
