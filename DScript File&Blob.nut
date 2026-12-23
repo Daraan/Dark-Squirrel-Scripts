@@ -465,6 +465,10 @@ static _openCache = {}	// full path -> {len, data, str, nul}: what open() has re
 			return null
 		}
 		local n     = f.len()
+		if (n == 0){					// readblob(0) throws "no data left to read"
+			f.close()
+			return dblob("")
+		}
 		local entry = (name in _openCache)? _openCache[name] : null
 		local reuse = entry != null && entry.len == n
 		if (!reuse){

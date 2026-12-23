@@ -53,7 +53,7 @@ AssertEq(m.getParam("Name"), "new", "mutation: after _set")
 m * " Other \"x\""			// _mul appends in place; `+ string` gives a plain string instead
 AssertEq(m.getParam("Other"), "x", "mutation: after _mul")
 
-// a dblob built from a string answers natively from the first search on
+// a dblob built from a string: plain and NUL-bearing data, first and repeat search
 local s = dblob("abc NUL-free text")
 AssertEq(s.find("text"), 13, "ctor: string-built find")
 local z = dblob("ab" + (0).tochar() + "cd text")

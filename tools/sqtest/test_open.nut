@@ -41,6 +41,15 @@ AssertEq(dblob.open("tmp_open.txt").getParam("Name"), "Someone else", "open: len
 Put("tmp_open.txt", "Name \"Someone ELSE\"\n")
 AssertEq(dblob.open("tmp_open.txt").getParam("Name"), "Someone else", "open: same-length edit served from cache")
 
+// an empty file - or a cached one truncated to empty - is an empty dblob, not a throw
+// (readblob(0) throws "no data left to read"; Core calls getParam on the result)
+Put("tmp_open_empty.txt", "")
+AssertEq(dblob.open("tmp_open_empty.txt").getParam("Name", "def"), "def", "open: empty file")
+Put("tmp_open.txt", "")
+AssertEq(dblob.open("tmp_open.txt").getParam("Name", "def"), "def", "open: cached file truncated to empty")
+Put("tmp_open.txt", "Name \"back\"")
+AssertEq(dblob.open("tmp_open.txt").getParam("Name"), "back", "open: refilled after truncation")
+
 // a missing file is not cached and still returns null
 AssertEq(dblob.open("tmp_open_missing.txt"), null, "open: missing file")
 AssertTrue(!("tmp_open_missing.txt" in dblob._openCache), "open: missing file not cached")
