@@ -71,7 +71,11 @@ The call sites were traced with `getstackinfos` in a throwaway variant of `bench
    - `DRelayMessages:2194` evaluates three nested `DGetParamRaw` defaults eagerly.
 
    This matches ROADMAP 2.2 items 1 and 3: parse each DN value once and skip
-   `DCheckString` for plain defaults.
+   `DCheckString` for plain defaults. The ranking above is by call count, and a count is not
+   time. The strongest timing signal: the relay with a typical DN costs 40–60 µs/msg more than
+   with no DN in every run, for only 4 extra `DCheckString` calls. Those calls re-evaluate the
+   `+`/`&`/`@` operator strings, which is ROADMAP 2.2 item 1. Part of that gap is the mock's
+   link and archetype scans for `&`/`@`.
 3. **`userparams()` and `Copies` lookups that ignore the DN already in hand.**
    - `RepeatForCopies:1668` calls `DGetParam(name+"Copies", false, userparams())` on every
      message.
