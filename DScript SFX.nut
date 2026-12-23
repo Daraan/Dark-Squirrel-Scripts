@@ -640,6 +640,8 @@ pos_vector	= vector()
 			mB = ::array(9)
 		}
 		SpinBase   = DGetParam(_script + "Spin", null, DN)
+		if (SpinBase && typeof SpinBase != "vector")				// a number spins all three axes, as vector + number does in basic;
+			SpinBase = ::vector(SpinBase)						// exact mode needs the vector to build a matrix from it.
 		if (SpinBase)
 			spin = 0
 		PostMessage(self, "CalcLocOffset")						// Necessary info not available before next 1.1 frames
