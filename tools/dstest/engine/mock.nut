@@ -625,6 +625,7 @@ _MSG_CLASS <- {
 		foreach (screc in clone instances[to]) {
 			local r = _SendTo(to, screc, msg)
 			if (r != null) reply = r          // last Reply on the object wins
+			if (msg._fields.flags & 2) break  // BlockMessage(): kSMF_MsgBlock
 		}
 		return reply
 	}
@@ -1290,7 +1291,11 @@ class SqRootScript {
 		local m = message()
 		return m != null && m._fields.message.tolower() == name.tolower()
 	}
-	function BlockMessage() {}
+	// kSMF_MsgBlock: later scripts on the same object don't receive this message
+	function BlockMessage() {
+		local m = message()
+		if (m != null) m._fields.flags = m._fields.flags | 2
+	}
 	function Reply(v) {
 		local rs = ::World.replyStack
 		if (rs.len()) rs[rs.len() - 1] = v
