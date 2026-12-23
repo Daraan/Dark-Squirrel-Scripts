@@ -226,6 +226,9 @@ Three layers, cheapest first. Report which ones actually ran; neither harness is
 
 - After any behavioural change: add a test in `tools/dstest/tests/` for the behaviour you touched
   (how: [`tools/dstest/USAGE.md`](tools/dstest/USAGE.md)).
+- dstest loads the files listed in `tools/dstest/runner.nut`; `DScript MCPBridge.nut` is not among
+  them, so the bridge's Squirrel side has no offline coverage.
+- `python` here means Python 3; stock Ubuntu/WSL calls it `python3`.
 - Both Squirrel harnesses build `sq` on first run and need `git`, `make` and `g++` — on Windows run
   them inside WSL. Without a toolchain, say "dstest not run".
 - `sq` exits 0 even on an uncaught error; the runners judge by the summary line, never trust a bare
