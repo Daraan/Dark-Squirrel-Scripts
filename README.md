@@ -42,6 +42,7 @@ filename order, and later definitions win — which is why the file names matter
 | `DSConfigMyFM.nut` | yes | Layer for your mission's own overrides |
 | `DScript_ModdingTools.nut` | editor only | `DSpy`, `DAutoTxtRepl`, `DDumpModels`, `DEditorTrap`, `DTestTrap`, `DPerformanceTest`. See the note in KNOWN_ISSUES about `DTestTrap` before leaving it out |
 | `DT2UndercoverWeapons.nut` | only with `DImUndercover` | Thief 2 only. Replacement weapon scripts that make the player's weapons suspicious. Delete it if you do not use `DImUndercover` |
+| `DScript MCPBridge.nut` | **no** | Dev tooling: lets an external tool (e.g. an AI agent) drive DromEd over flat files. See [`docs/DROMED_MCP_PROTOCOL.md`](docs/DROMED_MCP_PROTOCOL.md). Never ship it in a mission |
 | `T2OverlaySample.nut` | no | A `squirrel.osm` overlay sample, kept for reference. Also in `DOC/squirrel_script/samples/` |
 
 `DSConfigFix Example.nut` and `DSConfigMyFM Example.nut` are templates — copy the lines you need
