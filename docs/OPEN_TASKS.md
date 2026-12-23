@@ -291,7 +291,8 @@ default is returned. It should still be tightened to `typeof valid == "integer"`
 
 ## Suggested order
 
-Work order and priorities live in [`ROADMAP.md`](ROADMAP.md) (core first: open core P1s
-T-120/T-28/T-29, then the `_script` and tokenizer refactors, then performance). This file stays
+Work order and priorities live in [`ROADMAP.md`](ROADMAP.md) (core first: the core P1s
+T-120/T-28/T-29 — now fixed, pending DromEd — then the `_script` and tokenizer refactors, then
+performance). This file stays
 the tracker: every new defect gets a `T-nn` row here, and a fix updates its row with the commit
 and "pending DromEd" until verified.
