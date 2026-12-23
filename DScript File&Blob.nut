@@ -528,21 +528,35 @@ static _openCache = {}	// full path -> {len, data, str, nul}: what open() has re
 		return _strCache
 	}
 
+	static kByteChar = []		// kByteChar[b] == b.tochar(), filled on first use
 	function _joinBytes(lo, hi){
 	/* Balanced binary concatenation over a half-open byte range. Squirrel strings are
 		immutable, so the obvious `str += c.tochar()` loop is O(n^2); merging halves is
 		O(n log n). Squirrel has no join(), or this would be one call. */
-		local n = hi - lo
-		if (n <= 0)
+		if (hi <= lo)
 			return ""
-		if (n <= 8){
+		if (kByteChar.len() == 0)
+			for (local i = 0; i < 256; i++)
+				kByteChar.append(i.tochar())
+		local parts = []
+		for (local i = lo; i < hi; i += 16){		// 16-byte leaves: an array read beats a tochar() call
+			local e = (i + 16 < hi)? i + 16 : hi
 			local s = ""
-			for (local i = lo; i < hi; i++)
-				s += myblob[i].tochar()
-			return s
+			for (local j = i; j < e; j++)
+				s += kByteChar[myblob[j]]
+			parts.append(s)
 		}
-		local mid = lo + n / 2
-		return _joinBytes(lo, mid) + _joinBytes(mid, hi)
+		local m = parts.len()
+		while (m > 1){						// merge neighbours pairwise until one is left
+			local h = 0
+			local i = 0
+			for (; i + 1 < m; i += 2)
+				parts[h++] = parts[i] + parts[i + 1]
+			if (i < m)
+				parts[h++] = parts[i]
+			m = h
+		}
+		return parts[0]
 	}
 
 	function _readPlain(from, stop, maxLen = 0){
