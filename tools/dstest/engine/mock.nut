@@ -1107,6 +1107,7 @@ class _MockService {
 	function CameraReturn(o)    { ::World.Trace("Camera", "CameraReturn", [o]) }
 })()
 
+local _MockRealFile = ::file	// captured now, so a test wrapping ::file does not count the mock's own probes
 ::Engine <- (class extends _MockService {
 	static _svc = "Engine"
 	function ConfigIsDefined(name)      { return false }
@@ -1117,7 +1118,7 @@ class _MockService {
 		// Opt-in: set ::gMockFileDir to a directory and every lookup resolves into it.
 		if (!("gMockFileDir" in ::getroottable()) || ::gMockFileDir == null)
 			return false
-		try { ::file(::gMockFileDir + file, "r").close() } catch (e) { return false }	// like the engine: only files that exist
+		try { _MockRealFile(::gMockFileDir + file, "r").close() } catch (e) { return false }	// like the engine: only files that exist
 		if (sref) sref.set(::gMockFileDir + file)
 		return true
 	}

@@ -361,6 +361,8 @@ class dblob extends dfile
 _strCache	= null		// string form of the blob, or null when not built
 _strHasNul	= null		// null = not checked yet; true/false = known. NUL means no native find.
 _searched	= 0			// searches so far; the string cache is only worth building from the 2nd
+_cacheEntry	= null		// open() cache entry these bytes came from; dropped on the first mutation
+static _openCache = {}	// full path -> {len, data, str, nul}: what open() has read so far
 
 /* This is a custom blob like class, which works as an interface between blobs, strings and files:
 	It combines basic blob&file functions like seek, writec with string operations like slice, find, +
@@ -446,12 +448,35 @@ _searched	= 0			// searches so far; the string cache is only worth building from
 	}
 
 	function open(filename, path = ""){
+	/* Caches each file's bytes, and later its string form, by full path, so the '>' operator
+		stops re-reading and re-scanning the file on every evaluation. Each call still gets its
+		own dblob over a COPY of the bytes, so a caller mutating it cannot poison the cache.
+		shortcut: an edit that keeps the file's length is not seen until script_reload;
+		compare content instead if that ever bites. */
+		local name = path + filename
+		local f    = null
 		try
-			return dblob(::file(path+filename, "r"))
+			f = ::file(name, "r")
 		catch(notfound){
 			error(filename+" not found. Necessary file for this script.")//, kDoPrint, ePrintTo.kMonolog | ePrintTo.kLog | ePrintTo.kUI)
 			return null
 		}
+		local n     = f.len()
+		local entry = (name in _openCache)? _openCache[name] : null
+		local reuse = entry != null && entry.len == n
+		if (!reuse){
+			entry = {len = n, data = f.readblob(n), str = null, nul = null}
+			_openCache[name] <- entry
+		}
+		f.close()
+		entry.data.seek(0, 'b')
+		local d = dblob(entry.data.readblob(n))
+		d._cacheEntry = entry
+		d._strCache   = entry.str
+		d._strHasNul  = entry.nul
+		if (reuse)
+			d._searched = 1		// a file read again is a file searched again: go native at once
+		return d
 	}
 
 //	|-- Blob like function --|
@@ -471,6 +496,7 @@ _searched	= 0			// searches so far; the string cache is only worth building from
 		invalidate the other's cache. That aliasing predates this cache; avoid it. */
 		_strCache  = null
 		_strHasNul = null
+		_cacheEntry = null
 		return this
 	}
 
@@ -492,9 +518,13 @@ _searched	= 0			// searches so far; the string cache is only worth building from
 				}
 			}
 		}
+		if (_cacheEntry != null)
+			_cacheEntry.nul = _strHasNul
 		if (_strHasNul)							// no point building a string native find cannot use
 			return null
 		_strCache = _joinBytes(0, n)
+		if (_cacheEntry != null)
+			_cacheEntry.str = _strCache
 		return _strCache
 	}
 
