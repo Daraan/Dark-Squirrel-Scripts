@@ -343,6 +343,37 @@ DRelayTrapCopies=2;DRelayTrap2Debug=1;DRelayTrapOn=Test
 
 **Pass:** only copy 2 prints. **Old:** the copy-specific flag was ignored.
 
+### 3.14 `&%anchor%LinkKind` re-anchor (T-28, `dd41a1a`)
+
+*Was:* the branch passed the char literal `'%'` to `DivideAtNext`, whose `str.find()` needs a
+string — every `&%…%` value threw a type error.
+
+```
+DRelayTrapOn=Test;DRelayTrapDebug=1;DRelayTrapTarget=&%OtherAnchor%ControlDevice
+```
+
+Set up: a second Marker named `OtherAnchor` with a `ControlDevice` link to object B; give the test
+object its own `ControlDevice` link to a different object C.
+
+**Pass:** the resolved target set is B only (not C). **Old:** "parameter 1 has an invalid type
+'integer'" in monolog, no relay.
+
+### 3.15 `+` combine operator keeps its first entry (T-29, `5a54e52`)
+
+*Was:* `::split(str, "+")` already drops the leading empty token, and the code then removed index 0
+anyway — the first real entry was lost, so `"+A+B"` resolved to `B` only.
+
+```
+DRelayTrapOn=Test;DRelayTrapDebug=1;DRelayTrapTarget=+player+#<objId of B>
+```
+
+**Pass:** the resolved set holds both the player and B; `+player+#B+-player` leaves B alone.
+Also: `DCopyPropertyTrapProperty="+RenderAlpha+Scale"` copies **both** properties, and a
+`DStackToQVar` item writes its QVar when picked up (`Contained`, the first entry of its default
+`DefOn`). **Old:** only the last entries arrived — the player, `RenderAlpha` and `Contained` were
+silently skipped. If it fails with an empty first entry, `split()` keeps empties after all: report
+it, since T-20 (3.4) rests on the same premise.
+
 ---
 
 ## 4. `DBaseTrap` — staging and parameters
@@ -670,6 +701,22 @@ DTrapDeleteQVarOn=Test;DTrapDeleteQVarName=TestVar;DTrapDeleteQVarCache=1
 Nothing registers a `DQVarHandler`; the live path is `DScript.Quest.QuestChange`.
 **Pass:** QVar change notifications still reach `DTrigQVar` (covered by 7.4). Nothing else to test —
 the deleted line never ran.
+
+### 7.9 `DeleteQVar` reaches the engine `Quest` service (T-120, `e3104a2`)
+
+*Was:* inside the `DScript` table a bare `Quest` resolves to `DScript.Quest` — the QVar trigger
+registry — so `DeleteQVar` threw "the index 'BinExists' does not exist" on every call, with or
+without a `Type`. 7.3 and 7.7 could not pass before this fix.
+
+```
+DTrapSetQVarOn=Test;DTrapSetQVarName=TestVar;DTrapSetQVarOperation=VAL+1;DTrapSetQVarDebug=1
+DTrapDeleteQVarOn=Test;DTrapDeleteQVarName=TestVar;DTrapDeleteQVarDebug=1
+```
+
+Two objects, one Design Note each. **Run:** `script_test` the setter twice (TestVar = 2), the
+deleter once, the setter once more.
+**Pass:** no exception, and the last set starts from an unset QVar (TestVar = 1, not 3).
+**Old:** the throw above, QVar untouched.
 
 ---
 
