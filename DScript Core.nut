@@ -1125,7 +1125,7 @@ SubVersion 	= 0.72
 				local objset = []
 				// Different anchor?
 				if ( str[kGetFirstChar] == '%'){				// &%NotMe%ControlDevice
-					local divide = ::DScript.DivideAtNext(str.slice(kRemoveFirstChar), '%')		// don't wanna split and might destroy other param parts
+					local divide = ::DScript.DivideAtNext(str.slice(kRemoveFirstChar), "%")		// don't wanna split and might destroy other param parts
 					anchor = DCheckString(divide[0])
 					str = divide[1]
 				}

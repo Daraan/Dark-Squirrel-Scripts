@@ -53,17 +53,13 @@ DTest("&LinkKind collects link destinations", function () {
 	AssertContains(set, t1); AssertContains(set, t2)
 })
 
-DTest("&%anchor% is broken at 0.81 (T-28) -- documents the defect", function () {
-	// Core:1103 passes the char literal '%' to DivideAtNext, whose str.find()
-	// needs a string -> type error. When T-28 is fixed, this test must be
-	// flipped to assert the re-anchor actually resolves.
+DTest("&%anchor%LinkKind follows links from another anchor (T-28)", function () {
 	local anchor = World.NewObj("Marker", "OtherAnchor")
 	local t = World.NewObj("Marker")
 	Link.Create("Owns", anchor, t)
 	local r = Rig("DRelayTrapA=\"&%OtherAnchor%Owns\"")
-	local threw = false
-	try { r.s.DGetParam("DRelayTrapA") } catch (e) { threw = true }
-	AssertTrue(threw, "T-28 got fixed? Great -- flip this test to assert == t")
+	Link.Create("Owns", r.obj, World.NewObj("Marker"))	// must NOT be picked: anchor is not self
+	AssertEq(r.s.DGetParam("DRelayTrapA"), t)
 })
 
 DTest("@Arch gathers concrete descendants incl. sub-archetypes", function () {
