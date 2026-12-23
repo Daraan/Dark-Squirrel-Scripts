@@ -68,3 +68,9 @@ DTest("'>' line form on a CRLF file gives the value without the CR (T-151)", fun
 	AssertEq(s.DCheckString(">strings/>" + f + ">Num:>#0>1,0"), 7, "a number parses once the CR is gone")
 	AssertEq(s.DCheckString(">strings/>" + f + ">Num:>#0>1,0"), 7, "repeat, from the cache")
 })
+
+DTest("'>' on an empty file gives null, not a script error", function () {
+	local s = Rig(), f = Put("empty.txt", "")
+	AssertEq(s.DCheckString(">strings/>" + f + ">Name"), null)
+	AssertEq(s.DCheckString(">strings/>" + f + ">Name"), null, "repeat")
+})
