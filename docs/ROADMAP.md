@@ -26,7 +26,7 @@ A task is **done** only when it has (a) a fix, (b) a dstest test that fails with
 | # | Item | Done when |
 |---|---|---|
 | 0.1 | **Ticket system = `OPEN_TASKS.md`** (decided 2026-12-23). Every new defect gets a `T-nn` row with priority, location, cause, fix, status; this roadmap orders the rows. Perf work gets rows too (prefix the problem with `perf:`) | New findings land as rows, not in commit messages only |
-| 0.2 | **CI.** GitHub Actions on Ubuntu: `tools/dstest/run_tests.sh`, `tools/sqtest/run.sh`, `python -m unittest discover -s tests -t .`, `tools/check_files.py --base <PR base>` | Every push/PR shows green or red; nobody needs a local toolchain to know |
+| 0.2 | ~~**CI.**~~ Written 2026-12-23: `.github/workflows/tests.yml` runs unittest, dstest, sqtest and `check_files.py` (census mode — `--base` gives false drift on multi-commit PRs). Steps verified in a fresh WSL clone; first real Actions run pending a push | Every push/PR shows green or red |
 | 0.3 | **Branch state.** Land the merged cleanup-alpha + MCP-bridge line on `DScript-2`; retire the superseded branches | `DScript-2` is the one development branch |
 | 0.4 | ~~**Green baseline.**~~ Done 2026-12-23: on the merged tree dstest 60/60, sqtest 76/76, Python 47/47; `DScript MCPBridge.nut` now loaded by `tools/dstest/runner.nut` | — |
 
@@ -34,10 +34,10 @@ A task is **done** only when it has (a) a fix, (b) a dstest test that fails with
 
 | # | Item | Tasks |
 |---|---|---|
-| 1.1 | Fix the open core P1s, test-first | T-120 (`DeleteQVar` hits `DScript.Quest`), T-28 (`&%anchor%` throws), T-29 (`+` drops first entry) |
+| 1.1 | ~~Fix the open core P1s, test-first~~ — T-120, T-28, T-29 fixed 2026-12-23 (pending DromEd). Next core defect: T-124 (`SetQVar` blob fallthrough) | T-124 |
 | 1.2 | **One tokenizer that keeps empty fields.** `split()` dropping empty tokens caused T-20, T-29, T-104, T-117. Replace the ad-hoc `split` + index fix-ups in the operator parsers with one helper and test it | T-104, T-117 (+ guards T-20/T-29 regressions) |
-| 1.3 | **Stop mutating `_script`.** `RepeatForCopies`, `DTrigger` and `DHub` rewrite `_script` and must restore it; a missed restore corrupts every later parameter lookup. Pass the effective name explicitly instead | T-91, T-102, T-112 |
-| 1.4 | **Coverage of the universal parameters.** dstest cases for `Count`, `Capacitor`(+`Falloff`), `Delay`, `Repeat`, `ExclusiveDelay`, `FailChance`, `Condition`, `ExclusiveMessage`, `Copies` — On and Off paths, and across `World.Reload()` | T-38 answered by test where the mock can, DromEd otherwise |
+| 1.3 | **Stop mutating `_script`.** `RepeatForCopies`, `DTrigger` and `DHub` rewrite `_script` and must restore it; a missed restore corrupts every later parameter lookup. Pass the effective name explicitly instead | T-91, T-102, T-112, **T-121, T-122** (copies leave `_script` stale — failing tests in `tools/dstest/known_bugs/`) |
+| 1.4 | **Coverage of the universal parameters.** dstest cases for `Count`, `Capacitor`(+`Falloff`), `Delay`, `Repeat`, `ExclusiveDelay`, `FailChance`, `Condition`, `ExclusiveMessage`, `Copies` — On and Off paths, and across `World.Reload()` | ~~Done~~ 2026-12-23: 94 tests in `tests/test_dscript_params*.nut`; found T-121, T-122, T-123 (stop message for `Repeat=-1` can be swallowed — design decision). Not covered yet: per-frame `Delay=nF`, `DTrigger`'s T-namespace |
 | 1.5 | **DromEd verification of the core fix wave.** Walk the core rows of `CHANGES_AND_VERIFICATION.md`, scripted through the MCP bridge where possible; flip `☑ pending DromEd` to verified. Start with the four ⚠ commits in `review/ROLLOUT-2026-08-05.md` | All core `☑` rows verified or reopened |
 
 Turn-off and cleanup paths get the same attention as turn-on — the review found them
@@ -49,7 +49,7 @@ Measure first; optimise only what the numbers name.
 
 | # | Item |
 |---|---|
-| 2.1 | **Benchmark harness.** A dstest bench mode: N messages through `DBaseTrap` / `DRelayTrap` with typical Design Notes, reporting wall time under `sq` plus call counts of `userparams()`, `DGetParam`, `DCheckString` per message. Commit the baseline |
+| 2.1 | **Benchmark harness.** A dstest bench mode: N messages through `DBaseTrap` / `DRelayTrap` with typical Design Notes, reporting wall time under `sq` plus call counts of `userparams()`, `DGetParam`, `DCheckString` per message. Commit the baseline — **done**, see `tools/dstest/BENCH.md` (top finding: `DPrint` resolves its Debug flag via `userparams()` 4–5× per message even with debug off) |
 | 2.2 | **Hot-path candidates**, in expected order of payoff: re-parsing the same parameter strings in `DCheckString` on every message (cache the parsed form per Design Note string); repeated `userparams()` calls in one dispatch (pass `DN` down — `DBaseFunction` already receives it); `DGetParam` lookups for parameters a Design Note does not contain; per-frame handler overhead in `DScriptHandler` |
 | 2.3 | **Confirm in-engine.** `sq` timing is a proxy; re-measure each accepted optimisation with `DPerformanceTest` in DromEd |
 

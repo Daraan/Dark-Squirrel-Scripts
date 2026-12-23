@@ -188,7 +188,8 @@ turn every `0xA7`/`0xB0` into U+FFFD and break the `case '§'` label — the who
 
 - [`tools/dsedit.py`](tools/dsedit.py) — marker-based line editor, atomic (usage in its header).
 - [`tools/latin1_patch.py`](tools/latin1_patch.py) — pattern patcher; each pattern must match
-  exactly once, and it refuses to write if the high-byte census changes.
+  exactly once, and it refuses to write if the high-byte census changes. It also refuses a CRLF
+  working tree, i.e. any Windows checkout with `core.autocrlf=true` — use `dsedit.py` there.
 
 The UTF-8 files are safe for Edit as long as the inserted text is ASCII.
 
@@ -281,9 +282,11 @@ Most review findings have a fix on this line, but **nothing has run in DromEd ye
 open P1s — don't build on these:
 
 - **T-40** `DHub` is non-functional (re-review after T-102).
-- **T-28** `&%anchor%LinkKind` re-anchor syntax throws (char literal passed to `DivideAtNext`).
-- **T-29** `+` combine operator drops the first entry (`ar.remove(0)` after an empty-dropping `split`).
-- **T-120** `DScript.DeleteQVar` calls bare `Quest.*`, which hits the `DScript.Quest` registry.
+- **T-122** a copy with `ExclusiveMessage` leaves `_script` on the copy name, so the base script
+  never acts (T-121 is the timer variant; same root cause in `RepeatForCopies`).
+
+Failing tests for open defects live in `tools/dstest/known_bugs/` (outside the default run); move
+a test into `tools/dstest/tests/` together with its fix.
 
 When you fix one, update its row in `docs/OPEN_TASKS.md` (commit hash, "pending DromEd"), adjust
 `docs/KNOWN_ISSUES.md`, and add the DromEd recipe to `docs/CHANGES_AND_VERIFICATION.md`.

@@ -39,6 +39,9 @@ yet, or the review found smaller problems than the ones below.
 | Script / feature | What happens |
 |---|---|
 | `DHub` | Non-functional, as the file header itself says. The undefined variables in its message loop were fixed, but the class also leaves `_script` mutated after its copy loop, has no `RepeatForCopies` support, and its `DGetParamRaw` name-mangling assumes `_script` always prefixes the parameter. It needs a rewrite (T-40), not point fixes. Don't use it. |
+| `Copies` with `ExclusiveMessage` on a copy (T-122) | The base script stops acting from script start: the copy's `ExclusiveMessage` returns before the script name is reset. Copies whose `Delay`/`CapacitorFalloff` timers fire also make the base script drop one message per timer (T-121). Avoid `Copies` together with those parameters for now. |
+| Stopping `Repeat=-1` (T-123) | The stopping message passes through `Count`, `Capacitor`, `FailChance` and `OffCondition` first; if one of them swallows it, the repeat runs forever. Keep those parameters off the stop side of an infinite repeat. |
+| Campaign-blob QVars (T-124) | `kCampaignBlob` writes fall through into `Quest.Set`, and `DTrigQVar` subscribers are not notified. |
 | `set dhelp` | Empty stub. So is the hello banner — it is gated behind a version higher than this one. |
 | `DRayAttach`, `DArmAttachmentUseObject` modes 2 and 3 | Documented but not implemented / labelled experimental by the author. |
 | `DSubInventory` auto-remove-when-empty | Implemented, then deliberately discontinued. |
