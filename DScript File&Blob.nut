@@ -76,7 +76,7 @@ _skipPattern = null		// the pattern _skipTable was built for
 			myblob.seek(param.len() - 1 + start, 'c')	// find() leaves the pointer one past the pattern's FIRST character - skip the tail, then 'start'				// move start forward
 			local fast = _readPlain(myblob.tell(), '\n', length)
 			if (fast != null)
-				return fast
+				return _chompCR(fast)
 			local rv = ""
 			for (local i = 0; (length? i < length : true); i++){		// if length == 0 it will read to the end of the line.
 				local c = readNext('\n')
@@ -84,7 +84,7 @@ _skipPattern = null		// the pattern _skipTable was built for
 					rv += c.tochar()
 				else break						// breaks at EOS and linebreaks.
 			}
-			return rv
+			return _chompCR(rv)
 		}
 		#DEBUG
 		// DPrint(param + " or separator " + separator + "not found.")
@@ -170,6 +170,9 @@ _skipPattern = null		// the pattern _skipTable was built for
 
 	function _readPlain(from, stop, maxLen = 0)
 		return null		// dfile streams a live file: no string cache, the byte loop it is
+
+	function _chompCR(s)
+		return (s.len() && s[s.len() - 1] == '\r')? s.slice(0, -1) : s	// a CRLF file's '\r' is not part of a line's value
 
 //	|-- String like functions --|
 	function slice(start, end = 0){

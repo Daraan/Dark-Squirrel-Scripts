@@ -61,3 +61,10 @@ DTest("'>' the same lookup repeated gives the same answer", function () {
 		AssertEq(s.DCheckString(">strings/>" + f + ">Line:>#0>1,0"), "rest of line", "eval " + i)
 	}
 })
+
+DTest("'>' line form on a CRLF file gives the value without the CR (T-151)", function () {
+	local s = Rig(), f = Put("h.txt", "Line: crlf value\r\nNum: 7\r\n")
+	AssertEq(s.DCheckString(">strings/>" + f + ">Line:>#0>1,0"), "crlf value")
+	AssertEq(s.DCheckString(">strings/>" + f + ">Num:>#0>1,0"), 7, "a number parses once the CR is gone")
+	AssertEq(s.DCheckString(">strings/>" + f + ">Num:>#0>1,0"), 7, "repeat, from the cache")
+})

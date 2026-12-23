@@ -24,7 +24,7 @@ foreach (mode, mk in { cold = Cold, warm = Warm }) {
 	AssertEq(mk(TEXT).getParam2("Line:"),            "rest of line", t + "getParam2 to end of line")
 	AssertEq(mk(TEXT).getParam2("Line:", "", 1, 4),  "rest",         t + "getParam2 length")
 	AssertEq(mk(TEXT).getParam2("Line:", "", 6),     "of line",      t + "getParam2 start")
-	AssertEq(mk(TEXT).getParam2("CR:"),              "crlf\r",       t + "getParam2 keeps a CR (current behaviour)")
+	AssertEq(mk(TEXT).getParam2("CR:"),              "crlf",         t + "getParam2 drops the CR of a CRLF line (T-151)")
 	AssertEq(mk(TEXT).getParam2("Tail", "", 1),      "\"open",       t + "getParam2 at EOS without newline")
 	AssertEq(mk(TEXT).getParam2("Esc", "", 1),       "\"a\"b\"",     t + "getParam2 drops escapes")
 	AssertEq(mk(TEXT).getParam2("Nope", "def"),      "def",          t + "getParam2 miss gives def")
