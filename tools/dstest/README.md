@@ -18,7 +18,11 @@ Design rationale: `docs/superpowers/specs/2026-08-18-dstest-harness-design.md`.
 tools/dstest/run_tests.sh                        # everything (builds sq on first run)
 tools/dstest/run_tests.sh tests/test_dscript_core.nut   # one file
 tools/dstest/run_tests.sh --load-only            # just prove all DScript files compile+load
+tools/dstest/run_tests.sh bench.nut              # benchmark: µs and param-call counts per message
 ```
+
+`bench.nut` is not part of the default run. Compare its output with the committed baseline
+in [BENCH.md](BENCH.md); the call counts are exact, the timings are noisy.
 
 Each test file runs in a fresh VM (one `sq` process per file). The interpreter is
 built from source into `tools/dstest/.build/` (gitignored) by `get_sq.sh` —
