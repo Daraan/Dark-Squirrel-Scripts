@@ -34,7 +34,10 @@ but model new scripts on the V2 classes above.
 ### Task and status docs
 
 - [`docs/OPEN_TASKS.md`](docs/OPEN_TASKS.md) — every known defect, ID'd `T-nn`, with file:line,
-  cause, fix and status. **Start here** rather than re-auditing.
+  cause, fix and status — **the ticket system**. Start here rather than re-auditing; log every new
+  defect as a row.
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) — priorities and work order (core first). Pick the next
+  task from here.
 - [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) — the user-facing subset. Keep it in sync when a
   `T-nn` changes status.
 - [`docs/CHANGES_AND_VERIFICATION.md`](docs/CHANGES_AND_VERIFICATION.md) — per-fix DromEd recipe
