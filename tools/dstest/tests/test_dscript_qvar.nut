@@ -83,16 +83,13 @@ DTest("DStackToQVar writes the stack count on Combine", function () {
 	AssertEq(Quest.Get("dstest_stack"), 7)
 })
 
-DTest("DStackToQVar misses Contained at 0.81 (T-29) -- documents the defect", function () {
-	// DefOn = "+Contained+Create+Combine": the + operator drops its first
-	// element (T-29), so 'Contained' never activates the script.
-	// When T-29 is fixed, flip this to expect the QVar to be written.
+DTest("DStackToQVar fires on Contained, the first + entry (T-29)", function () {
+	// DefOn = "+Contained+Create+Combine": the + operator must keep its first element.
 	local item = World.NewObj("Coin")
 	Property.SetSimple(item, "StackCount", 4)
 	World.SetDN(item, "DStackToQVarVar=dstest_stack2")
 	World.AddScript(item, "DStackToQVar")
 	World.Send(0, item, "Contained")
 	World.Pump()
-	AssertFalse(Quest.Exists("dstest_stack2"),
-		"T-29 got fixed? Great -- expect dstest_stack2 == 4 instead")
+	AssertEq(Quest.Get("dstest_stack2"), 4)
 })

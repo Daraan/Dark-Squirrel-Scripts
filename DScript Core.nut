@@ -1379,7 +1379,7 @@ SubVersion 	= 0.72
 			# |-- + Operator to add and remove subsets.
 			case '+': {
 				local ar = ::split(str, "+")
-				ar.remove(0)
+				if (ar.len() && ar[0] == "") ar.remove(0)	// T-29: NewDark split() already drops the leading empty token; only strip it if one is there
 				local objset = []
 				foreach (t in ar){	//Loops back into this function to get your specific set
 					if (t[kGetFirstChar] != '-')
