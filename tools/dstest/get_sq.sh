@@ -9,6 +9,10 @@ if [ -x "$BUILD/sq" ]; then
 	exit 0
 fi
 
+for tool in git make g++; do
+	command -v "$tool" >/dev/null || { echo "[dstest] '$tool' not found. Building sq needs git, make and g++ (Linux/WSL: apt install build-essential git)." >&2; exit 1; }
+done
+
 mkdir -p "$BUILD"
 SRC="$BUILD/squirrel-src"
 if [ ! -d "$SRC" ]; then

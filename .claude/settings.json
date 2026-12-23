@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(/DScript Core.nut)"
+    ]
+  }
+}
