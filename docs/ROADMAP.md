@@ -25,7 +25,7 @@ A task is **done** only when it has (a) a fix, (b) a dstest test that fails with
 
 | # | Item | Done when |
 |---|---|---|
-| 0.1 | **Ticket system.** Move the ~29 open `OPEN_TASKS.md` rows into tickets with labels `P0`–`P3`, `area:core / general / sfx / fileblob / overlays / tools`, `type:bug / perf / feature / docs`, `needs-dromed`. `OPEN_TASKS.md` keeps the closed history and a `T-nn` → ticket map | Every open row has a ticket; new work starts from a ticket |
+| 0.1 | **Ticket system = `OPEN_TASKS.md`** (decided 2026-12-23). Every new defect gets a `T-nn` row with priority, location, cause, fix, status; this roadmap orders the rows. Perf work gets rows too (prefix the problem with `perf:`) | New findings land as rows, not in commit messages only |
 | 0.2 | **CI.** GitHub Actions on Ubuntu: `tools/dstest/run_tests.sh`, `tools/sqtest/run.sh`, `python -m unittest discover -s tests -t .`, `tools/check_files.py --base <PR base>` | Every push/PR shows green or red; nobody needs a local toolchain to know |
 | 0.3 | **Branch state.** Land the merged cleanup-alpha + MCP-bridge line on `DScript-2`; retire the superseded branches | `DScript-2` is the one development branch |
 | 0.4 | ~~**Green baseline.**~~ Done 2026-12-23: on the merged tree dstest 60/60, sqtest 76/76, Python 47/47; `DScript MCPBridge.nut` now loaded by `tools/dstest/runner.nut` | — |
@@ -38,7 +38,7 @@ A task is **done** only when it has (a) a fix, (b) a dstest test that fails with
 | 1.2 | **One tokenizer that keeps empty fields.** `split()` dropping empty tokens caused T-20, T-29, T-104, T-117. Replace the ad-hoc `split` + index fix-ups in the operator parsers with one helper and test it | T-104, T-117 (+ guards T-20/T-29 regressions) |
 | 1.3 | **Stop mutating `_script`.** `RepeatForCopies`, `DTrigger` and `DHub` rewrite `_script` and must restore it; a missed restore corrupts every later parameter lookup. Pass the effective name explicitly instead | T-91, T-102, T-112 |
 | 1.4 | **Coverage of the universal parameters.** dstest cases for `Count`, `Capacitor`(+`Falloff`), `Delay`, `Repeat`, `ExclusiveDelay`, `FailChance`, `Condition`, `ExclusiveMessage`, `Copies` — On and Off paths, and across `World.Reload()` | T-38 answered by test where the mock can, DromEd otherwise |
-| 1.5 | **DromEd verification of the core fix wave.** Walk the core rows of `CHANGES_AND_VERIFICATION.md`, scripted through the MCP bridge where possible; flip `☑ pending DromEd` to verified | All core `☑` rows verified or reopened |
+| 1.5 | **DromEd verification of the core fix wave.** Walk the core rows of `CHANGES_AND_VERIFICATION.md`, scripted through the MCP bridge where possible; flip `☑ pending DromEd` to verified. Start with the four ⚠ commits in `review/ROLLOUT-2026-08-05.md` | All core `☑` rows verified or reopened |
 
 Turn-off and cleanup paths get the same attention as turn-on — the review found them
 systematically worse.

@@ -291,17 +291,7 @@ default is returned. It should still be tightened to `typeof valid == "integer"`
 
 ## Suggested order
 
-Groups B and C, the original head of this list, are now closed on `worktree-review-fixes` — but
-closed by reading, not by running. That inverts the priority: the cheap edits are done, and what
-is left is either verification or structural work.
-
-1. **DromEd verification of this branch.** Nothing below matters if the fixes do not load.
-   `script_reload`, then walk [`CHANGES_AND_VERIFICATION.md`](CHANGES_AND_VERIFICATION.md).
-   Start with the four ⚠ commits in [`review/ROLLOUT-2026-08-05.md`](review/ROLLOUT-2026-08-05.md)
-   and with T-95/T-96, which sit in the editor-only CSV import path and have never been exercised.
-2. **T-40** — the `DHub` rewrite, with **T-102** folded in. The only P1 left, and the file header
-   still tells authors the class does not work.
-3. **T-99/T-100** — finish the `_script`-vs-hard-coded-name sweep so `Copies` is honestly supported.
-4. **Group H** (docs) — the 0.81 manual now exists; T-81…T-85 are what it still does not cover.
-5. **T-93** — decide the encoding question before anything bulk-edits `DScript Core.nut`.
-6. Then Group G by appetite: these are the author's own unfinished features, not defects.
+Work order and priorities live in [`ROADMAP.md`](ROADMAP.md) (core first: open core P1s
+T-120/T-28/T-29, then the `_script` and tokenizer refactors, then performance). This file stays
+the tracker: every new defect gets a `T-nn` row here, and a fix updates its row with the commit
+and "pending DromEd" until verified.
