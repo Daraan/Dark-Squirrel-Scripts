@@ -39,9 +39,6 @@ yet, or the review found smaller problems than the ones below.
 | Script / feature | What happens |
 |---|---|
 | `DHub` | Non-functional, as the file header itself says. The undefined variables in its message loop were fixed, but the class also leaves `_script` mutated after its copy loop, has no `RepeatForCopies` support, and its `DGetParamRaw` name-mangling assumes `_script` always prefixes the parameter. It needs a rewrite (T-40), not point fixes. Don't use it. |
-| `&%anchor%LinkKind` re-anchor syntax | Throws a type error — the branch passes a char literal where `DivideAtNext` needs a string, so the whole `&%…%` form is dead (T-28). |
-| `+` combine operator | Loses its **first** element: the code removes index 0 expecting a leading empty split token that NewDark's `split()` never produces, so `"+A+B"` applies only `B`. Affects every `+` list, e.g. `DCopyPropertyTrapProperty` (T-29). |
-| `DTrapDeleteQVar` / `DScript.DeleteQVar` | Every call throws: the QVar trigger registry (`DScript.Quest`) shadows the engine's `Quest` service inside the library, and `DeleteQVar` calls it unqualified (T-120). |
 | `set dhelp` | Empty stub. So is the hello banner — it is gated behind a version higher than this one. |
 | `DRayAttach`, `DArmAttachmentUseObject` modes 2 and 3 | Documented but not implemented / labelled experimental by the author. |
 | `DSubInventory` auto-remove-when-empty | Implemented, then deliberately discontinued. |
@@ -82,6 +79,9 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | `DRay` | Crashed on the **second** TurnOn in the default configuration and never destroyed the particle object it created on TurnOff. Its `Scaling=1` lifetime path wrote a property field name that did not match the one it read. |
 | `Copies` | `DRay` (DoOff), `DDrunkPlayerTrap`, `DHudObject` (Rotation/Spin), `DDirector` (Freelook), `DStackToQVar` / `DModelByCount`, `DNotSuspAI` subclasses, `DPortal` and `DImUndercover` all read hard-coded script names, so the 2nd–9th copy read the 1st copy's parameters. |
 | `DAutoTxtRepl` CSV import | Its cell parser never split at all (the separator was matched as one literal substring), and repairing that woke a latent out-of-range bug in the same loop. Editor-only path, entirely unexercised. |
+| `&%anchor%LinkKind` re-anchor syntax | Threw a type error — the branch passed a char literal where `DivideAtNext` needs a string, so the whole `&%…%` form was dead (T-28). |
+| `+` combine operator | Lost its **first** element: the code removed index 0 expecting a leading empty split token that NewDark's `split()` never produces, so `"+A+B"` applied only `B`. Affected every `+` list, e.g. `DCopyPropertyTrapProperty` and `DStackToQVar`'s `Contained` trigger (T-29). |
+| `DTrapDeleteQVar` / `DScript.DeleteQVar` | Every call threw: the QVar trigger registry (`DScript.Quest`) shadows the engine's `Quest` service inside the library, and `DeleteQVar` called it unqualified (T-120). |
 
 ## System Shock 2
 
