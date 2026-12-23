@@ -1,0 +1,53 @@
+dofile("stubs.nut", true)
+dofile("assert.nut", true)
+dofile("../../DScript File&Blob.nut", true)
+
+// dblob.open caches each file by path (the '>' operator's entry point).
+function Put(name, contents){
+	local f = ::file(name, "wb+")
+	foreach (ch in contents) f.writen(ch, 'c')
+	f.close()
+	return name
+}
+
+Put("tmp_open.txt", "Name \"Daraan\"\nLine: one\n")
+
+local a = dblob.open("tmp_open.txt")
+AssertEq(a._searched, 0, "open: first open starts cold")
+AssertEq(a.getParam("Name"), "Daraan", "open: first read")
+
+local b = dblob.open("tmp_open.txt")
+AssertEq(b._searched, 1, "open: a reopened file goes native at once")
+AssertEq(b.getParam("Name"), "Daraan", "open: second read")
+AssertTrue(b._strCache != null, "open: second read built the string")
+
+local c = dblob.open("tmp_open.txt")
+AssertTrue(c._strCache != null, "open: third open starts with the cached string")
+AssertEq(c.getParam2("Line:"), "one", "open: third read")
+AssertEq(c.find("Line"), 14, "open: native find on the cached string")
+
+// a caller mutating its dblob must not change what the next open() returns
+c[6] = "XXXXXX"
+AssertEq(c.getParam("Name"), "XXXXXX", "open: the mutated copy sees its own change")
+AssertEq(dblob.open("tmp_open.txt").getParam("Name"), "Daraan", "open: the cache is untouched")
+
+// path and filename are joined before the lookup
+AssertEq(dblob.open("open.txt", "tmp_").getParam("Name"), "Daraan", "open: path + filename")
+
+// an edit that changes the length is picked up
+Put("tmp_open.txt", "Name \"Someone else\"\n")
+AssertEq(dblob.open("tmp_open.txt").getParam("Name"), "Someone else", "open: length change re-reads")
+// policy: a same-length edit is NOT seen until script_reload clears the cache
+Put("tmp_open.txt", "Name \"Someone ELSE\"\n")
+AssertEq(dblob.open("tmp_open.txt").getParam("Name"), "Someone else", "open: same-length edit served from cache")
+
+// a missing file is not cached and still returns null
+AssertEq(dblob.open("tmp_open_missing.txt"), null, "open: missing file")
+AssertTrue(!("tmp_open_missing.txt" in dblob._openCache), "open: missing file not cached")
+
+// NUL-bearing files stay on the byte scan, reopened or not
+Put("tmp_open_nul.txt", "ab" + (0).tochar() + "Key \"v\"")
+for (local i = 0; i < 3; i++)
+	AssertEq(dblob.open("tmp_open_nul.txt").getParam("Key"), "v", "open: NUL file, read " + i)
+
+TestSummary()

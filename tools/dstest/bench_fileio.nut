@@ -54,6 +54,7 @@ local function Time(n, fn) {
 
 local rows = []
 local function Row(name, n, fn) {
+	fn(); fn()			// steady state: the first evals of a file pay a one-off scan and string build
 	::gOpens = 0
 	local us = Time(n, fn)
 	rows.append({ name = name, us = us, opens = ::gOpens.tofloat() / n })
