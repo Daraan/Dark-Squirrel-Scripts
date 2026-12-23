@@ -51,8 +51,11 @@ _skipPattern = null		// the pattern _skipTable was built for
 	#NOTE IMPORTANT: dfile and dblob.getParam work differently when there are linebreaks! 
 	#					dfile will give +1 character per linebreak on windows CR LF linebreaks. Unix LF is fine. #TODO didn't I fix this?
 		local valid = find(param, offset)
-		if (valid >= 0){										// Check if present
-			if (find(separator, valid)){						// Search for next separator
+		if (typeof valid == "integer"){										// Check if present
+			if (find(separator, valid) != null){						// Search for next separator
+				local fast = _readPlain(myblob.tell(), separator)
+				if (fast != null)
+					return fast
 				local rv = ""
 				while(true){
 					local c = readNext(separator)
@@ -71,6 +74,9 @@ _skipPattern = null		// the pattern _skipTable was built for
 	function getParam2(param, def = "", start = 1, length = 0, offset = 0){
 		if (find(param, offset) != null){ 			// Check if present and move pointer behind pattern
 			myblob.seek(param.len() - 1 + start, 'c')	// find() leaves the pointer one past the pattern's FIRST character - skip the tail, then 'start'				// move start forward
+			local fast = _readPlain(myblob.tell(), '\n', length)
+			if (fast != null)
+				return fast
 			local rv = ""
 			for (local i = 0; (length? i < length : true); i++){		// if length == 0 it will read to the end of the line.
 				local c = readNext('\n')
@@ -161,6 +167,9 @@ _skipPattern = null		// the pattern _skipTable was built for
 			return false
 		return c
 	}
+
+	function _readPlain(from, stop, maxLen = 0)
+		return null		// dfile streams a live file: no string cache, the byte loop it is
 
 //	|-- String like functions --|
 	function slice(start, end = 0){
@@ -506,10 +515,38 @@ _searched	= 0			// searches so far; the string cache is only worth building from
 		return _joinBytes(lo, mid) + _joinBytes(mid, hi)
 	}
 
+	function _readPlain(from, stop, maxLen = 0){
+	/* Native shortcut for the getParam/getParam2 value reads: the bytes from `from` up to the
+		next `stop` byte or EOS, at most maxLen of them when maxLen > 0, leaving the pointer
+		where the byte loop would. Only on a warm blob, and only when the range holds no '\\'.
+		Returns null whenever the byte loop has to do it. */
+		if (_strCache == null || typeof stop != "integer" || stop <= 0 || stop > 127 || maxLen < 0)
+			return null
+		local s = _strCache
+		local n = s.len()
+		if (from < 0 || from > n)
+			return null
+		local end  = s.find(stop.tochar(), from)
+		local next = (end == null)? n : end + 1		// the loop consumes the stop byte
+		if (end == null)
+			end = n
+		if (maxLen > 0 && from + maxLen <= end){		// the length runs out first
+			end  = from + maxLen
+			next = end
+		}
+		local v = s.slice(from, end)
+		if (v.find("\\") != null)
+			return null							// escapes: only the byte loop gets those right
+		myblob.seek(next, 'b')
+		return v
+	}
+
 	function _tostring(){
 	/* Escape handling means the output is not a straight byte range, so scan for a
 		backslash first: when there is none - the overwhelmingly common case - hand the
 		whole blob to the balanced join. Only fall back to the per-byte loop otherwise. */
+		if (_strCache != null && _strCache.find("\\") == null)
+			return _strCache		// warm blob, nothing to unescape: the raw form is the output
 		local n = myblob.len()
 		local hasEscape = false
 		for (local i = 0; i < n; i++){
@@ -567,6 +604,8 @@ _searched	= 0			// searches so far; the string cache is only worth building from
 		usable when: the pattern is a string, the data holds no NUL (strstr stops there),
 		and no stopString is in play (native find cannot honour a terminator). Everything
 		else falls through to the byte scan inherited from dfile. */
+		if (typeof pattern == "integer" && stopString == null && _strCache != null && (pattern & 0xFF) != 0)
+			pattern = (pattern & 0xFF).tochar()		// a warm blob answers single bytes natively too
 		if (typeof pattern != "string" || pattern == "" || stopString != null)
 			return base.find(pattern, start, stopString)
 
