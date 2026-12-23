@@ -371,8 +371,9 @@ DRelayTrapOn=Test;DRelayTrapDebug=1;DRelayTrapTarget=+player+#<objId of B>
 Also: `DCopyPropertyTrapProperty="+RenderAlpha+Scale"` copies **both** properties, and a
 `DStackToQVar` item writes its QVar when picked up (`Contained`, the first entry of its default
 `DefOn`). **Old:** only the last entries arrived — the player, `RenderAlpha` and `Contained` were
-silently skipped. If it fails with an empty first entry, `split()` keeps empties after all: report
-it, since T-20 (3.4) rests on the same premise.
+silently skipped. The fix strips index 0 only when it is an empty token, so this recipe passes
+whether or not the engine's `split()` keeps empties — that premise is still settled only by T-20's
+check (3.4). The leading `+` is required: `#3+#5` is not a list and resolves to `3`.
 
 ---
 
