@@ -1113,7 +1113,13 @@ class _MockService {
 	function ConfigGetInt(name, iref)   { return false }
 	function ConfigGetFloat(name, fref) { return false }
 	function ConfigGetRaw(name, sref)   { return false }
-	function FindFileInPath(pathvar, file, sref = null) { return false }
+	function FindFileInPath(pathvar, file, sref = null) {
+		// Opt-in: set ::gMockFileDir to a directory and every lookup resolves into it.
+		if (!("gMockFileDir" in ::getroottable()) || ::gMockFileDir == null)
+			return false
+		if (sref) sref.set(::gMockFileDir + file)
+		return true
+	}
 	function SetEnvMapZone(...)         { ::World.Trace("Engine", "SetEnvMapZone", vargv) }
 	function ObjRaycast(...)            { ::World.Trace("Engine", "ObjRaycast", vargv); return 0 }
 	function GetCanvasSize(wref, href)  { wref.set(640); href.set(480) }

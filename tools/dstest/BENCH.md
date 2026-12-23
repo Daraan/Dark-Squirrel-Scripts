@@ -98,3 +98,55 @@ The call sites were traced with `getstackinfos` in a throwaway variant of `bench
 
    The mock caches the parsed DN like the engine does, so here the cost is the call and the
    lookup, not a re-parse.
+
+## String IO — `>` operator, `dfile` / `dblob` / `dCSV`
+
+```bash
+bash tools/dstest/run_tests.sh bench_fileio.nut
+```
+
+- **Method:** [`bench_fileio.nut`](bench_fileio.nut) writes parameter files of 1, 8 and 32 KB
+  (`Key0001 "value 1"` lines, `LastKey` at the end) to `/tmp` and times `DCheckString` on `>`
+  strings, plus `dblob`/`dCSV` calls directly. The mock's `FindFileInPath` resolves into that
+  directory when `::gMockFileDir` is set. "opens/eval" counts `::file()` calls.
+- **Caveats:** same machine as above, `clock()` CPU time, ±25 % between runs. Fixtures sit in
+  `/tmp` because `/mnt/c` (WSL 9P) makes a file open ~5x dearer. Real file IO under Windows is
+  cheaper still, so the interpreted scan matters even more in-game than here.
+- `.str` resources never reach `File&Blob`: `>…>name.str>key` goes straight to the engine's
+  `Data.GetString`. Its row is DScript's own overhead only.
+
+### Before — commit `375fee2` (lane C baseline)
+
+| Path | µs/eval | opens/eval |
+|---|---:|---:|
+| `>` getParam, key at end, 1 KB | 145.7 | 1 |
+| `>` getParam, key at start, 1 KB | 26.0 | 1 |
+| `>` getParam2 line form, 1 KB | 109.6 | 1 |
+| `>` getParam after offset key, 1 KB | 372.6 | 1 |
+| `>` getParam, key at end, 8 KB | 810.6 | 1 |
+| `>` getParam, key at start, 8 KB | 26.5 | 1 |
+| `>` getParam2 line form, 8 KB | 768.8 | 1 |
+| `>` getParam after offset key, 8 KB | 2438.2 | 1 |
+| `>` getParam, key at end, 32 KB | 2686.3 | 1 |
+| `>` getParam, key at start, 32 KB | 19.8 | 1 |
+| `>` getParam2 line form, 32 KB | 2787.6 | 1 |
+| `>` getParam after offset key, 32 KB | 8885.0 | 1 |
+| `DCheckString` plain string (floor) | 0.5 | 0 |
+| `>` `.str` lookup (engine `Data.GetString`) | 2.1 | 0 |
+| `dblob(str).getParam`, 1 / 8 / 32 KB | 165.8 / 1237.2 / 4871.3 | 0 |
+| same `dblob` reused, `getParam`, 1 / 8 / 32 KB | 5.5 / 8.3 / 21.2 | 0 |
+| `dblob(str).find`, 1 / 8 / 32 KB | 203.4 / 1061.8 / 5373.5 | 0 |
+| `dblob(str).tostring()`, 1 / 8 / 32 KB | 415.4 / 3059.3 / 12247.0 | 0 |
+| `dblob.open(f).getParam`, 1 / 8 / 32 KB | 179.3 / 691.3 / 2902.9 | 1 |
+| `dCSV.open` parse, 1 / 8 KB | 286.5 / 2748.2 | 1 |
+
+What the numbers say:
+
+- **Every `>` evaluation re-opens, re-reads and re-scans the file.** Core builds a fresh
+  `dblob.open()` each time, so nothing survives between messages: the key-at-end cost grows
+  linearly with file size, while a reused `dblob` answers the same lookup in 5–21 µs.
+- **The offset-key form is the worst case.** Its second search on the throwaway blob trips
+  the "build the string cache from the 2nd search" heuristic, so each evaluation pays a full
+  O(n log n) string build that is then discarded — ~3x a plain scan.
+- `dblob("…")` built from a string pays an interpreted per-byte `writen` and then scans
+  again, although the constructor already held the string.
