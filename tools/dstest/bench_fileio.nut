@@ -103,6 +103,8 @@ DTest("bench string IO", function () {
 			function () { dblob(text).find("LastKey") })
 		Row(::format("dblob.tostring, %d B", size), 50,
 			function () { dblob(text).tostring() })
+		Row(::format("string build alone (_joinBytes), %d B", size), 50,
+			function () { b._joinBytes(0, b.len()) })
 		local fname = WriteFile("bench_open_" + size + ".txt", text)
 		Row(::format("dblob.open + getParam, %d B", size), 100,
 			function () { dblob.open(DIR + fname).getParam("LastKey") })
