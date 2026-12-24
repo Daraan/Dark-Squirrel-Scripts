@@ -359,3 +359,23 @@ DTest("DHub Q9: DHub<Msg><Param> with an entry value stays an entry (Gate / Gate
 	AssertEq(::gCaught[1], "D")
 	AssertEq(::gCaught[3], "C", "Bar has no Count")
 })
+
+// Review F-1: DoOn with PostMessage=0 delivers synchronously; a message back into the hub ran
+// OnMessage in between, which left _script on "DHub" and SourceObj on its own sender, so the
+// entry's ExclusiveMessage was read as unset and Bar2 ran.
+DTest("DHub: a synchronous send back into the hub keeps the entry's ExclusiveMessage", function () {
+	::gCaught = []
+	::gSpied = []
+	local trap = World.NewObj("Marker")
+	local target = World.NewObj("Marker")
+	World.SetDN(trap, "DHubBar=\"TOn=Qux;Target=[me];PostMessage=0;ExclusiveMessage=1\";DHubBar2=\"TOn=B\";DHubQux=\"TOn=C\"")
+	World.AddScript(trap, "DHub")
+	World.AddScript(trap, "TrapSpy")
+	World.AddScript(target, "TestCatcher")
+	Link.Create("ControlDevice", trap, target)
+	PFire(trap, "Bar")
+	AssertEq(::gCaught.len(), 1, "C only, Bar2 must not run")
+	AssertEq(::gCaught[0], "C")
+	AssertEq(::gSpied.find("Bar"), null, "Bar blocked for the later script")
+	AssertEq(Hub(trap)._script, "DHub")
+})
