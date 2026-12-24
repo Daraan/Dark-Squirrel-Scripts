@@ -2958,7 +2958,9 @@ class DHub extends DRelayTrap
 	DHub<Msg>="Param=Value;Param=Value"	the entry for <Msg>. "==" is an entry that uses only the defaults.
 	DHub<Msg>2="...", DHub<Msg>3=...		more entries for the same message, run in order. A gap ends the chain.
 	DHub<Param>=Value					default for every entry. DHubRelay is accepted as the TOn default.
-	DHub<Msg><Param>=Value				the same as Param=Value inside the entry string, and wins over it.
+	DHub<Msg><Param>=Value				the same as Param=Value inside the entry string, and wins over it. With a '='
+										in the value it is an entry for <Msg><Param>, except Condition and ExclusiveMessage.
+										Relay is the TOn name only inside the string and as DHubRelay.
 	Parameters: TOn (old name Relay), Target, TDest, Delay, ExclusiveDelay, Repeat, Count, CountOnly, Capacitor,
 	CapacitorFalloff, FailChance, Condition, ExclusiveMessage, Debug, PostMessage, ToQVar.
 	An entry has no On/Off: it reacts to its message and relays TOn. A message named like a parameter
@@ -3031,8 +3033,8 @@ static DHubParams = ["On", "Off", "TOn", "TOff", "Relay", "Target", "TDest", "On
 			if (typeof val == "string" && val.find("=") != null && ::startswith(key, cname) && DHubParams.find(key.slice(cname.len())) == null)
 				found[key] <- val
 		}
-		foreach (key, val in found){			// <entry><Param> is that entry's parameter, even when its value looks like an entry (DHubBarCondition="1==2")
-			foreach (p in DHubParams){
+		foreach (key, val in found){			// <entry>Condition / <entry>ExclusiveMessage are that entry's parameter, even with '=' in the value (DHubBarCondition="1==2").
+			foreach (p in ["Condition", "ExclusiveMessage"]){	// Any other <entry><Param>="...=..." stays an entry for the message <Msg><Param>.
 				if (::endswith(key, p) && (key.slice(0, -p.len()) in found)){
 					if (editor)
 						DPrint("WARNING: " + key + " is read as parameter " + p + " of " + key.slice(0, -p.len()) + ", not as an entry.", kDoPrint, ePrintTo.kMonolog)
@@ -3083,19 +3085,25 @@ static DHubParams = ["On", "Off", "TOn", "TOff", "Relay", "Target", "TDest", "On
 	##############
 
 	function OnBeginScript(){
-		foreach (entry, sub in _hub){						// re-register per-frame repeats after a load, as DBaseTrap.OnBeginScript
-			if (!IsDataSet(entry + "InfRepeat"))
-				continue
-			local data = GetData(entry + "InfRepeat")
-			if (typeof data != "string")
-				continue
-			_script = entry
-			if (data.find("F") == 0 || data.find("F") == 1){	// "F<key>" (legacy) or "<action>F<key>" (T-70)
-				local delay = DGetParam(entry + "Delay")
-				::DHandler.PerFrame_ReRegister(this, delay.slice(0, delay.find("F")).tointeger())
+		try {
+			foreach (entry, sub in _hub){					// re-register per-frame repeats after a load, as DBaseTrap.OnBeginScript
+				if (!IsDataSet(entry + "InfRepeat"))
+					continue
+				local data = GetData(entry + "InfRepeat")
+				if (typeof data != "string")
+					continue
+				_script = entry
+				if (data.find("F") == 0 || data.find("F") == 1){	// "F<key>" (legacy) or "<action>F<key>" (T-70)
+					local delay = DGetParam(entry + "Delay")
+					::DHandler.PerFrame_ReRegister(this, delay.slice(0, delay.find("F")).tointeger())
+				}
+				else
+					::DHandler.PerMidFrame_ReRegister(this)
 			}
-			else
-				::DHandler.PerMidFrame_ReRegister(this)
+		}
+		catch (err){
+			_script = GetClassName()						// T-91
+			throw err
 		}
 		_script = GetClassName()
 		OnMessage()

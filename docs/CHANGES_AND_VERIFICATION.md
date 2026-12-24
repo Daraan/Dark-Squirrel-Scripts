@@ -1477,7 +1477,7 @@ rather than printed unconditionally).
 ## 15. `DHub` — rewritten (T-40, `c9ce8a0`; T-194, `8a67ddd`)
 
 Design and decisions: [`docs/lanes/dhub-rewrite.md`](lanes/dhub-rewrite.md). dstest:
-`tests/test_dhub.nut` (32 tests). Nothing below has run in DromEd.
+`tests/test_dhub.nut` (33 tests). Nothing below has run in DromEd.
 
 Setup: a Marker `objA` with `DHub`, ControlDevice-linked to `objB`. `objB` carries a script that
 reports what it gets (a `DRelayTrap` with `Debug=1`, or watch the monolog with `set deditor`).
