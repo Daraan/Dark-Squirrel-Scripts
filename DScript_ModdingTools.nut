@@ -840,10 +840,17 @@ class DMyScript extends DBaseTrap
 {	
 	function OnMessage(){
 	/* This overwrites the DBaseTrap Main function */
-		foreach (script in DGetParam("DMyScript", null, userparams(), kReturnArray)){
-			_script = script
-			DBaseFunction(userparams())
+		try {
+			foreach (script in DGetParam("DMyScript", null, userparams(), kReturnArray)){
+				_script = script
+				DBaseFunction(userparams())
+			}
 		}
+		catch (err){
+			_script = GetClassName()						// T-91
+			throw err
+		}
+		_script = GetClassName()							// T-91: was left on the last entry even without a throw.
 	}
 	
 	function DoOn(){

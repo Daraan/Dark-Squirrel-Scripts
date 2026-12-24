@@ -1144,6 +1144,26 @@ error (`the index 'foo' does not exist`) — the trap still reads its own parame
 the first logged it; afterwards the trap was stuck in T mode, read `DHitScanTrapTOn` as its On list
 and ignored `Test` until reload.
 
+**Remaining hand-juggled sites (`lane/script-throw-paths`):** `DBaseTrap.FrameUpdate`,
+`DTrigger.FrameUpdate`, `DTrigger.OnBeginScript`, `DTrigger.ConstructParameters`,
+`DHitScanTrap.DoOff`, `DRenameItem.OnTimer`, `DDirector.OnMessage` and `DMyScript.OnMessage`.
+dstest: `tests/test_script_throw_paths.nut` (7 cases, all fail on the old code). The `DHub` sites
+are left to the T-40 rewrite (section 15).
+
+- **Per-frame copy:** on a `DRelayTrap` set `DRelayTrapCopies=2;DRelayTrap2On=Foo;DRelayTrap2Delay=1F;DRelayTrap2Target=->NoSuchProperty`,
+  send `Foo` in game mode, then `TurnOn`. **Pass:** the per-frame error repeats in the log, and `TurnOn`
+  still relays to the base `ControlDevice` targets. **Old:** after the first frame the instance read
+  `DRelayTrap2…` for everything, so `TurnOn` went nowhere.
+- **`DTrigger` load:** start a copy's per-frame T repeat (`DHitScanTrap2TDelay=1F`), save, remove
+  `DHitScanTrap2TDelay` from the Design Note, load. **Pass:** one error at load, and the trap still
+  answers `Test` under its own parameters. **Old:** it stayed on `DHitScanTrap2T`.
+- **`DRenameItem` copy countdown:** `DRenameItemCopies=2;DRenameItem2On=Foo;DRenameItem2Append=[Timer]3;DRenameItem2TCondition=_nothere.foo`,
+  send `Foo`, wait 3 s, then `TurnOn`. **Pass:** one error at the countdown end, and `TurnOn` renames
+  under the base parameters. **Old:** the trap stayed on `DRenameItem2`.
+- **`DDirector` waypoint:** add `OnReachedTCondition=_nothere.foo` to a working director and let the
+  camera reach a waypoint twice. **Pass:** the error logs at each waypoint and the director keeps
+  moving. **Old:** after the first one it read `OnReached…` keys for everything.
+
 **Design rule that still stands:** any new code that mutates `_script` by hand must restore it on
 every exit path, including error paths. T-91 was hardened at the known sites, not eliminated as a
 class of bug.
@@ -1341,6 +1361,47 @@ base returned before the copy pass). Set a QVar `a` to 1: **Pass:** nothing. **O
 script start, no exception.
 
 **T-197 (`774648f`), T-198 (`9175974`):** no caller; nothing to test in DromEd.
+
+### 12.9 QVar consistency (T-187 A + C, T-182, T-183, T-184, T-192, T-200 — `719677f` + follow-up, `lane/qvar-consistency`)
+
+dstest: `test_qvar_consistency.nut`. Setup: trap S `DTrapSetQVar`, a button sends `TurnOn` to S;
+trap R `DRelayTrap`, `ControlDevice`-linked to a light B, with `DRelayTrapDebug=1`. Read values with
+`d.call("eval", "Quest.Get(\"qmix\")")` or the monolog.
+
+**Float onto an integer QVar (T-187 C).** Set QVar `qmix` to 5 (`DTrapSetQVar` with
+`Operation=5` once). S: `DTrapSetQVarName=qmix;DTrapSetQVarOperation=VAL + 0.5`. **Run:** press the
+button. **Pass:** `Quest.Get("qmix")` is 6, one `WARNING: QVar 'qmix' is an engine integer QVar. 5.5 is
+stored rounded as 6.` line, no `SERIOUS WARNING`;
+`d.call("eval", "DHandler.IsDataSet(\"qvar_qmix\")")` → `false`.
+**Old:** the engine QVar stayed 5, a second copy 5.5 went to the handler, and `$qmix` read 5.
+Then `Operation=hello`: **Pass:** one ERROR line, `qmix` still 6.
+
+**`$name` reads a float or string QVar (T-187 A, T-183).** New name `qf`, S:
+`DTrapSetQVarName=qf;DTrapSetQVarOperation=2.5`. R: `DRelayTrapCondition=_$qf_ > 2`. Press S, then
+R's button. **Pass:** B turns on; the debug lines show the condition true. **Old:** `$qf` printed
+`WARNING f was not found. Returning 0` (first letter lost) and the condition failed.
+
+**Old save with both copies.** Only if a save from before `719677f` wrote a float onto an integer
+QVar: load it, read `$name` — **Pass:** the integer value. Write the QVar once; the handler copy is
+gone (`d.call("eval", "DHandler.IsDataSet(\"qvar_<name>\")")` → `false`).
+
+**Campaign float (T-182).** S: `DTrapSetQVarName=qc;DTrapSetQVarType=1;DTrapSetQVarOperation=1.5`
+on a new name. **Pass:** `INFO: Campaign storage type got adjusted to -2` in the monolog, no exception,
+`$qc` reads 1.5. **Old:** `the index 'kMonolog' does not exist`.
+
+**`>` with `$` (T-184).** For every difficulty `N` (0–2, or the value of `DebugDifficulty`) create
+`<game>/strings/lvlN.txt` with the line `MyKey="hello"` (as in the `>` recipe above). R:
+`DRelayTrapOn=Test;DRelayTrapDebug=1;DRelayTrapTarget=>strings/>lvl$.txt>MyKey`. **Run:**
+`script_test <R>`. **Pass:** the debug trace resolves `hello`, no exception. Then set a QVar
+`lvl` to 1, create `strings/x1.txt` likewise and use `>strings/>x$lvl$.txt>MyKey` and
+`>strings/>$lvl$x.txt>MyKey` (file `1x.txt`). **Pass:** both resolve `hello`. **Old:**
+`the index '2' does not exist` for the first and the last form.
+
+**`DTrapDeleteQVar` with `Type=-3` (T-192).** Write a table QVar (`DTrapSetQVarType=-3`), then
+delete it with `DTrapDeleteQVarType=-3`. **Pass:** `Quest.BinExists("<name>")` is `false`.
+
+**T-200:** no DromEd recipe beyond a first campaign float write on a fresh campaign (the
+`T-182` recipe above with no `SharedBinTable` yet). **Pass:** no exception.
 
 ---
 
