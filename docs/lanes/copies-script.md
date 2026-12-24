@@ -1,7 +1,7 @@
 # Lane A — `_script` restore family (`lane/copies-script`)
 
 Branch `lane/copies-script`, based on `b00c449`. Fixes T-122 (P1), T-121 and T-102 at the root;
-sharpens T-91 and T-112; logs T-130..T-132. Tracked docs are updated directly
+sharpens T-91 and T-112; logs T-130..T-133. Tracked docs are updated directly
 (`OPEN_TASKS.md`, `KNOWN_ISSUES.md`, `CHANGES_AND_VERIFICATION.md` §12.4/§15/§17.2, `ROADMAP.md`
 1.3, `CLAUDE.md` status list).
 
@@ -51,15 +51,20 @@ practice, so `RepeatForCopies` returns before touching `_script`). dstest confir
 ## New tickets
 
 - **T-130 (P3)** — `DTrigger.RepeatForCopies`'s second "T parameters" pass is dead: in T mode
-  `GetClassName()` is `<Script>T`, `_script` is `<Script>`, and `slice` past the end throws
-  ("wrong indexes", checked under Squirrel 3.2), so `RepeatForCopies` returns `true` at once.
+  `GetClassName()` is `<Script>T`, so it reads `<Script>TCopies` (unset, returns `true`). If a user
+  does set `<Script>TCopies`, `_script` is still `<Script>` and `slice` past the end throws
+  ("wrong indexes", checked under Squirrel 3.2), and it returns `true` there instead.
 - **T-131 (P2)** — a `DTrigger` copy's T-side timing is lost. `DTrigger.OnTimer` matches only the
   base name, and the copy pass re-enters `DBaseTrap.OnTimer`, not `DTrigger.OnTimer`. Failing test:
   `tools/dstest/known_bugs/test_trigger_copy_timer.nut` (copy `TDelay`; two controls pass).
   `TFalloff`, per-frame T repeat and the `TInfRepeat` re-register follow by reading.
 - **T-132 (P3)** — an early `return` in a copy pass skips later copies and the caller's
   `if (RepeatForCopies(…)) base.X()` post-action. Intended for `ExclusiveMessage`; not for
-  `DPersistentSave.OnSim`'s `EventID` error branch (`DScript File&Blob.nut:1233`).
+  `DPersistentSave.OnSim`'s `EventID` error branch (`DScript File&Blob.nut:1233`) or the
+  `DTweqDevice` constructor's `NoFix` / non-joint `Control` returns (`DScript SFX.nut:1265`, `:1272`).
+- **T-133 (P2)** — `DScriptHandler.DeRegisterAll` (`OnEndScript`) does `return delete …` for the
+  first registered name, before its `RepeatForCopies` call. Later copies' per-frame registrations
+  outlive the script. By reading, not tested. Its `_script` no longer stays on the copy name.
 
 ## Tests
 

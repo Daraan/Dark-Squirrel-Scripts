@@ -270,7 +270,8 @@ Most review findings have a fix on this line, but **nothing has run in DromEd ye
 `OPEN_TASKS.md` means "fixed by reading (and dstest where a test exists)", not "verified". Still
 open P1s — don't build on these:
 
-- **T-40** `DHub` is non-functional (T-102, its stale `_script`, is fixed; the rewrite is not).
+- **T-40** `DHub` is non-functional. T-102 (its stale `_script`) is fixed, so the T-40 re-review is
+  due; the rewrite is not done.
 
 Failing tests for open defects live in `tools/dstest/known_bugs/` (outside the default run); move
 a test into `tools/dstest/tests/` together with its fix.
