@@ -276,3 +276,14 @@ DTest("P-2: a name ConstructSlots never saw still asks the engine", function () 
 	PFire(trap); PFire(trap)
 	AssertEq(Seq(), "TurnOn", "Count=1 still holds")
 })
+
+// ---- P-1 pin: fails when FrameUpdate reads the InfRepeat data on every frame again.
+DTest("P-1: FrameUpdate makes no IsDataSet call after the first frame", function () {
+	local trap = PRig("SlotProbe", "Delay=1F")
+	SendNoLoop(trap, "TurnOff")
+	RunFrame()
+	::gIsDataSet = 0
+	RunFrame(); RunFrame(); RunFrame()
+	AssertEq(::gIsDataSet, 0, "was 1 per frame (plus a GetData)")
+	AssertEq(Seq(), "TurnOff,TurnOff,TurnOff,TurnOff")
+})
