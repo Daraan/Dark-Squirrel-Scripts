@@ -189,7 +189,8 @@ DScript <- {
 //	|-- Data type functions --|
 	_IntExp 	= ::regexp(@" *-?\d+ *")
 	_FloatExp 	= ::regexp(@" *-?\d+\.\d+ *")
-	
+	_FileLocCache = {}		// T-155: '>' operator, file name -> path found by Engine.FindFileInPath. Hits only; lives until the VM reloads.
+
 	function IsNumber(d){
 		if (d[kGetFirstChar] <= '9'){					// precheck for performance. regexp is slow. '-' is < '9' 
 			if (::DScript._IntExp.match(d))
@@ -1309,17 +1310,20 @@ SubVersion 	= 0.72
 				}
 				local key 	 = divide[3]
 				
-				local sref = ::string()
-				if (::Engine.FindFileInPath("install_path", divide[2], sref))	// TODO cache location, check FM
-					{
-					// TODO: use the resolved path in sref.
-					
-					}
-				else
-					{
-					return ::DScript._FormatForReturn(null, returnInArray)	// T-67: file not found - do not open an unvalidated path.
-					}
-				
+				// T-155: resolve each file name once. A miss is not cached, so a file added later is found;
+				// a cached path whose file vanished is evicted below when the open fails.
+				local locCache = ::DScript._FileLocCache
+				local sref = null
+				if (divide[2] in locCache)
+					sref = locCache[divide[2]]
+				else {
+					local found = ::string()
+					if (!::Engine.FindFileInPath("install_path", divide[2], found))	// TODO check FM
+						return ::DScript._FormatForReturn(null, returnInArray)	// T-67: file not found - do not open an unvalidated path.
+					sref = found.tostring()
+					locCache[divide[2]] <- sref
+				}
+
 				/*
 				divide >3 are optional
 				local offset	= divide[4]
@@ -1337,12 +1341,20 @@ SubVersion 	= 0.72
 						separator = divide[5][0]
 				}
 				local ofile  = ::dblob.open( sref )//divide[2],divide[1])
+				if (!ofile){													// read failed or the cached path vanished
+					if (divide[2] in locCache)
+						delete locCache[divide[2]]								// T-155: search the path again next time
+					return ::DScript._FormatForReturn(null, returnInArray)
+				}
 				local offset = 0
 				if (divide.len() > 4){
 					// offset, can be another string or hard integer.
 					if (divide[4] != ""){
-						if (divide[4][kGetFirstChar] == '#')
+						if (divide[4][kGetFirstChar] == '#'){
 							offset = divide[4].slice(kRemoveFirstChar).tointeger()
+							if (offset > ofile.len())								// dblob.find misses past EOS: the key resolves as absent
+								DPrint("Warning: Offset " + divide[4] + " is past the end of file " + divide[2] + " (" + ofile.len() + " bytes). Key " + key + " resolves as absent.", kDoPrint)
+						}
 						else{
 							offset = ofile.find(divide[4])
 							#DEBUG WARNING
