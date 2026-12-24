@@ -287,3 +287,29 @@ DTest("P-1: FrameUpdate makes no IsDataSet call after the first frame", function
 	AssertEq(::gIsDataSet, 0, "was 1 per frame (plus a GetData)")
 	AssertEq(Seq(), "TurnOff,TurnOff,TurnOff,TurnOff")
 })
+
+// ---- P-5: DCheckString on plain values (characterization + pin)
+DTest("DCheckString: plain values come back as they are, operators still work", function () {
+	local s = World.GetScript(PRig("ProbeTrap", ""), "ProbeTrap")
+	AssertEq(s.DCheckString("TurnOn"), "TurnOn")
+	AssertEq(s.DCheckString("zTurnOn"), "zTurnOn")
+	local a = s.DCheckString("TurnOn", kReturnArray)
+	AssertEq(typeof a, "array"); AssertEq(a.len(), 1); AssertEq(a[0], "TurnOn")
+	local l = s.DCheckString("+TurnOn+BenchPing", kReturnArray)
+	AssertEq(l.len(), 2); AssertEq(l[1], "BenchPing")
+	AssertEq(s.DCheckString("42"), 42)
+	AssertEq(s.DCheckString("-3"), -3)
+	AssertEq(s.DCheckString("[me]"), s.self)
+	AssertEq(s.DCheckString("{TurnOn}"), s.DCheckString("{TurnOn}"), "brace operator unchanged")
+})
+
+DTest("P-5: a plain value returns before the operator switch (no _FormatForReturn)", function () {
+	local s = World.GetScript(PRig("ProbeTrap", ""), "ProbeTrap")
+	local orig = ::DScript._FormatForReturn, n = 0
+	::DScript._FormatForReturn = function (p, a = false) { n++; return orig(p, a) }
+	try {
+		s.DCheckString("TurnOn"); s.DCheckString("TurnOn", kReturnArray)
+	} catch (e) { ::DScript._FormatForReturn = orig; throw e }
+	::DScript._FormatForReturn = orig
+	AssertEq(n, 0, "was 2")
+})
