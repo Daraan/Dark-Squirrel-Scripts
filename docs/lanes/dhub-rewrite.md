@@ -227,7 +227,22 @@ then `check_files.py --base HEAD~1`. DromEd recipes go to `CHANGES_AND_VERIFICAT
 - Q8: deferred. `DelayMax` stays reserved and is not built. The docstring marks it "not
   implemented".
 
-Q6 and Q9 are still open.
+- Q6: fix `DScript.DGetStringParamRaw` itself (option a). Only callers of `DGetStringParam` pay for
+  it, and nothing in the framework calls it.
+- Q9: both forms. A top-level `DHub<Msg><Param>` wins over the entry string, with an editor
+  warning when both are set. A key `<entry><Param>` whose value contains `=` is read as that
+  entry's parameter, not as an entry, again with an editor warning.
+
+## Status
+
+Implemented: `c9ce8a0` (DHub), `8a67ddd` (T-194), plus docs. dstest: `tests/test_dhub.nut` has 32
+tests, and the whole suite and `--load-only` pass. DromEd: not run; recipe in
+`CHANGES_AND_VERIFICATION.md` §15. Deviation from 3.5: `ConstructParameters` is overridden
+instead of the constructor, so `DBaseTrap.constructor` builds the registry and the slots
+(keep-existing in game) without a DHub constructor. Empty `Delay=` in an entry aborts with "no
+valid format", exactly as a top-level empty `Delay` does.
+
+Original question list:
 
 Each has a recommendation; Phase 2 follows the recommendation unless told otherwise.
 

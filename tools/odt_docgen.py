@@ -697,8 +697,6 @@ def sec_known_issues() -> str:
           "for. If your problem is not listed, that does not mean the feature works — it "
           "may only mean nobody has looked at it yet."),
         p("''Still broken''"),
-        p("\t• `DHub` is non-functional. The file header says so and the review confirmed "
-          "it. Do not build on it; use several `DRelayTrap` copies instead."),
         p("\t• |set dhelp| is an empty stub, and the editor greeting is gated behind a "
           "version higher than this one, so it never appears."),
         p("\t• The `>` file operator still collapses interior empty fields: two separators "
@@ -717,7 +715,8 @@ def sec_known_issues() -> str:
           "persistence chain; `DTeleportPlayerTrap`, `DTPBase` and `DPortal` destinations; "
           "`DImUndercover`'s mode flags; `DDrunkPlayerTrap`'s fades; `DAddScript`'s slot "
           "check; `DDirector`; `DObjectPanTo`'s viewer list; the per-mid-frame subsystem "
-          "refusing to re-attach; and `DHudObject` / `DHudCompass` rotation."),
+          "refusing to re-attach; and `DHudObject` / `DHudCompass` rotation. `DHub` was "
+          "rewritten from scratch (see its section) and needs the most testing."),
         p("''Rules of thumb for the alpha''"),
         p("\t• Treat every TurnOff and cleanup path as unverified. They are systematically "
           "weaker than the TurnOn paths."),
@@ -789,9 +788,16 @@ def sec_known_issues() -> str:
 
 AFTER_HEADING_NOTES = [
     ('__RefHeading___Toc21457_2554033218',   # DHub
-     p("''0.81 warning:'' `DHub` is ''non-functional'' in this release, as the file header "
-       "says. The section below describes the intended design, not what the code does. "
-       "Use several `DRelayTrap` copies instead.")),
+     p("''0.81:'' `DHub` was rewritten and is unverified in DromEd. Changes to the text "
+       "below: numbered entries are independent — |DHub[Message]2| falls back to the "
+       "|DHub[Parameter]| defaults, not to |DHub[Message]|. |Relay| is accepted inside an "
+       "entry and as the default |DHubRelay|; |TOn| is the main name. |Condition|, "
+       "|ExclusiveMessage| and |Debug| work per entry, and a value may contain |=|. An entry "
+       "parameter can also be written as its own key, |DHub[Message][Parameter]=Value|; it "
+       "wins over the same parameter inside the string. A message named like a parameter "
+       "(|Delay|, |Count|, …) cannot have an entry. Per-frame delays survive save and load. "
+       "|DHubCopies| is invalid, use numbered entries. |DelayMax| is not implemented. "
+       "|DHub.DGetStringParam| now finds |On| in |TOn=a;On=b|.")),
     ('__RefHeading___Toc21469_2554033218',   # DHitScanTrap
      p("''0.81:'' this script is a `DTrigger` now, not a plain `DRelayTrap` — its "
        "T-parameters have their own delay, count, capacitor and condition. See the "

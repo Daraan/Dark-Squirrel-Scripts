@@ -42,7 +42,7 @@ yet, or the review found smaller problems than the ones below.
 
 | Script / feature | What happens |
 |---|---|
-| `DHub` | Non-functional, as the file header itself says. The undefined variables in its message loop and the `_script` it left mutated after its copy loop (T-102) were fixed, but the class has no `RepeatForCopies` support, and its `DGetParamRaw` name-mangling assumes `_script` always prefixes the parameter. It needs a rewrite (T-40), not point fixes. Don't use it. |
+| `DHub` | Rewritten in this release (T-40), but nothing in it has run in DromEd yet. A message named like a parameter (`Delay`, `Count`, …) cannot have an entry; `DHubCopies` is not supported — use numbered entries `DHub<Msg>2=…`; `DelayMax` is not implemented (T-210). |
 | Stopping `Repeat=-1` (T-123) | The stopping message passes through `Count`, `Capacitor`, `FailChance` and `OffCondition` first; if one of them swallows it, the repeat runs forever. Keep those parameters off the stop side of an infinite repeat. |
 | New campaign QVar with a non-integer value (T-182) | The first write of a string or float to a campaign QVar that does not exist yet throws (an undefined constant in its info message), so nothing is stored. Initialise campaign QVars with an integer, or write integers only. |
 | `DTrigQVar` copy without its own `Name` (T-204) | A copy (`Copies`) with no `Name` and no `TrapQVar` reacts to every QVar that the base script and the other copies on the same object listen to. Give every copy its own `Name`. |
