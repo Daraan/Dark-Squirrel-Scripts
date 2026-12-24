@@ -50,7 +50,7 @@ PBoth("T-122: Copies=3, exclusive copy 2 stops copy 3 and restores _script", fun
 	AssertEq(::gCaught.len(), 2, "base must relay TurnOn")
 })
 
-// DTrigger overrides RepeatForCopies (a second pass with GetClassName() + "T").
+// DTrigger: its own T handlers sit on top of the DBaseTrap copy pass.
 DTest("DTrigger: T-122: a copy's ExclusiveMessage does not mute the base script", function () {
 	local trap = PRig("DTrigger", "Copies=2;2On=Foo;2TOn=Copy2On;2ExclusiveMessage=1")
 	AssertEq(World.GetScript(trap, "DTrigger")._script, "DTrigger", "_script after BeginScript")

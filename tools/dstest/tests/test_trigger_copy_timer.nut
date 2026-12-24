@@ -69,6 +69,19 @@ DTest("T-131: TrigProbe: a copy's TDelay with TRepeat reschedules under the copy
 	AssertEq(::gCaught[2], "Copy2On")
 })
 
+// T-134 leaves T capacitor slots uninitialised; seed the slot by hand to reach the falloff path.
+DTest("T-131: TrigProbe: a copy's TCapacitorFalloff decays the copy's T capacitor", function () {
+	local trap = PRig("TrigProbe", "Copies=2;2On=Foo;2TCapacitor=3;2TCapacitorFalloff=1;2TOn=Copy2On")
+	local inst = World.GetScript(trap, "TrigProbe")
+	inst.SetData("TrigProbe2TCapacitor", 0)
+	PFire(trap, "Foo")
+	AssertEq(inst.GetData("TrigProbe2TCapacitor"), 1, "charged once")
+	World.Advance(1.5)
+	AssertEq(inst.GetData("TrigProbe2TCapacitor"), 0, "bug: copy's TFalloff timer never matched")
+	AssertEq(inst._script, "TrigProbe")
+	AssertEq(::gCaught.len(), 0)
+})
+
 DTest("T-131: TrigProbe: a copy's per-frame T repeat relays the copy's TOn", function () {
 	local trap = PRig("TrigProbe", "Copies=2;2On=Foo;2TDelay=1F;2TOn=Copy2On")
 	local inst = World.GetScript(trap, "TrigProbe")
@@ -120,4 +133,33 @@ DTest("T-133: EndScript deregisters a DTrigger's T-name registrations", function
 DTest("T-133: EndScript with no registration at all does not throw", function () {
 	local trap = PRig("DRelayTrap", "")
 	World.DestroyObj(trap)
+})
+
+DTest("T-133: EndScript leaves other objects' registrations alone", function () {
+	local a = PRig("DRelayTrap", "Delay=1F")
+	local b = World.NewObj("Marker")
+	World.SetDN(b, "DRelayTrapDelay=1F")
+	World.AddScript(b, "DRelayTrap")
+	local ia = World.GetScript(a, "DRelayTrap"), ib = World.GetScript(b, "DRelayTrap")
+	World.Send(0, b, "TurnOn")
+	SendNoLoop(a, "TurnOn")
+	AssertEq(FrameKeys(ia), "DRelayTrap")
+	AssertEq(FrameKeys(ib), "DRelayTrap")
+	World.DestroyObj(a)
+	AssertEq(FrameKeys(ia), "")
+	AssertEq(FrameKeys(ib), "DRelayTrap", "the other object's entry must survive")
+})
+
+DTest("T-133: EndScript sweeps the per-mid-frame database by its instance slot", function () {
+	local a = PRig("DRelayTrap", "")
+	local b = World.NewObj("Marker")
+	World.AddScript(b, "DRelayTrap")
+	local ia = World.GetScript(a, "DRelayTrap"), ib = World.GetScript(b, "DRelayTrap")
+	if (!::DHandler.PerMidFrame_database) ::DHandler.PerMidFrame_database = {}
+	::DHandler.PerMidFrame_database["a"] <- [ia, "DRelayTrap"]
+	::DHandler.PerMidFrame_database["a2"] <- [ia, "DRelayTrap2"]
+	::DHandler.PerMidFrame_database["b"] <- [ib, "DRelayTrap"]
+	World.DestroyObj(a)
+	AssertEq(("a" in ::DHandler.PerMidFrame_database) || ("a2" in ::DHandler.PerMidFrame_database), false)
+	AssertEq("b" in ::DHandler.PerMidFrame_database, true, "the other object's entry must survive")
 })
