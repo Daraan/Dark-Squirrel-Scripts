@@ -127,9 +127,9 @@ Of course these can be changed via DHitScanTrapTOn and DHitScanTrapTDest.
 Alternatively if just a special set of objects should trigger a TurnOn
 then these can be specified via DHitScanTrapTriggers.
 
-Objects that the beam should pass through are given as DHitScanTrapignore_set
-- note the spelling, this parameter is lowercase with an underscore, unlike every
-other parameter. Renaming it would break existing Design Notes, so it stays.
+Objects that the beam should pass through are given as DHitScanTrapIgnoreSet
+(0.81, T-172). The old spelling DHitScanTrapignore_set still works; if both are set,
+IgnoreSet wins.
 */
 ####################################################################
 {
@@ -184,7 +184,7 @@ hloc = vector()
 			to = OBJ_NULL
 		}
 #		|--  Ignore Set --|
-		local ignore_set = DGetParamRaw(_script + "ignore_set", null, DN)
+		local ignore_set = DGetParamRaw(_script + "IgnoreSet", DGetParamRaw(_script + "ignore_set", null, DN), DN)	// T-172: both spellings; IgnoreSet wins
 		local ignore_org = null	// Getting this raw to not create empty arrays if not needed.
 		if (ignore_set){
 			ignore_set = DCheckString(ignore_set, kReturnArray)

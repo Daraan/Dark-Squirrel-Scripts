@@ -1255,6 +1255,10 @@ Tried to make a Wave Like movement but have jet so succeed. SO it is more like a
 ######################################### */	
 {
 
+	function SpeedService(){
+		return GetDarkGame() == 1 ? ::ShockGame : ::DrkInv	// T-170: DrkInv is Thief-only, SS2 has the speed controls on ShockGame
+	}
+
 static eDrunkData = 
 	{
 		Strength 	= 0
@@ -1273,7 +1277,7 @@ static eDrunkData =
 
 		//strenghth 0-2 advised
 		local l = DGetParam(_script + "Interval", 0.2, DN)
-		DrkInv.AddSpeedControl("DDrunk", 0.8, 1); //Makes the Player slower
+		SpeedService().AddSpeedControl("DDrunk", 0.8, 1); //Makes the Player slower
 		//Saving all the Parameter Data in the Timer to make it SaveGame compatible.
 		SetData("DrunkTimer", DSetTimerData("DrunkTimer",
 											l,											// Delay for the timer
@@ -1339,7 +1343,7 @@ static eDrunkData =
 
 	function DoOff(DN=null)
 	{
-		DrkInv.RemoveSpeedControl("DDrunk");
+		SpeedService().RemoveSpeedControl("DDrunk");
 		KillTimer(ClearData("DrunkTimer"))
 	}
 
