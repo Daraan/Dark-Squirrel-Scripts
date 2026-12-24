@@ -106,6 +106,41 @@ PBoth("keyless script survives save/load unchanged", function (cls) {
 	AssertEq(Seq(), "TurnOn,TurnOff")
 })
 
+// ---- Count/Capacitor slots (P-2 characterization)
+
+PBoth("OnCapacitor=2 and OffCapacitor=3 charge separately and survive save/load", function (cls) {
+	local trap = PRig(cls, "OnCapacitor=2;OffCapacitor=3")
+	PFire(trap, "TurnOn"); PFire(trap, "TurnOff"); PFire(trap, "TurnOff")
+	AssertEq(Seq(), "", "both still charging")
+	PGameReload()
+	PFire(trap, "TurnOn"); PFire(trap, "TurnOff")
+	AssertEq(Seq(), "TurnOn,TurnOff")
+})
+
+DTest("copy 2's Capacitor charges across save/load, the base acts every time", function () {
+	local trap = PRig("ProbeTrap", "Copies=2;2Capacitor=2")
+	PFire(trap)
+	PGameReload()
+	PFire(trap)
+	AssertEq(Seq(), "TurnOn,TurnOn,Copy2On")
+})
+
+DTest("DTrigger TCapacitor=2 charged before save/load relays after it", function () {
+	local trap = PRig("HotTrig", "TCapacitor=2")
+	PFire(trap)
+	PGameReload()
+	PFire(trap)
+	AssertEq(Seq(), "DoOn,DoOn,TurnOn")
+})
+
+DTest("a script added in game mode gets its Count slot", function () {
+	World.editor = false
+	local trap = PRig("ProbeTrap", "Count=1")
+	PFire(trap); PFire(trap)
+	AssertEq(Seq(), "TurnOn")
+	World.editor = true
+})
+
 // ---- P-3 pins: fail when the keyless fast path is removed.
 ::gLookups <- { DGetParam = 0, DGetParamRaw = 0 }
 class CountingProbe extends ProbeTrap {
