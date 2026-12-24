@@ -50,6 +50,8 @@ yet, or the review found smaller problems than the ones below.
 | Vector components | `split()` drops empty fields, so an omitted middle component shifts the rest onto the wrong axis — `<1,,3>` parses as `(1,3,0)`. Write all three. |
 | `>` operator | Interior empty fields (`>>`) are collapsed the same way, and the file path is used without checking the lookup succeeded. No path caching, no FM-relative resolution. |
 | `Copies` above 9 | Now parses, but nothing has confirmed the higher suffixes behave. `DTeleportStatic` is still read under a hard-coded name (T-100). |
+| `DHudCompass` while leaning (T-162) | In the default mode the compass may tilt the wrong way while you lean; `ExactRotation=1` keeps it level instead. Which one is right is unknown until tested in DromEd. |
+| `DObjectPanTo` with a large `Offset` (T-165) | In the default (basic) mode an `Offset` beyond ±180 pans the long way round. Use `ExactRotation=1` or keep offsets within ±180. |
 
 ## Fixed on this branch — unverified, please test
 
@@ -89,6 +91,7 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | `DDumpModels` parameters (T-171) | Read without the script-name prefix. `DDumpModelsFirst` etc. now work; the bare names still do. Its `Screenshots` mode is still broken (T-173). |
 | `DHitScanTrap` ignore set (T-172) | `DHitScanTrapIgnoreSet` is now accepted next to the old `DHitScanTrapignore_set`. |
 | `DTrapDeleteQVar` / `DScript.DeleteQVar` | Every call threw: the QVar trigger registry (`DScript.Quest`) shadows the engine's `Quest` service inside the library, and `DeleteQVar` called it unqualified (T-120). |
+| `DHudObject` / `DHudCompass` rotation | An earlier rewrite (`866bf63`) made `DHudObject` stop following the view. The original behaviour is the default again. `ExactRotation=1` (also for the `Offset` of `DObjectFaceTarget` / `DObjectPanTo`) combines rotations on several axes correctly. DromEd test: [`HUD_ROTATION.md`](HUD_ROTATION.md). |
 
 ## System Shock 2
 

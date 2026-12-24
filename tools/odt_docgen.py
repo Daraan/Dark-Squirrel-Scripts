@@ -741,6 +741,9 @@ def sec_known_issues() -> str:
           "|;|."),
         p("''Vectors''\n\tA closing |>| is accepted: |<0.6, 0, -70>| and |<0.6, 0, -70| "
           "both parse."),
+        p("''HUD and facing rotation''\n\t`DHudObject`, `DHudCompass`, `DObjectFaceTarget` "
+          "and `DObjectPanTo` take |{ExactRotation}=1| to compose rotations exactly; the "
+          "default 0 keeps the original arithmetic. Unverified in DromEd."),
         p("''Requirements''\n\tThe framework needs script API version 11 — NewDark T2 "
           "v1.27 / SS2 v2.48 — and says so at load time."),
     ])
@@ -759,14 +762,21 @@ AFTER_HEADING_NOTES = [
      p("''0.81:'' this script is a `DTrigger` now, not a plain `DRelayTrap` — its "
        "T-parameters have their own delay, count, capacitor and condition. See the "
        "`DTrigger` section.")),
+    ('__RefHeading___Toc21475_2554033218',   # DHudCompass
+     p("''0.81:'' `DHudObject` and `DHudCompass` have a new parameter |{ExactRotation}|. "
+       "The default 0 keeps the original arithmetic, which is exact only for a single-axis "
+       "Rotation or Spin. 1 composes the rotations correctly, at about 2-3x the per-frame "
+       "cost. Unverified in DromEd.")),
     ('__RefHeading___Toc21477_2554033218',   # DRenameItem
      p("''0.81:'' this script is a `DTrigger` now, not a plain `DRelayTrap` — see the "
        "`DTrigger` section.")),
     ('__RefHeading___Toc21479_2554033218',   # DObjectFaceTarget
-     p("''0.81:'' this script was called |DFocusObject| before the rename.")),
+     p("''0.81:'' this script was called |DFocusObject| before the rename. "
+       "With |{ExactRotation}=1|, |{Offset}| is composed in the object's own frame.")),
     ('__RefHeading___Toc21481_2554033218',   # DObjectPanTo
      p("''0.81:'' this script was called |DFocusOverTime| before the rename, and it is a "
-       "`DTrigger` now — see the `DTrigger` section.")),
+       "`DTrigger` now — see the `DTrigger` section. With |{ExactRotation}=1|, |{Offset}| "
+       "is composed in the object's own frame.")),
 ]
 
 
