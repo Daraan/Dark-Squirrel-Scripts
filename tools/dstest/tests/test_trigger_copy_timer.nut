@@ -33,6 +33,34 @@ local function FrameKeys(inst) {
 	return out
 }
 
+// A DTrigger whose class name ends in T: "ProbeTDelayed" is its plain Delay timer, not a T one.
+class ProbeT extends DTrigger {
+	function DoOn(DN) { TriggerMessages("On", DN) }
+}
+
+DTest("TOwner: only the class name or class name + integer > 1 owns a T name", function () {
+	local s = World.GetScript(PRig("TrigProbe", ""), "TrigProbe")
+	AssertEq(s.TOwner("TrigProbeTDelayed", "TDelayed"), "TrigProbe")
+	AssertEq(s.TOwner("TrigProbe2TDelayed", "TDelayed"), "TrigProbe2")
+	AssertEq(s.TOwner("TrigProbe12TDelayed", "TDelayed"), "TrigProbe12")
+	AssertEq(s.TOwner("TrigProbe2xTDelayed", "TDelayed"), null, "non-digit suffix (bug: tointeger read 2)")
+	AssertEq(s.TOwner("TrigProbe1TDelayed", "TDelayed"), null)
+	AssertEq(s.TOwner("TrigProbeXTDelayed", "TDelayed"), null)
+	AssertEq(s.TOwner("TrigProbe2Delayed", "TDelayed"), null)
+})
+
+DTest("a DTrigger named ...T: plain Delay and TDelay both work", function () {
+	local trap = PRig("ProbeT", "Delay=1;TOn=BaseOn")
+	PFire(trap, "TurnOn")
+	World.Advance(1.5)
+	AssertEq(::gCaught.len(), 1, "plain Delay")
+	trap = PRig("ProbeT", "TDelay=1;TOn=BaseOn")
+	PFire(trap, "TurnOn")
+	AssertEq(::gCaught.len(), 0, "nothing before the T delay")
+	World.Advance(1.5)
+	AssertEq(::gCaught.len(), 1, "TDelay")
+})
+
 // Control: the base T-delay works.
 DTest("TrigProbe: base TDelay relays after the delay", function () {
 	local trap = PRig("TrigProbe", "TDelay=1;TOn=BaseOn")

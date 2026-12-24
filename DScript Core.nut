@@ -2271,8 +2271,9 @@ class DTrigger extends DRelayTrap
 		if (owner == cname)
 			return owner
 		if (::startswith(owner, cname)){
-			try { if (owner.slice(cname.len()).tointeger() > 1) return owner }
-			catch (e) {}						// non-numeric remainder: another script's name.
+			local rest = owner.slice(cname.len())
+			if (::DScript._IntExp.match(rest) && rest.tointeger() > 1)	// digits only: "X2x" is another script's name, not a copy.
+				return owner
 		}
 		return null
 	}
