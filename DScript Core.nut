@@ -1658,6 +1658,7 @@ SubVersion 	= 0.77
 
 _script 	  = null	//  Used as artificial ClassName for Copies
 SourceObj 	  = null	//	The actual source of a message.
+_dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Created per instance on first use.
 
 	# |-- Constructor --| #
 	// In the constructor() it handles the necessary ObjectData needed for Counters and Capacitors.
@@ -1688,6 +1689,31 @@ SourceObj 	  = null	//	The actual source of a message.
 		if (DGetParam(_script+"OffCapacitor",1,DN) > 1)	{if (!keepExisting || !IsDataSet(_script+"OffCapacitor"))	SetData(_script+"OffCapacitor",0)}	else {ClearData(_script+"OffCapacitor")}
 	}
 
+	function DIsKeyless(DN, name = null){
+	/* P-3: true when the Design Note table DN holds no key that starts with name (default _script), so
+		every name+"..." lookup resolves to its default and the per-message path can skip it.
+		Re-scanned when DN is another table or its key count changed (keys written at run time:
+		DDirector, the "On"+msg relays in DScript SFX.nut). A false "has keys" (XT..., X2...) only costs speed. */
+		if (typeof DN != "table")
+			return false
+		if (name == null)
+			name = _script
+		if (!_dKeyless)
+			_dKeyless = {}									// per instance: a class-level table default would be shared
+		local e = (name in _dKeyless)? _dKeyless[name] : null
+		if (e && e[0] == DN && e[1] == DN.len())
+			return e[2]
+		local keyless = true
+		foreach (k, v in DN){
+			if (typeof k == "string" && ::startswith(k, name)){
+				keyless = false
+				break
+			}
+		}
+		_dKeyless[name] <- [DN, DN.len(), keyless]
+		return keyless
+	}
+
 #	|-- Repeat caller for Copies --|
 	// This is magic.
 	function RepeatForCopies(func, ...){
@@ -1696,7 +1722,8 @@ SourceObj 	  = null	//	The actual source of a message.
 			See the ResetCount function how to make use of that.*/
 		#NOTE * it is best to use callee() and not the function name, else there could be an ugly loop etc. if the function got shadowed by a child.
 		local name   = GetClassName()
-		local copies = DGetParam(name + "Copies", false, userparams())
+		local DN	 = userparams()
+		local copies = DIsKeyless(DN, name)? false : DGetParam(name + "Copies", false, DN)	// P-3
 		if (copies){						// Has the base script more instances?
 			copies = copies.tointeger()
 			// T-92: parse the whole numeric suffix instead of single-character arithmetic - Copies > 9 work now.
@@ -1884,13 +1911,14 @@ SourceObj 	  = null	//	The actual source of a message.
 		if (DPrint()) DPrint("\r\nStage 1 - Received a Message:\t" + mssg + " from " + bmsg.from, false, ePrintTo.kUI | ePrintTo.kMonolog)	
 #		|-- Get the SourceObj --|
 		SourceObj = bmsg._dFROM			// easy.
+		local keyless = DIsKeyless(DN)	// P-3: no _script... key, so every lookup below resolves to its default
 		
 #		|--	Is the message valid? --|
 		//React to the received message? Checks if the message is in the set of specified commands.		
-		if (DGetParam(_script+"On", DGetParam("DefOn", "TurnOn", this, kReturnArray), DN, kReturnArray).find(mssg) != null){
+		if ((keyless? DGetParam("DefOn", "TurnOn", this, kReturnArray) : DGetParam(_script+"On", DGetParam("DefOn", "TurnOn", this, kReturnArray), DN, kReturnArray)).find(mssg) != null){
 			if (DPrint()) DPrint("Stage 2 - Got a valid DoOn(1) message:\t"+mssg +" from "+SourceObj)					#DEBUG POINT 2a			
 #			|--	Is a condition set? --|
-			if (DCheckCondition(DGetParamRaw(_script+"OnCondition", DGetParamRaw(_script+"Condition", true, DN), DN))){
+			if (keyless || DCheckCondition(DGetParamRaw(_script+"OnCondition", DGetParamRaw(_script+"Condition", true, DN), DN))){
 #				|--	Check the parameters of the script. --|
 				if (DCheckParameters(DN, kScriptTurnOn))
 					DoOn(DN)
@@ -1898,9 +1926,9 @@ SourceObj 	  = null	//	The actual source of a message.
 			else
 				DPrint("Stage 2X - [On]Condition parameter evaluated to false")
 		}
-		if (DGetParam(_script+"Off", DGetParam("DefOff", "TurnOff", this, kReturnArray), DN, kReturnArray).find(mssg) != null){
+		if ((keyless? DGetParam("DefOff", "TurnOff", this, kReturnArray) : DGetParam(_script+"Off", DGetParam("DefOff", "TurnOff", this, kReturnArray), DN, kReturnArray)).find(mssg) != null){
 			if (DPrint()) DPrint("Stage 2 - Got a valid DoOff(0) message:\t"+mssg +" from "+SourceObj)				#DEBUG POINT 2b
-			if (DCheckCondition(DGetParamRaw(_script+"OffCondition", DGetParamRaw(_script+"Condition", true, DN), DN))){
+			if (keyless || DCheckCondition(DGetParamRaw(_script+"OffCondition", DGetParamRaw(_script+"Condition", true, DN), DN))){
 				if (DCheckParameters(DN, kScriptTurnOff))
 					DoOff(DN)
 			}
@@ -1910,7 +1938,7 @@ SourceObj 	  = null	//	The actual source of a message.
 		
 //		|-- BlockMessage --|
 		// After all important actions are done: Check if this _script should block the message.
-		if (DCheckCondition(DGetParamRaw(_script+"ExclusiveMessage", false, DN))){
+		if (!DIsKeyless(DN) && DCheckCondition(DGetParamRaw(_script+"ExclusiveMessage", false, DN))){	// DoOn/DoOff may have written keys
 			BlockMessage()
 			DPrint("ExclusiveMessage: Message has been blocked.")
 			return
@@ -2013,6 +2041,11 @@ SourceObj 	  = null	//	The actual source of a message.
 		Abuses (null==null)==true, Once abort is false it can't be true anymore.
 		As a little reminder Capacitors should abort until they are full.
 	*/	
+		if (DIsKeyless(DN) && !IsDataSet(_script+"Capacitor") && !IsDataSet(_script+"OnCapacitor") && !IsDataSet(_script+"OffCapacitor") && !IsDataSet(_script+"Counter")){
+			// P-3: no FailChance, Count, Delay or Capacitor key and no slot - nothing below can abort or delay.
+			if (DPrint()) DPrint("Stage 5 - Script will be executed. Source Object was: ("+SourceObj+")")
+			return true
+		}
 	# |-- 		Fail Chance before		--|
 		if (DGetParam(_script+"FailChance", FALSE, DN) > 0){
 			// yah I call this twice, but as it used vary rarely saves variable for all others.
@@ -2223,6 +2256,8 @@ SQUIRREL NOTE: Can be used as RootScript to use the DSendMessage; DRelayMessages
 	/* Gets messages and Targets, then sends them. */
 				//Priority Order: [On/Off]Target > [On/Off]TDest > Target > TDest > Default: &ControlDevice
 		if (!DN) DN = userparams();
+		if (DIsKeyless(DN))			// P-3: the defaults below, without the lookups. (PostMessage read userparams(), which is DN at every caller.)
+			return DMultiMessage(DCheckString("&ControlDevice", kReturnArray), DCheckString("Turn"+OnOff, kReturnArray), true, data, data2, data3)
 		DMultiMessage(DGetParam(_script+OnOff+"Target", 
 						DGetParamRaw(_script +OnOff+"TDest", 
 						DGetParamRaw(_script + "Target", 
@@ -2235,13 +2270,13 @@ SQUIRREL NOTE: Can be used as RootScript to use the DSendMessage; DRelayMessages
 	}
 
 	function DoOn(DN){
-		if (DGetParam(_script + "ToQVar", false, DN))	// If specified will store the ObejctsID into the specified QVar
+		if (!DIsKeyless(DN) && DGetParam(_script + "ToQVar", false, DN))	// If specified will store the ObejctsID into the specified QVar
 			Quest.Set(DGetParam(_script + "ToQVar", null, DN), SourceObj, eQuestDataType.kQuestDataMission)
 		DRelayMessages("On", DN)
 	}
 
 	function DoOff(DN){
-		if (DGetParam(_script + "ToQVar",false,DN))		// TODO: Add new: delete config var.
+		if (!DIsKeyless(DN) && DGetParam(_script + "ToQVar",false,DN))		// TODO: Add new: delete config var.
 			Quest.Set(DGetParam(_script + "ToQVar",null,DN), SourceObj, eQuestDataType.kQuestDataMission)
 		DRelayMessages("Off", DN)
 	}
@@ -2811,6 +2846,10 @@ static DHubParameters = ["DHubTOn","DHubTarget","DHubTDest","DHubCount","DHubCap
 	
 	function DGetParam(par, defaultValue = null, DN = null, returnInArray = false){
 		return DCheckString(DGetParamRaw(par, defaultValue, DN), returnInArray)
+	}
+
+	function DIsKeyless(DN, name = null){	// P-3 opt-out: a DHub<Msg> entry falls back to the DHub... keys above, and DefOn changes per message.
+		return false
 	}
 
 	function DGetStringParam(param, defaultValue, str, returnInArray = false, separators = eSeparator.kStringData){

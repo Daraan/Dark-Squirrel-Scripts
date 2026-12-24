@@ -105,3 +105,52 @@ PBoth("keyless script survives save/load unchanged", function (cls) {
 	PFire(trap, "TurnOff"); PFire(trap, "Foo")
 	AssertEq(Seq(), "TurnOn,TurnOff")
 })
+
+// ---- P-3 pins: fail when the keyless fast path is removed.
+::gLookups <- { DGetParam = 0, DGetParamRaw = 0 }
+class CountingProbe extends ProbeTrap {
+	function DGetParam(par, defaultValue = null, DN = null, returnInArray = false) {
+		::gLookups.DGetParam++
+		return base.DGetParam(par, defaultValue, DN, returnInArray)
+	}
+	function DGetParamRaw(par, defaultValue = null, DN = null) {
+		::gLookups.DGetParamRaw++
+		return base.DGetParamRaw(par, defaultValue, DN)
+	}
+}
+class CountingRelay extends DRelayTrap {
+	function DGetParam(par, defaultValue = null, DN = null, returnInArray = false) {
+		::gLookups.DGetParam++
+		return base.DGetParam(par, defaultValue, DN, returnInArray)
+	}
+	function DGetParamRaw(par, defaultValue = null, DN = null) {
+		::gLookups.DGetParamRaw++
+		return base.DGetParamRaw(par, defaultValue, DN)
+	}
+}
+
+local function LookupsPerMessage(trap) {
+	PFire(trap)											// warm-up: DPrint's one Debug lookup
+	::gLookups.DGetParam = 0; ::gLookups.DGetParamRaw = 0
+	PFire(trap); PFire(trap); PFire(trap)
+	return [::gLookups.DGetParam / 3, ::gLookups.DGetParamRaw / 3]
+}
+
+DTest("P-3: a keyless DBaseTrap reads only the class DefOn/DefOff per message", function () {
+	local l = LookupsPerMessage(PRig("CountingProbe", ""))
+	AssertEq(l[0], 2, "DGetParam: DefOn + DefOff (was 8)")
+	AssertEq(l[1], 0, "DGetParamRaw: no Condition/ExclusiveMessage (was 3)")
+	AssertEq(Seq(), "TurnOn,TurnOn,TurnOn,TurnOn")
+})
+
+DTest("P-3: a keyless DRelayTrap skips Target/TOn/PostMessage/ToQVar lookups", function () {
+	local l = LookupsPerMessage(PRig("CountingRelay", ""))
+	AssertEq(l[0], 2, "DGetParam: DefOn + DefOff (was 12)")
+	AssertEq(l[1], 0, "DGetParamRaw (was 6)")
+	AssertEq(Seq(), "TurnOn,TurnOn,TurnOn,TurnOn")
+})
+
+DTest("P-3: a keyed script still reads its parameters", function () {
+	local l = LookupsPerMessage(PRig("CountingProbe", "On=TurnOn"))
+	AssertTrue(l[0] > 2, "keyed: the full path")
+})
