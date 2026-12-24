@@ -30,6 +30,19 @@ DTest("T-180: the manual's examples evaluate", function () {
 	AssertEq(::DScript.CheckAndCompileExpression(r.s, "VAL + _(_[random]2,2_)_"), 12)
 	AssertEq(Expr(r.s, "_(_[random]3,3_) > 2_"), true)
 	AssertEq(Expr(r.s, "(_$dstest_q1_)_ * 2"), 6)
+	AssertEq(Expr(r.s, "(_$dstest_q1_)_*2"), 6, "a )_ wrapper never opens an operand")
+	AssertEq(Expr(r.s, "_(_$dstest_q1_)_+1"), 4)
+})
+
+DTest("T-181: \\xA7 operand", function () {
+	::Quest.BinSetTable("SharedBinTable", { dstest_sect = 7 })
+	AssertEq(Expr(Rig().s, "_\xA7dstest_sect_ + 1"), 8)
+})
+
+DTest("T-188: DScript.CompileExpressions with the DScript table as this (File&Blob)", function () {
+	AssertEq(::DScript.CompileExpressions("1+1"), 2, "fresh store")
+	::DScript._tempstore.rawset("dstest_junk", 1)
+	AssertEq(::DScript.CompileExpressions("1+1"), 2, "store with a leftover: the clear needs no self")
 })
 
 DTest("T-181: an operand followed by an operator character", function () {
