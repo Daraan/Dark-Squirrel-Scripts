@@ -109,6 +109,7 @@ only reached when no engine QVar exists.
 | sqtest | ALL TESTS PASSED |
 | Python | `python -m unittest discover -s tests -t .` OK |
 | check_files | all ok vs `HEAD` |
+| After the review round + merge of `dacf678` (`168eb92`) | dstest 30/30 files ok (15 + 15), `--load-only` ok, sqtest ok, Python OK, check_files ok vs `dacf678` |
 | DromEd | **not run** — recipes in `CHANGES_AND_VERIFICATION.md` §12.9 |
 
 Open engine questions: whether `Quest.Set` keeps an existing QVar's mission/campaign kind when
