@@ -115,3 +115,23 @@ DTest("Debug survives save/load (instances rebuilt)", function () {
 	Capture(function () { PFire(trap) })
 	AssertEq(Seq(::gCaught), "Stage 1,Stage 2,Stage 5,TurnOn")
 })
+
+// T-142 memo: fails if DPrint goes back to one <Script>Debug lookup per call.
+class DebugLookupProbe extends ProbeTrap {
+	function DGetParamRaw(par, defaultValue = null, DN = null) {
+		if (typeof par == "string" && par.len() > 5 && par.slice(-5) == "Debug") {
+			if (!(par in ::gDebugLookups)) ::gDebugLookups[par] <- 0
+			::gDebugLookups[par]++
+		}
+		return base.DGetParamRaw(par, defaultValue, DN)
+	}
+}
+
+DTest("T-142: one <Script>Debug lookup per effective name, not per message", function () {
+	::gDebugLookups <- {}
+	local trap = PRig("DebugLookupProbe", "Copies=2;Debug=1")
+	Capture(function () { PFire(trap); PFire(trap); PFire(trap) })
+	AssertEq(::gDebugLookups.len(), 2, "base and copy name")
+	AssertEq(::gDebugLookups["DebugLookupProbeDebug"], 1, "Debug on, memoised")
+	AssertEq(::gDebugLookups["DebugLookupProbe2Debug"], 1, "Debug off, memoised")
+})
