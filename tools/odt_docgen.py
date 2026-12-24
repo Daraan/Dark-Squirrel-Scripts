@@ -283,7 +283,7 @@ def sec_qvar() -> str:
           "Variable first, then in the tiers above. An integer Quest Variable keeps its "
           "kind: a number written onto it is stored as an integer, a float rounded half "
           "away from zero (5.5 becomes 6, -2.5 becomes -3) with a WARNING, |true|/|false| "
-          "as 1/0; a string, vector or table is not written (ERROR). Delete the variable first to change its "
+          "as 1/0 with an INFO line; a string, vector or table is not written (ERROR). Delete the variable first to change its "
           "kind."),
 
         h('DTrapSetQVar', 2, bm('dtrapsetqvar')),
@@ -784,7 +784,7 @@ def sec_known_issues() -> str:
           "integers. A float written onto an existing integer Quest Variable "
           "(|{Operation}=VAL + 0.5|) used to create a second copy that |$name| did not "
           "see; now it stays one integer variable, rounded half away from zero, with a "
-          "WARNING; |true|/|false| are stored as 1/0. Strings, vectors, tables, null and "
+          "WARNING; |true|/|false| are stored as 1/0 with an INFO line. Strings, vectors, tables, null and "
           "floats outside the integer range are refused there with an ERROR. A save that already holds both "
           "copies reads the integer one. A `DTrigQVar` listens to the engine variable "
           "whatever its |{Type}|. In |$name| such a variable now beats a config variable "
