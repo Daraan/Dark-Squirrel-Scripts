@@ -279,6 +279,12 @@ def sec_qvar() -> str:
         p("The `$` operator reads any of these. The `§` operator reads a binary "
           "campaign variable directly, optionally from a named table: "
           "|§BinQVarName.MyBinTable|."),
+        p("|$name| and a bare name in an |_| expression look for the engine Quest "
+          "Variable first, then in the tiers above. An integer Quest Variable keeps its "
+          "kind: a number written onto it is stored as an integer, a float rounded half "
+          "away from zero (5.5 becomes 6, -2.5 becomes -3) with a WARNING, |true|/|false| "
+          "as 1/0 with an INFO line; a string, vector or table is not written (ERROR). Delete the variable first to change its "
+          "kind."),
 
         h('DTrapSetQVar', 2, bm('dtrapsetqvar')),
         p("Writes a Quest Variable on TurnOn and TurnOff. The value is an expression, "
@@ -772,6 +778,18 @@ def sec_known_issues() -> str:
           "ERROR line when the script loads. At run time an empty condition blocks its "
           "direction and an empty |{ExclusiveMessage}| blocks nothing; both used to raise "
           "an error on every message. To say 'nothing', write |[null]|."),
+        p("''Non-integer Quest Variables''\n\t|$name| and |_name_| now read float, "
+          "string, vector and table Quest Variables too; before they saw only the engine "
+          "integers. A float written onto an existing integer Quest Variable "
+          "(|{Operation}=VAL + 0.5|) used to create a second copy that |$name| did not "
+          "see; now it stays one integer variable, rounded half away from zero, with a "
+          "WARNING; |true|/|false| are stored as 1/0 with an INFO line. Strings, vectors, tables, null and "
+          "floats outside the integer range are refused there with an ERROR. A save that already holds both "
+          "copies reads the integer one. A `DTrigQVar` listens to the engine variable "
+          "whatever its |{Type}|. In |$name| such a variable now beats a config variable "
+          "or a |MissionConstants| entry of the same name, and in |_..._| a bare word that "
+          "is not a local or global variable reads it instead of staying a word. "
+          "Unverified in DromEd."),
         p("''Vectors''\n\tA closing |>| is accepted: |<0.6, 0, -70>| and |<0.6, 0, -70| "
           "both parse."),
         p("''HUD and facing rotation''\n\t`DHudObject`, `DHudCompass`, `DObjectFaceTarget` "
