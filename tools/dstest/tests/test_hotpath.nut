@@ -141,6 +141,70 @@ DTest("a script added in game mode gets its Count slot", function () {
 	World.editor = true
 })
 
+// ---- Per-frame repeats (P-1 characterization). A registration posts DoUpdates, which reposts
+// itself forever: send without letting the loop run, then drive frames by hand.
+local function SendNoLoop(trap, msg) {
+	World.Send(0, trap, msg)
+	::DHandler.ClearData("PerFrame_Active")
+	World.Pump()
+}
+local function RunFrame() {
+	if (::DHandler.PerFrame_database)
+		foreach (d in clone ::DHandler.PerFrame_database) d[1].FrameUpdate(d[2])
+	World.Pump()
+}
+local function ReloadNoLoop() {
+	::DHandler.SetData("PerFrame_Active", 1)		// as in a real save: the loop flag is set
+	World.editor = false
+	World.Reload()
+	::DHandler.ClearData("PerFrame_Active")
+	World.Pump()
+}
+
+PBoth("Delay=1F: TurnOn repeats On every frame, TurnOff stops it", function (cls) {
+	local trap = PRig(cls, "Delay=1F")
+	SendNoLoop(trap, "TurnOn")
+	RunFrame(); RunFrame()
+	SendNoLoop(trap, "TurnOff")
+	RunFrame()
+	AssertEq(Seq(), "TurnOn,TurnOn")
+})
+
+PBoth("Delay=1F: an Off repeat runs Off; stopped and restarted as On it runs On", function (cls) {
+	local trap = PRig(cls, "Delay=1F")
+	SendNoLoop(trap, "TurnOff")
+	RunFrame(); RunFrame()
+	World.GetScript(trap, cls).DStopInfRepeat()		// stop without a message: lane H owns the message stop rules
+	RunFrame()
+	SendNoLoop(trap, "TurnOn")
+	RunFrame()
+	AssertEq(Seq(), "TurnOff,TurnOff,TurnOn")
+})
+
+PBoth("Delay=1F: an Off repeat keeps running Off after save/load", function (cls) {
+	local trap = PRig(cls, "Delay=1F")
+	SendNoLoop(trap, "TurnOff")
+	RunFrame()
+	ReloadNoLoop()
+	RunFrame()
+	AssertEq(Seq(), "TurnOff,TurnOff")
+})
+
+DTest("DTrigger TDelay=1F: the T side relays Off per frame for TurnOff", function () {
+	local trap = PRig("HotTrig", "TDelay=1F")
+	SendNoLoop(trap, "TurnOff")
+	RunFrame(); RunFrame()
+	AssertEq(Seq(), "DoOff,TurnOff,TurnOff")
+})
+
+DTest("DTrigger TDelay=1F: the T-side Off repeat survives save/load", function () {
+	local trap = PRig("HotTrig", "TDelay=1F")
+	SendNoLoop(trap, "TurnOff")
+	ReloadNoLoop()
+	RunFrame()
+	AssertEq(Seq(), "DoOff,TurnOff")
+})
+
 // ---- P-3 pins: fail when the keyless fast path is removed.
 ::gLookups <- { DGetParam = 0, DGetParamRaw = 0 }
 class CountingProbe extends ProbeTrap {
