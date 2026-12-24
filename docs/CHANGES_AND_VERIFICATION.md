@@ -1145,9 +1145,10 @@ the first logged it; afterwards the trap was stuck in T mode, read `DHitScanTrap
 and ignored `Test` until reload.
 
 **Remaining hand-juggled sites (`lane/script-throw-paths`):** `DBaseTrap.FrameUpdate`,
-`DTrigger.FrameUpdate`, `DTrigger.OnBeginScript`, `DTrigger.ConstructParameters` and
-`DHitScanTrap.DoOff`. dstest: `tests/test_script_throw_paths.nut` (5 cases, all fail on the old
-code). The `DHub` sites are left to the T-40 rewrite (section 15).
+`DTrigger.FrameUpdate`, `DTrigger.OnBeginScript`, `DTrigger.ConstructParameters`,
+`DHitScanTrap.DoOff`, `DRenameItem.OnTimer`, `DDirector.OnMessage` and `DMyScript.OnMessage`.
+dstest: `tests/test_script_throw_paths.nut` (7 cases, all fail on the old code). The `DHub` sites
+are left to the T-40 rewrite (section 15).
 
 - **Per-frame copy:** on a `DRelayTrap` set `DRelayTrapCopies=2;DRelayTrap2On=Foo;DRelayTrap2Delay=1F;DRelayTrap2Target=->NoSuchProperty`,
   send `Foo` in game mode, then `TurnOn`. **Pass:** the per-frame error repeats in the log, and `TurnOn`
@@ -1156,6 +1157,12 @@ code). The `DHub` sites are left to the T-40 rewrite (section 15).
 - **`DTrigger` load:** start a copy's per-frame T repeat (`DHitScanTrap2TDelay=1F`), save, remove
   `DHitScanTrap2TDelay` from the Design Note, load. **Pass:** one error at load, and the trap still
   answers `Test` under its own parameters. **Old:** it stayed on `DHitScanTrap2T`.
+- **`DRenameItem` copy countdown:** `DRenameItemCopies=2;DRenameItem2On=Foo;DRenameItem2Append=[Timer]3;DRenameItem2TCondition=_nothere.foo`,
+  send `Foo`, wait 3 s, then `TurnOn`. **Pass:** one error at the countdown end, and `TurnOn` renames
+  under the base parameters. **Old:** the trap stayed on `DRenameItem2`.
+- **`DDirector` waypoint:** add `OnReachedTCondition=_nothere.foo` to a working director and let the
+  camera reach a waypoint twice. **Pass:** the error logs at each waypoint and the director keeps
+  moving. **Old:** after the first one it read `OnReached…` keys for everything.
 
 **Design rule that still stands:** any new code that mutates `_script` by hand must restore it on
 every exit path, including error paths. T-91 was hardened at the known sites, not eliminated as a

@@ -81,7 +81,7 @@ DTest("DTrigger.OnBeginScript: a re-register that throws restores _script", func
 	SendNoLoop(trap, "Foo")
 	World.SetDN(trap, ::PDN("TrigProbe", "Copies=2;2On=Foo;2TOn=Copy2On"))	// TDelay removed before the load: its re-register throws
 	World.editor = false
-	AssertEq(Expect(function () { World.Reload() }) != null, true, "the re-register throws")
+	AssertEq(Expect(function () { World.Reload() }), "the index 'slice' does not exist", "the missing TDelay reads as null")
 	AssertEq(World.GetScript(trap, "TrigProbe")._script, "TrigProbe", "bug: left on TrigProbe2T")
 })
 
@@ -104,4 +104,29 @@ DTest("DHitScanTrap.DoOff: a throw while deregistering the T repeat restores _sc
 	::DHandler <- handler
 	AssertEq(err, "deregister failed")
 	AssertEq(inst._script, "DHitScanTrap", "bug: left on DHitScanTrapT")
+})
+
+// Review F-1: the same hand-juggling in DScript SFX.nut. TriggerMessages restores its entry
+// name on a throw - here the copy or "On<msg>" name - so the caller must restore the class name.
+DTest("DRenameItem.OnTimer: a throw at the end of a copy's countdown restores _script", function () {
+	local trap = World.NewObj("Marker")
+	World.SetDN(trap, "DRenameItemCopies=2;DRenameItem2TCondition=_nothere.foo")
+	World.AddScript(trap, "DRenameItem")
+	local inst = World.GetScript(trap, "DRenameItem")
+	inst.SetData("DRenameItem2Ticks", 1)
+	inst.DSetTimerData("DRenameItem", 1.0, "DRenameItem2", trap, "Foo")
+	AssertEq(Expect(function () { World.Advance(1.5); World.Pump() }), "the index 'foo' does not exist")
+	AssertEq(inst._script, "DRenameItem", "bug: left on DRenameItem2")
+})
+
+DTest("DDirector.OnMessage: a throw in the waypoint relay restores _script and the Design Note", function () {
+	local trap = World.NewObj("Marker")
+	local target = World.NewObj("Marker")
+	World.SetDN(trap, "OnReachedTCondition=_nothere.foo")
+	World.AddScript(trap, "DDirector")
+	local inst = World.GetScript(trap, "DDirector")
+	inst.userparams()["OnReachedTarget"] <- target
+	AssertEq(Expect(function () { World.Send(0, trap, "Reached", 0, 0, 0) }), "the index 'foo' does not exist")
+	AssertEq(inst._script, "DDirector", "bug: left on OnReached")
+	AssertEq(inst.userparams()["OnReachedTarget"], target, "the author's target is put back")
 })
