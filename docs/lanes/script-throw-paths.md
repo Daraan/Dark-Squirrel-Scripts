@@ -18,6 +18,9 @@ parameter lookup read the wrong namespace. Each now uses the house pattern of
 | `DTrigger.OnBeginScript` | a `TDelay` removed from the Design Note between save and load |
 | `DTrigger.ConstructParameters` | only called from the constructor, so a throw there kills the instance anyway; guarded for consistency |
 | `DHitScanTrap.DoOff` (`DScript General.nut`) | defensive: `PerFrame_DeRegister` does not throw today |
+| `DRenameItem.OnTimer` (SFX, review F-1) | a copy's bad `TCondition` at the end of its `[Timer]` countdown (`TriggerMessages` restores only its entry name, the copy's) |
+| `DDirector.OnMessage` (SFX, review F-1) | a bad `OnReachedTCondition`; also puts the cached `On<msg>Target` back, since `userparams()` is cached per instance |
+| `DMyScript.OnMessage` (ModdingTools, review F-2) | never restored, even without a throw; now restores on both paths. Untested: its `DoOn()` takes no `DN`, so it looks unusable regardless (not logged as a row yet) |
 
 The error is still rethrown; only the name is put back. A throw in `DTrigger.OnBeginScript` still
 skips `base.OnBeginScript()` (the base per-frame re-register and the `BeginScript` relay). That is
@@ -42,7 +45,7 @@ name or the class name plus a copy number, so `<Script>2T` takes the T branch. L
 
 ## Tests
 
-`tools/dstest/tests/test_script_throw_paths.nut`: 5 cases, one per site, all failing on `dd43b21`.
+`tools/dstest/tests/test_script_throw_paths.nut`: 7 cases, one per site except `DMyScript`, all failing on `dd43b21`. Each asserts the exact rethrown error (review F-3).
 They silence the VM error handler while a throw is expected, as `test_trigger_throw.nut` does.
 `DHitScanTrap.DoOff` is driven by swapping `::DHandler` for a stub that throws.
 
