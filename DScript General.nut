@@ -242,9 +242,15 @@ hloc = vector()
 			if (IsDataSet(_script+"TDelayTimer"))
 				KillTimer(ClearData(_script+"TDelayTimer"))
 			ClearData(_script+"TInfRepeat")
+			local entry = _script
 			_script = _script +"T"							// DeRegister uses _script, need to rename to check if T is registered.
-			::DHandler.PerFrame_DeRegister(this)			// Even if not set will do no harm.
-			_script = _script.slice(0,-1)					// Aaand reset. 
+			try
+				::DHandler.PerFrame_DeRegister(this)		// Even if not set will do no harm.
+			catch (err){
+				_script = entry								// T-91
+				throw err
+			}
+			_script = entry									// Aaand reset.
 		}
 	
 	}

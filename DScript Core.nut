@@ -1955,10 +1955,16 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 	/* As you might see this is actually no real message handler.
 		The FrameUpdate is performed by the ::DHandler by directly calling this function with the correct _script.*/
 		_script = whichscript		// set
-		if (DFrameIsOff(_script))	// T-70: leading 0 of the InfRepeat data = per-frame Off action.
-			DoOff(userparams())
-		else
-			DoOn(userparams())
+		try {
+			if (DFrameIsOff(_script))	// T-70: leading 0 of the InfRepeat data = per-frame Off action.
+				DoOff(userparams())
+			else
+				DoOn(userparams())
+		}
+		catch (err){
+			_script = GetClassName()	// T-91: a throw in a copy's frame action must not leave the copy name behind.
+			throw err
+		}
 		_script = GetClassName()	// and reset.
 	}
 	
@@ -2496,9 +2502,15 @@ class DTrigger extends DRelayTrap
 
 	function ConstructParameters(keepExisting = false){
 		local result = base.ConstructParameters(keepExisting)	// base name and copies
-		foreach (name in ScriptNames()){						// T-134: the same slots for each T namespace (XTCounter, X2TCapacitor, ...).
-			_script = name + "T"
-			ConstructSlots(keepExisting)
+		try {
+			foreach (name in ScriptNames()){					// T-134: the same slots for each T namespace (XTCounter, X2TCapacitor, ...).
+				_script = name + "T"
+				ConstructSlots(keepExisting)
+			}
+		}
+		catch (err){
+			_script = typeof this								// T-91
+			throw err
 		}
 		_script = typeof this
 		return result
@@ -2579,8 +2591,14 @@ class DTrigger extends DRelayTrap
 		local owner = TOwner(whichscript, "T")
 		if (owner != null){							// T-namespace per-frame repeat (base or copy): relay the trigger messages.
 			local action = DFrameIsOff(whichscript)? "Off" : "On"
+			local result = null
 			_script = owner
-			local result = DRelayMessages(action, userparams())
+			try
+				result = DRelayMessages(action, userparams())
+			catch (err){
+				_script = typeof this				// T-91: a throw in the relay must not leave the copy name behind.
+				throw err
+			}
 			_script = typeof this
 			return result
 		}
@@ -2589,16 +2607,23 @@ class DTrigger extends DRelayTrap
 
 	function OnBeginScript(){
 		// Re-register per-frame T repeats after load, for the base and every copy (T-131).
-		foreach (name in ScriptNames()){
-			if (!IsDataSet(name + "TInfRepeat"))
-				continue
-			local data = GetData(name + "TInfRepeat")
-			if (typeof data == "string" && (data.find("F") == 0 || data.find("F") == 1)){	// "F<key>" or "<action>F<key>" (T-70); pinned like DBaseTrap's (T-112).
-				_script = name + "T"
-				local delay = DGetParam(_script + "Delay")
-				delay = delay.slice(0, delay.find("F")).tointeger()
-				::DHandler.PerFrame_ReRegister(this, delay)
+		// Only per-frame ("F") registrations exist: DCheckParameters never registers a per-mid-frame repeat (T-112).
+		try {
+			foreach (name in ScriptNames()){
+				if (!IsDataSet(name + "TInfRepeat"))
+					continue
+				local data = GetData(name + "TInfRepeat")
+				if (typeof data == "string" && (data.find("F") == 0 || data.find("F") == 1)){	// "F<key>" or "<action>F<key>" (T-70); pinned like DBaseTrap's (T-112).
+					_script = name + "T"
+					local delay = DGetParam(_script + "Delay")
+					delay = delay.slice(0, delay.find("F")).tointeger()
+					::DHandler.PerFrame_ReRegister(this, delay)
+				}
 			}
+		}
+		catch (err){
+			_script = typeof this								// T-91: e.g. a TDelay removed from the Design Note before the load.
+			throw err
 		}
 		_script = typeof this
 		base.OnBeginScript()
