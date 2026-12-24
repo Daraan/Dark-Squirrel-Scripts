@@ -59,4 +59,13 @@ Put("tmp_open_nul.txt", "ab" + (0).tochar() + "Key \"v\"")
 for (local i = 0; i < 3; i++)
 	AssertEq(dblob.open("tmp_open_nul.txt").getParam("Key"), "v", "open: NUL file, read " + i)
 
+// an out-of-range start/offset misses on every evaluation, cold and warm alike
+Put("tmp_open_off.txt", "ENVMAPVAR stuff\n")
+for (local i = 0; i < 3; i++){
+	AssertEq(dblob.open("tmp_open_off.txt").getParam2("ENV", "DEF", 0, 3, 9999), "DEF", "open: offset past EOS, eval " + i)
+	AssertEq(dblob.open("tmp_open_off.txt").find("ENV", 9999), null, "open: find start past EOS, eval " + i)
+	AssertEq(dblob.open("tmp_open_off.txt").find('E', 9999), null, "open: integer find start past EOS, eval " + i)
+	AssertEq(dblob.open("tmp_open_off.txt").find("stuff", -9999), 10, "open: start before 0 clamps, eval " + i)
+}
+
 TestSummary()
