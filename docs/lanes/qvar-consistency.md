@@ -30,7 +30,7 @@ does.
 - integer: stored in the engine, as before;
 - float: rounded half away from zero (`(v < 0 ? v - 0.5 : v + 0.5).tointeger()`: 2.5 → 3,
   −2.5 → −3, −0.4 → 0), stored in the engine, one `WARNING` line;
-- `true`/`false`: stored as 1/0, silently (author decision 2026-12-24, after the review round);
+- `true`/`false`: stored as 1/0 with one INFO line per write, monolog + log (author decisions 2026-12-24, after the review round: 1/0, then not silent; INFO because the conversion is lossless);
 - string, vector, table, array, blob, null: **refused**, one `ERROR` line (monolog, log, UI),
   nothing written, no `QuestChange`. Rationale: under A a copy in another tier is never read by
   `$name`, so writing it would silently lose the value; deleting the engine QVar to retype it would
