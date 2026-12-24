@@ -13,7 +13,7 @@ new test failed on the code before the fix (counts below), then passed.
 | T-186 | `cfc2469` | `OnDPingBack` `\` reply: `DCheckString(replywith.slice(1), kReturnArray)`, only inside a chain, no `""`. **Also:** the `/` operator's `reply != false` let `Reply(FALSE)` (= 0) through, because `0 != false` is true under Squirrel 3.2 (checked with `sq`). It now skips a 0/false reply | `test_pingback_reply.nut`, 5 of 7 (plain replier and script-less object are controls) |
 | T-189 | `f5f3866` | Per-frame stop compares the message with the action stored in `InfRepeat` (`"0F…"` = Off; legacy `"F…"` = On). Only that condition changed | `test_perframe_stop.nut`, the 2 Off-started tests |
 | T-193 | `ad6f95a` | `RandInt(1,100)` / `RandInt(-100,-1)`. Only the two ranges; the double parameter read stays for the hot-path lane | `test_failchance.nut`, 8 of 8 (stubbed `RandInt` walks every value once) |
-| T-195 | `5fc01ce` | `CheckQuest` builds the names like `OnBeginScript` (`DGetParam … kReturnArray`) and compares exactly, case-insensitive. **Also:** a non-matching base returned before `RepeatForCopies`, so copies never ran — it now runs the copy pass. A script with no name of its own is not filtered (as before). `OnBeginScript` skips non-string / empty names; its ERROR print is reachable | `test_trigqvar_names.nut`, 3 of 6 (the reverse substring direction, case-insensitivity and the no-Name copy pin already passed) |
+| T-195 | `5fc01ce` | `CheckQuest` builds the names like `OnBeginScript` (`DGetParam … kReturnArray`) and compares exactly, case-insensitive. **Also:** a non-matching base returned before `RepeatForCopies`, so copies never ran — it now runs the copy pass. A script with no name of its own is not filtered (as before). `OnBeginScript` skips non-string / empty names; its ERROR print is reachable | `test_trigqvar_names.nut`, 4 of 6 on the base Core (the review's count; the reverse substring direction and case-insensitivity already passed) |
 | T-197 | `774648f` | `DGetTimerData` KeyValue mode uses `DScript.SplitAny`; config constant unchanged | `test_timer_keyvalue.nut`, 1 of 1 |
 | T-198 | `9175974` | `ReRegisterWithKey` deleted — no call site in any `.nut`. `ALPHA_CLEANUP_PLAN.md` updated | — |
 
@@ -27,8 +27,9 @@ stopping the later copies (T-122).
   one-char guard runs before the switch and returns `"_"`. A grep found no one-char default or literal
   passed to `DGetParam` / `DCheckString`. In compiled expressions (`CheckAndCompileExpression` runs every
   `_`-separated token through `DCheckString`) one-char tokens like `<`, `+`, `-` now reach the compiler as
-  themselves; the probed expressions (`_[random]1,1_<_[random]2,2_` etc.) fail with "expression
-  expected" both before and after this lane (T-180/T-181, lane G), only `-` moved from a throw to that error.
+  themselves. After the merge with lane G (`ca5651e`, new scanner) this works for `+`:
+  `_[me]_ _+_ 0` evaluates to the object's id and `_[me]_ _+_ 1` to id + 1 (probed). Still failing:
+  `_[me]_ _-_ 1` throws `expected ')'`, and a lone `_+_` gives "expression expected" — lane G's area.
 - `FailChance=N` is exactly N % now (was (N+1)/101).
 - `DTrigQVar` names no longer match by substring.
 - `ExclusiveMessage=` with an empty value blocks nothing (before: threw on every message).
@@ -54,8 +55,24 @@ stopping the later copies (T-122).
 - The manual's changelog (`tools/odt_docgen.py`) is not touched: the `FailChance`, `DTrigQVar` name and
   `Reply(FALSE)` changes alter behaviour for existing missions and belong there once lanes G and B are in.
 
+## Review round (verdict merge, `review-lane-h.md`)
+
+- **Merge** of integration `e20d712` (lane G) in `ca5651e`. Core merged cleanly; docs resolved by hand
+  (CHANGES: lane G keeps §12.7, this lane's recipes are now §12.8).
+- **F-1** — the `/` operator's 0-reply skip assumes `SendMessage` returns null when no script replies.
+  Two MCP-bridge evals added to CHANGES §12.8; the T-186 row marks it a **release blocker**.
+- **F-2** `8481230` — `DTrigQVar.CheckQuest` with no Condition returned before the copy pass. Now it
+  prints the error and runs `RepeatForCopies`. Test red before.
+- **F-3** `8481230` — the lone-`\` test asserts an empty array; the `obj != ""` mutant now fails it.
+- **F-4** — logged as **T-204** (author decision): a copy without its own Name reacts to every QVar
+  its siblings subscribe. No code change.
+- **Manual** — changelog entries for ping-back chains, `DTrigQVar` names, `FailChance` and empty
+  values in `tools/odt_docgen.py`; `DScript0.81.odt` regenerated.
+- F-5 (`OnCondition=` empty masks `Condition`) and F-6 (numeric QVar names skipped) are optional and
+  left open.
+
 ## Verification
 
-dstest `files: 26 run, 26 ok, 0 failed`; sqtest `ALL TESTS PASSED`; Python `OK`;
-`check_files.py --base 1deb189` all ok. Nothing has run in DromEd; the recipes are in
+Review round, on the merged branch: dstest 27 files ok (run in two halves); sqtest `ALL TESTS
+PASSED`; Python `OK`; `check_files.py --base e20d712` all ok. Before the review: dstest 26/26 at `ef3b41b`. Nothing has run in DromEd; the recipes are in
 `CHANGES_AND_VERIFICATION.md` §12.8.

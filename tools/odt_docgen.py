@@ -757,6 +757,20 @@ def sec_known_issues() -> str:
           "`DTrigger` and of every script based on it, copies included. Before, they were "
           "silently ignored. A mission that carries one of these keys will behave "
           "differently after the update — check such Design Notes. Unverified in DromEd."),
+        p("''Ping-back chains''\n\tAn object whose DScript answers a `DPingBack` with "
+          "|OnDPingBack=[null]| or with a |\\| reply is no longer added to the result of a "
+          "|//| chain itself; a |\\| reply adds only its own object set (it used to add "
+          "character codes). Objects without scripts stay in the chain. Unverified in "
+          "DromEd."),
+        p("''DTrigQVar names''\n\tA name matches a Quest Variable exactly (case does not "
+          "matter); |alarm| no longer reacts to a variable |a|. A copy with its own "
+          "|{Name}| now fires for its variable even when the base script listens to a "
+          "different one — such copies never ran before. Unverified in DromEd."),
+        p("''FailChance''\n\t|{FailChance}=N| now fails exactly N % of the time; it used "
+          "to fail N+1 times in 101 (1 % behaved like 2 %)."),
+        p("''Empty values''\n\tAn empty |{Condition}| counts as no condition, and an empty "
+          "|{ExclusiveMessage}| blocks nothing. Both used to raise an error on every "
+          "message."),
         p("''Vectors''\n\tA closing |>| is accepted: |<0.6, 0, -70>| and |<0.6, 0, -70| "
           "both parse."),
         p("''HUD and facing rotation''\n\t`DHudObject`, `DHudCompass`, `DObjectFaceTarget` "
