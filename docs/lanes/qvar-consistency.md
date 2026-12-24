@@ -2,8 +2,8 @@
 
 Branch `lane/qvar-consistency`, from `kepler/explore-current-project-state` @ `3b188aa`.
 Source: [`review/wave3/core-2026-12-24.md`](../review/wave3/core-2026-12-24.md), T-182, T-183,
-T-184, T-187, T-192, T-200. Code commit `719677f`; test file
-`tools/dstest/tests/test_qvar_consistency.nut` (22 tests, all red before the fix except the three
+T-184, T-187, T-192, T-200. Code commits `719677f` and `2b4f7c8` (follow-up after review); test file
+`tools/dstest/tests/test_qvar_consistency.nut` (25 tests, all red before the fix except the four
 that guard unchanged behaviour).
 
 ## T-187 — author decision 2026-12-24: A + C
@@ -35,13 +35,23 @@ does.
   `$name`, so writing it would silently lose the value; deleting the engine QVar to retype it would
   break `DTrigQVar` subscriptions and the engine's own QVar users. The author deletes the QVar first
   if a change of kind is wanted.
-- The given `Type` does not matter: an explicit negative type (`-1`, `-2`) used to fork too; it is
-  replaced by `kQuestDataUnknown`, as the `[auto]` path already did. An explicit `0`/`1` is passed
-  to `Quest.Set` unchanged.
+- Applies to `[auto]` and the scalar types. An explicit `-1`/`-2` used to fork too; it is replaced
+  by `kQuestDataUnknown`, as the `[auto]` path already did, and `GetQVar` with `-1`/`-2` reads the
+  engine QVar for such a name — otherwise `DTrapSetQVar`'s `VAL` read the empty tier, fell back to
+  `InitValue` and the write lost the old value (`2b4f7c8`). An explicit `0`/`1` is passed to
+  `Quest.Set` unchanged.
+- **Collision rule:** an explicit table/blob type (`-3`, `-4`, `-5`) on a name that is also an
+  engine QVar keeps the old path: the bin table is written, the engine QVar is left alone, and
+  `$name` reads the engine QVar. Two different things under one name — the author's call.
+- `DTrigQVar` gets the rounded integer through the engine's own QuestChange; a refused write sends
+  nothing (tested). The engine branch never called `DScript.Quest.QuestChange`; unchanged.
 - Every write that reaches the engine branch deletes a stale `qvar_<name>` handler slot (old saves
   that hold both copies). A stale `SharedBinTable` entry from an explicit `Type=1`/`-2` fork is
   **not** cleaned up: that costs a bin-table read per engine write. Readers never see it except
   `§name`.
+
+Callers: `SetQVar`/`GetQVar`/`_GetQVarType` are only called from `DScript Core.nut` (grep over all
+`.nut`); `SetQVar`'s new `null` return on refusal is ignored by every caller.
 
 Not changed: a float QVar that is not in the engine keeps being a float. `_DoQVarChecks` is now
 only reached when no engine QVar exists.
@@ -71,7 +81,7 @@ only reached when no engine QVar exists.
 
 | Layer | Result |
 |---|---|
-| dstest | 29 files ok (two halves of 14 + 15), `--load-only` ok |
+| dstest | 29 files ok (two halves of 14 + 15), `--load-only` ok — rerun after `2b4f7c8` |
 | sqtest | ALL TESTS PASSED |
 | Python | `python -m unittest discover -s tests -t .` OK |
 | check_files | all ok vs `HEAD` |
