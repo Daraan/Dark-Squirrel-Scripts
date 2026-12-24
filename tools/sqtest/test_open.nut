@@ -47,8 +47,9 @@ Put("tmp_open_empty.txt", "")
 AssertEq(dblob.open("tmp_open_empty.txt").getParam("Name", "def"), "def", "open: empty file")
 Put("tmp_open.txt", "")
 AssertEq(dblob.open("tmp_open.txt").getParam("Name", "def"), "def", "open: cached file truncated to empty")
-Put("tmp_open.txt", "Name \"back\"")
-AssertEq(dblob.open("tmp_open.txt").getParam("Name"), "back", "open: refilled after truncation")
+// refilled at the SAME length as the entry cached before the truncation: must not be stale
+Put("tmp_open.txt", "Name \"Refilled now\"\n")
+AssertEq(dblob.open("tmp_open.txt").getParam("Name"), "Refilled now", "open: truncation drops the cache entry")
 
 // a missing file is not cached and still returns null
 AssertEq(dblob.open("tmp_open_missing.txt"), null, "open: missing file")
