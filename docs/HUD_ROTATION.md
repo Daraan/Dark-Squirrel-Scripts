@@ -14,10 +14,6 @@ Branch `lane/hud-math`. Commits:
 **Nothing here has run in DromEd.** The offline tests prove the algebra. Whether the engine
 works the way the algebra assumes is what the [recipe](#dromed-ab-recipe) checks.
 
-> `docs/CHANGES_AND_VERIFICATION.md` §10.2 still describes `866bf63` and is now wrong: it says
-> "cancels heading only", the claims are byte-identical, and the spin flip has been reverted.
-> Replace it with this document's recipe when this branch is folded in.
-
 ---
 
 ## Summary
@@ -142,7 +138,7 @@ works the way the algebra assumes is what the [recipe](#dromed-ab-recipe) checks
       `{Position}`, default `<0.6,0,-70`.
     - Fixed in `cd73d24`.
 
-### Proposed `OPEN_TASKS.md` rows
+### `OPEN_TASKS.md` rows (Group M)
 
 | ID | Priority | Location | Problem | Fix | Status |
 |---|---|---|---|---|---|
@@ -152,6 +148,7 @@ works the way the algebra assumes is what the [recipe](#dromed-ab-recipe) checks
 | T-163 | P3 | `DScript Core.nut:71` | `kDegToRad = 0.01745` is truncated (−0.019%): "90" = 89.983° in matrix maths, 0.068° drift per 360° wrap through `MatrixToAngles` | `const kDegToRad = 0.0174532925` (Core lane) | open |
 | T-164 | P2 | `DScript Core.nut:2542` `PerMidFrame_DoUpdates`, `DHudObject` | The rotation and `rel pos` assume the head submodel has the player object's rotation. `CalcRelTransform(…, vector(), 4, 0)` discards its `rel_facing` output, which is the actual head-versus-object rotation. | Probe P1 of the recipe. If it fails, keep `rel_facing` in a `DHudObject.pos_facing` and have exact mode use `R(parent)^T·W` | open — needs DromEd |
 | T-165 | P3 | `DScript SFX.nut` `DObjectPanTo.PanToTarget` wrap fix | The one-sided `±360` fix only works for in-range angles; a basic-mode `{Offset}` beyond ±180 pans the long way (≈700°) | Normalise each component of `difference` to (−180, 180] | open |
+| T-166 | P3 | `DScript SFX.nut` `DHudObject.DoOn` | A number `Spin` crashed exact mode: `SpinBase * spin` was a float and `AnglesToMatrix` needs `.x` | `DoOn` turns a number into `vector(n)`, the "all three axes" meaning basic mode already has | ☑ fixed `ea4e468` — pending DromEd |
 
 ---
 

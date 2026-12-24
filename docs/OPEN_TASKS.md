@@ -306,6 +306,22 @@ involved, so a mock artefact is unlikely. T-124 was found reading the code durin
 
 ---
 
+## Group M — HUD / facing rotation (2026-12-24)
+
+Review findings, the `ExactRotation` modes and the DromEd recipes are in [`HUD_ROTATION.md`](HUD_ROTATION.md).
+
+| ID | Priority | Location | Problem | Fix | Status |
+|---|---|---|---|---|---|
+| T-160 | P1 | `DScript SFX.nut` `DHudObject.GetRotation` | `866bf63` turned "camera bank+pitch added" into "camera heading subtracted". The HUD object stopped following the view (fixed in world instead). Its commit claimed single-axis-identical. | Restore the old arithmetic as basic mode; exact mode = matrix analogue `R(b,p,0)·R(Rotation)·R(Spin)` | ☑ fixed `cd73d24` — pending DromEd (recipe A) |
+| T-161 | P2 | `DHudObject`/`DHudCompass` `BasicRotation`, `DObjectFaceTarget.FacingTo`, `DObjectPanTo` | Euler triples added component-wise are only exact for single-axis offsets. A heading offset or spin breaks when the camera or target is pitched. | Opt-in `ExactRotation=1` composes matrices; basic stays the default (cheaper, old behaviour) | ☑ mitigated `cd73d24` — pending DromEd (recipes B, C, E, F) |
+| T-162 | P3 | `DHudObject.BasicRotation` (+bank) vs `DHudCompass.BasicRotation` (−bank) | The two classes treat the camera bank oppositely; one is wrong while leaning, depending on whether the head submodel banks | Run recipe D; if the compass counter-rolls, drop `v.x` from the compass cancel (both modes) | ☐ needs DromEd |
+| T-163 | P3 | `DScript Core.nut:71` | `kDegToRad = 0.01745` is truncated (−0.019%): "90" = 89.983° in matrix maths, 0.068° drift per 360° wrap through `MatrixToAngles` | `const kDegToRad = 0.0174532925` (Core lane) | ☐ |
+| T-164 | P2 | `DScript Core.nut:2542` `PerMidFrame_DoUpdates`, `DHudObject` | The rotation and `rel pos` assume the head submodel has the player object's rotation. `CalcRelTransform(…, vector(), 4, 0)` discards its `rel_facing` output, which is the actual head-versus-object rotation. | Probe P1 of the recipe. If it fails, keep `rel_facing` in a `DHudObject.pos_facing` and have exact mode use `R(parent)^T·W` | ☐ needs DromEd |
+| T-165 | P3 | `DScript SFX.nut` `DObjectPanTo.PanToTarget` wrap fix | The one-sided `±360` fix only works for in-range angles; a basic-mode `{Offset}` beyond ±180 pans the long way (≈700°) | Normalise each component of `difference` to (−180, 180] | ☐ |
+| T-166 | P3 | `DScript SFX.nut` `DHudObject.DoOn` | A number `Spin` crashed exact mode: `SpinBase * spin` was a float and `AnglesToMatrix` needs `.x` | `DoOn` turns a number into `vector(n)`, the "all three axes" meaning basic mode already has | ☑ fixed `ea4e468` — pending DromEd |
+
+---
+
 ## Suggested order
 
 Work order and priorities live in [`ROADMAP.md`](ROADMAP.md) (core first: the core P1s
