@@ -829,7 +829,7 @@ DScript <- {
 		}
 		if (::Quest.BinExists(kSharedBinTable) && name in ::Quest.BinGetTable(kSharedBinTable))
 			return eDQVarType.kScalarCampaign
-		if ("DHandler" in ::getroottable() && ::DHandler.IsDataSet("qvar_" + name))	// $name can run before the handler exists
+		if (::DHandler && ::DHandler.IsDataSet("qvar_" + name))	// $name can run before the handler exists (::DHandler is null until then)
 			return eDQVarType.kScalarMission
 		return eDQVarType.kDoesNotExist									// and < 0 < can be used to see the type.
 	}
@@ -942,13 +942,14 @@ DScript <- {
 		# |-- Test if the given type can be used
 		if (::Quest.Exists(name) && (type == eDQVarType.kTypeAuto || type == null || type >= eDQVarType.kScalarCampaign)){
 			// T-187 C (auto and scalar types; an explicit table/blob type -3..-5 keeps the old path): an engine integer QVar never gets a second copy in another tier; $name and _name_ read the engine first.
-			if (::type(value) == "float"){
+			local fits = ::type(value) == "float" && value > -2147483649.0 && value < 2147483648.0	// review F-3: false for NaN, inf, out of int range
+			if (fits){
 				local rounded = (value < 0 ? value - 0.5 : value + 0.5).tointeger()	// half away from zero: 2.5 -> 3, -2.5 -> -3
 				DPrint("WARNING: QVar '" + name + "' is an engine integer QVar. " + value + " is stored rounded as " + rounded + ".", kDoPrint, ePrintTo.kMonolog | ePrintTo.kLog)
 				value = rounded
 			}
 			else if (::type(value) != "integer"){
-				DPrint("ERROR: QVar '" + name + "' is an engine integer QVar and cannot hold a " + typeof value + ". Not stored. Delete it first (DTrapDeleteQVar) or use another name.", kDoPrint, ePrintTo.kMonolog | ePrintTo.kLog | ePrintTo.kUI)
+				DPrint("ERROR: QVar '" + name + "' is an engine integer QVar and cannot hold " + (::type(value) == "float" ? "the float " + value + " (NaN, infinite or out of the integer range)" : "a " + typeof value) + ". Not stored. Delete it first (DTrapDeleteQVar) or use another name.", kDoPrint, ePrintTo.kMonolog | ePrintTo.kLog | ePrintTo.kUI)
 				return null										// not `return DPrint(...)`: a tail call drops this frame and DPrint finds no instance
 			}
 			if (type == eDQVarType.kTypeAuto || type == null || type < eDQVarType.kIntegerMission)
@@ -1014,7 +1015,7 @@ DScript <- {
 				::Quest.BinSet(name, value)
 				break										// T-124: fell into Quest.Set and skipped the QuestChange notify
 			default:
-				if ("DHandler" in ::getroottable() && ::DHandler.IsDataSet("qvar_" + name))	// T-187 C: stale copy from an older version, see _GetQVarType
+				if (::DHandler && ::DHandler.IsDataSet("qvar_" + name))	// T-187 C: stale copy from an older version, see _GetQVarType
 					::DHandler.ClearData("qvar_" + name)
             	return ::Quest.Set(name, value, type)
 		}
@@ -1024,8 +1025,10 @@ DScript <- {
 	}
 	
 	function DeleteQVar(name, type = null){
-		if (!name)
-			return DPrint("ERROR: No QVar name given", kDoPrint)
+		if (!name){
+			DPrint("ERROR: No QVar name given", kDoPrint)
+			return null											// T-205: `return DPrint(...)` is a tail call, DPrint then finds no instance
+		}
 		local temp = "[null]"
 		name = name.tolower()
 		if (::Quest.BinExists(name) && (type == null || type <= eDQVarType.kNonScalarCampaign)){	// T-192: was <, missing -3 itself
@@ -3416,8 +3419,9 @@ DefOff 	= null
 			// ::DHandler.Extern.DQVarHandler.
 			::DScript.Quest.SubscribeMsg(this, var_name)  			// Instance and QVars that trigger it.
 			local _DQVarType = DGetParam(_script + "Type", eQuestDataType.kQuestDataMission)
-			if (typeof _DQVarType == "integer" && _DQVarType >= 0)
-				::Quest.SubscribeMsg(self, var_name, _DQVarType)					// For normal QVar system.
+			// Engine QVar always (review F-1): SetQVar sends numbers for an engine QVar there whatever Type says.
+			// Each write notifies through one channel only: engine writes via QuestChange, other tiers via DScript.Quest.
+			::Quest.SubscribeMsg(self, var_name, (typeof _DQVarType == "integer" && _DQVarType >= 0) ? _DQVarType : eQuestDataType.kQuestDataUnknown)
 		}
 		if (!listening)
 			DPrint("ERROR: " + _script + " has no valid QVar name. Set Name or the TrapQVar property.", kDoPrint)			#DEBUG ERROR

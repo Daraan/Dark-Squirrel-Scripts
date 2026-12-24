@@ -12,6 +12,7 @@ dofile("tools/dstest/tests/_params_rig.nut", true)
 class QEvalProbe extends DBaseTrap {
 	function OnEval() { ::gOut = DCheckString(::gIn, ::gArr) }
 	function OnRun()  { ::gOut = ::gFn() }
+	function OnDel()  { ::gOut = ::DScript.DeleteQVar(null) }	// a direct call from a handler, no frame in between
 }
 
 ::QShow <- function (v) {
@@ -299,4 +300,91 @@ DTest("T-200: the first scalar-campaign write does not read a missing SharedBinT
 	::Quest <- orig
 	AssertEq(err, null)
 	AssertEq(::QShow(::Quest.BinGetTable(kSharedBinTable).j200), "1.5")
+})
+
+// ---------------------------------------------------------------- lane J review
+
+// review F-1: one DTrigQVar per case; `pre` prepares the QVar before the trigger subscribes.
+local function TrigCount(trigType, pre, write) {
+	::gCaught = []
+	local trig = World.NewObj("Marker")
+	local target = World.NewObj("Marker")
+	World.SetDN(trig, "DTrigQVarName=jf1;DTrigQVarCondition=\"_NEW > 0\";DTrigQVarAllowRepeats=1"
+		+ (trigType == null ? "" : ";DTrigQVarType=" + trigType))
+	World.AddScript(target, "TestCatcher")
+	Link.Create("ControlDevice", trig, target)
+	if (::Quest.Exists("jf1")) ::Quest.Delete("jf1")
+	if (::DHandler.IsDataSet("qvar_jf1")) ::DHandler.ClearData("qvar_jf1")
+	pre()
+	World.AddScript(trig, "DTrigQVar")
+	World.Pump()
+	::gCaught = []
+	Run(write)
+	World.Pump()
+	local n = ::gCaught.len()
+	World.DestroyObj(trig)
+	return n
+}
+
+DTest("review F-1: a DTrigQVar hears every write exactly once, whatever its Type", function () {
+	Probe()
+	AssertEq(TrigCount(-1, @() ::Quest.Set("jf1", 1), @() ::DScript.SetQVar("jf1", 5, -1)), 1, "Type=-1, write redirected to the engine")
+	AssertEq(TrigCount(-1, @() null, @() ::DScript.SetQVar("jf1", 5.5, -1)), 1, "Type=-1, slot write")
+	AssertEq(TrigCount(null, @() ::Quest.Set("jf1", 1), @() ::DScript.SetQVar("jf1", 5)), 1, "default Type, engine write")
+	AssertEq(TrigCount(null, @() ::DScript.SetQVar("jf1", 2.5), @() ::DScript.SetQVar("jf1", 5.5)), 1, "default Type, slot write")
+	AssertEq(TrigCount(null, @() null, @() ::DScript.SetQVar("jf1", 5)), 1, "default Type, new engine QVar")
+})
+
+DTest("review F-2: $name before the handler exists still reads MissionConstants", function () {
+	Probe()
+	getconsttable().MissionConstants.jf2 <- "fromconst"
+	local h = ::DHandler
+	::DHandler <- null
+	local r = null
+	try r = Eval("$jf2") catch (e) r = "THROW " + e
+	::DHandler <- h
+	delete getconsttable().MissionConstants.jf2
+	AssertEq(r, "'fromconst'", "bug: the root-table guard is always true, IsDataSet on null threw")
+})
+
+DTest("review F-2: an engine write before the handler exists does not throw", function () {
+	Probe()
+	::Quest.Set("jf2b", 1)
+	local h = ::DHandler
+	::DHandler <- null
+	local err = null
+	try ::DScript.SetQVar("jf2b", 3) catch (e) err = e
+	::DHandler <- h
+	AssertEq(err, null)
+	AssertEq(::Quest.Get("jf2b"), 3)
+})
+
+DTest("review F-3: NaN, infinity and out-of-range floats onto an engine QVar are refused", function () {
+	foreach (v in [::sqrt(-1), 1e30, -1e30, 2147483648.0, -2147483649.0]) {
+		::Quest.Set("jf3", 7)
+		local p = Prints(function () { Run(@() ::DScript.SetQVar("jf3", v)) })
+		AssertEq(::Quest.Get("jf3"), 7, "" + v)
+		AssertTrue(p.find("ERROR") != null, "" + v + ": " + p)
+	}
+	::Quest.Set("jf3", 7)
+	Run(@() ::DScript.SetQVar("jf3", 2000000000.0))	// Squirrel floats are 32 bit: 2147483647.0 is 2^31 and refused
+	AssertEq(::Quest.Get("jf3"), 2000000000, "large values inside the range still fit")
+})
+
+DTest("review F-4 (T-205): DeleteQVar without a name, called straight from a handler, prints instead of throwing", function () {
+	local o = Probe()
+	::gOut = "<unset>"
+	local err = null
+	local p = Prints(function () { try { World.Send(0, o, "Del"); World.Pump() } catch (e) err = e })
+	AssertEq(err, null)
+	AssertEq(::gOut, null)
+	AssertTrue(p.find("No QVar name given") != null, p)
+})
+
+DTest("review F-7: $name resolves a string QVar again; _name_ returns it raw", function () {
+	Probe()
+	::Quest.Set("jf7target", 9)
+	Run(@() ::DScript.SetQVar("jf7", "$jf7target"))
+	AssertEq(Eval("$jf7"), "9", "the string value goes through DCheckString, like the \xA7 lookup")
+	AssertEq(Eval("_jf7_"), "'$jf7target'", "an expression operand is the raw value")
 })
