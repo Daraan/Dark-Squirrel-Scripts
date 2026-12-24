@@ -92,7 +92,7 @@ Branch `lane/core-followups`, from integration tip `b00c449`. All code changes a
 
 ## Tests
 
-- New: `tests/test_dscript_dprint.nut` (11 characterization tests + 1 memo test), five
+- New: `tests/test_dscript_dprint.nut` (11 characterization tests + 2 memo tests), five
   T-155/T-140/T-141 tests in `tests/test_dscript_fileop.nut`, and the T-163 test in
   `tests/test_hud_rotation.nut`.
 - Mutation checks after the review fixes: memo switched off fails the memo test; `>` instead of
@@ -113,7 +113,7 @@ Branch `lane/core-followups`, from integration tip `b00c449`. All code changes a
 |---|---|
 | F-1 offset warnings on screen | `0927344`: `ePrintTo.kMonolog`, both warnings; tests count monolog lines and assert no `TextMessage` |
 | F-2 no test fails without the memo | `399db15`: `DGetParamRaw` override counts `…Debug` lookups, 3 messages, `Copies=2`: one per name |
-| F-3 runtime `userparams()` Debug writes ignored | `DPrint` comment, §3.16, `OPEN_TASKS` T-142, this report: reset with `inst._dDebugFlags = null` |
+| F-3 runtime `userparams()` Debug writes ignored | `DPrint` comment, §3.16, `OPEN_TASKS` T-142, this report: reset with `inst._dDebugFlags = null`; a test runs that reset |
 | F-4 retry after eviction | Left as is: the next evaluation heals, and a test pins that |
 | F-5 `#offset == len` silent | `0927344`: `>=`, tested with `#<file length>` |
 | F-6 `GetQVar` → `BinGet` without `BinExists` | Not a defect by the reference (`Custom-API-reference_services.nut:530-531`: `BinGet` "returns null if no data with that name was found"), so no T-143. §7.10 gets a first-write step that would catch it if the engine disagrees |

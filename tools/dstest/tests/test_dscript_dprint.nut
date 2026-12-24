@@ -135,3 +135,13 @@ DTest("T-142: one <Script>Debug lookup per effective name, not per message", fun
 	AssertEq(::gDebugLookups["DebugLookupProbeDebug"], 1, "Debug on, memoised")
 	AssertEq(::gDebugLookups["DebugLookupProbe2Debug"], 1, "Debug off, memoised")
 })
+
+DTest("T-142: a Debug key written into userparams() at run time needs _dDebugFlags = null", function () {
+	local trap = PRig("ProbeTrap", "")
+	local s = World.GetScript(trap, "ProbeTrap")
+	AssertFalse(s.DPrint(), "off, now memoised")
+	s.userparams()["ProbeTrapDebug"] <- 1
+	AssertFalse(s.DPrint(), "the memo hides the runtime write")
+	s._dDebugFlags = null
+	AssertEq(s.DPrint(), true, "after the reset the write is seen")
+})
