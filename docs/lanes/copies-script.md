@@ -36,7 +36,7 @@ just as a base `ExclusiveMessage` stops all copies. Copies emulate later script 
 row asked for a decision here. I kept the current behaviour and documented it; the user may
 want to confirm.
 
-**`DHub.OnMessage` (`:2895` after round 2)** — `_script = classname` as the last statement (T-102). It has no
+**`DHub.OnMessage` (`:2897` after round 2)** — `_script = classname` as the last statement (T-102). It has no
 early return, and `OnBeginScript` / `OnTimer` both end in `OnMessage()`, so one line covers all
 three. The `RepeatForCopies` fix does not reach DHub (own do/while loop; `DHubCopies` is unset in
 practice, so `RepeatForCopies` returns before touching `_script`). dstest confirmed the bug: after a
@@ -53,7 +53,7 @@ practice, so `RepeatForCopies` returns before touching `_script`). dstest confir
 
 ## Round 2 — T-131, T-133, T-130 (`d1145a1`)
 
-**T-131, `DTrigger` (`DScript Core.nut:2233-2318`).** DTrigger's T handlers matched only the base
+**T-131, `DTrigger` (`DScript Core.nut:2233-2320`).** DTrigger's T handlers matched only the base
 name, and the copy pass of `DBaseTrap.OnTimer` / `OnBeginScript` re-enters the DBaseTrap function
 (its own `::callee()`), never the DTrigger override. Rather than change how `RepeatForCopies`
 dispatches (that would re-run every subclass's whole `OnTimer` per copy), the T handlers now work
@@ -68,7 +68,7 @@ out the owner from the name itself:
   pinned to index 0/1 like DBaseTrap's (the T-112 half). Per-mid-frame T repeats are still not
   re-registered; that is the T-112 behaviour change that wants DromEd.
 
-**T-133, `DScriptHandler.DeRegisterAll` (`:2611`).** It returned at the first registered key and
+**T-133, `DScriptHandler.DeRegisterAll` (`:2613`).** It returned at the first registered key and
 looked up by `_script`, so copies' and all DTrigger T-side registrations survived `EndScript`. It
 now removes every entry of both databases whose instance slot is this instance; no copy pass,
 nil databases skipped. It still deletes raw and does not clear `PerFrame_Active` or the overlay
