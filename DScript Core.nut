@@ -68,7 +68,7 @@ There are three categories of output prints in this file, labeled as these at th
 // Adjustable Constants are in the DConfig*.nut files.
 // ----------------------------------------------------------------
 
-const kDegToRad			= 0.01745	// DegToRad PI/180
+const kDegToRad			= 0.0174532925	// DegToRad PI/180 (T-163: was truncated to 0.01745)
 
 
 ##		|--			#	For Readability		#			--|	
