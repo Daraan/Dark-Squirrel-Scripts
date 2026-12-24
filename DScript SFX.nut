@@ -247,7 +247,8 @@ class DObjectFaceTarget extends DBaseTrap
 /* Rotates a set of objects to face a specific target.
 {Offset} a facing correction <bank, pitch, heading> per {Viewer}, e.g. <0,0,-90> for a model whose front is +y.
 {ExactRotation}=1 composes it in the object's own frame (rotation matrices) instead of adding the angles,
-see FacingTo and docs/HUD_ROTATION.md. Default 0 keeps the old sum. */
+see FacingTo and docs/HUD_ROTATION.md. Default 0 keeps the old sum.
+A plain number {Offset} is added to all three axes in both modes - the exact mode needs a vector. */
 #########################################
 {
 	function ResizeArrayToArray( ar1, ar2, fill){
@@ -260,14 +261,18 @@ see FacingTo and docs/HUD_ROTATION.md. Default 0 keeps the old sum. */
 		}
 	}
 
-	function FacingTo(obj, to, correction = 0, exact = false){
+	function FacingTo(obj, to, correction = 0, exact = false, mA = null, mB = null){
 		// Basic: Euler sum - exact for a bank or pitch correction, but a heading correction turns around the
 		// world vertical, so a model whose front is not +x stays level when the target is above/below it.
 		// exact ({ExactRotation}=1): the correction acts in the object's own frame - R(face) * R(correction).
+		// correction may be a precomputed matrix (array) - DObjectPanTo caches it; mA/mB = scratch to reuse.
 		local face = ::DScript.RelativeAngles(obj, to)
-		if (exact && typeof correction == "vector")
-			return ::DHudObject.MatrixToAngles(::DHudObject.MatMul(
-						::DHudObject.AnglesToMatrix(face), ::DHudObject.AnglesToMatrix(correction)))
+		if (exact){
+			if (typeof correction == "vector")
+				correction = ::DHudObject.AnglesToMatrix(correction)
+			if (typeof correction == "array")
+				return ::DHudObject.MatrixToAngles(::DHudObject.MatMul(::DHudObject.AnglesToMatrix(face, mA), correction, mB))
+		}
 		return face + correction
 	}
 
@@ -299,11 +304,13 @@ class DObjectPanTo extends DTrigger
 	offset		= null
 	speed		= null
 	Viewers	 	= null
-	exact		= null	// {ExactRotation}, read in DoOn
+	exact		= null	// {ExactRotation}, read in DoOn. Then offset holds R(Offset) matrices.
+	mA			= null	// exact mode scratch matrices, per instance
+	mB			= null
 	// T-49 fixed: UpdateAll() collects finished viewers and removes them after the iteration.
 	
 	function PanToTarget(obj, target, speed, correction){
-		local full_change = ::DObjectFaceTarget.FacingTo(obj, target, correction, exact)
+		local full_change = ::DObjectFaceTarget.FacingTo(obj, target, correction, exact, mA, mB)
 			//full_change.z += 180
 		local facing = Object.Facing(obj)
 		// Fix for 0° <-> 360° gap
@@ -400,6 +407,13 @@ class DObjectPanTo extends DTrigger
 		exact	= DGetParam(_script + "ExactRotation", FALSE, DN)
 
 		::DObjectFaceTarget.ResizeArrayToArray(offset, Viewers, 0)
+		if (exact){											// R(Offset) is constant: build it once, not per update.
+			foreach (i, o in offset)
+				if (typeof o == "vector")
+					offset[i] = ::DHudObject.AnglesToMatrix(o)
+			mA = ::array(9)
+			mB = ::array(9)
+		}
 		UpdateAll()
 		if (!Viewers || !Viewers.len())						// T-114: everyone already faced the target, so UpdateAll() called
 			return											// DoOff(), which nulls Viewers - .len() on null threw here.
@@ -450,6 +464,8 @@ A good down scale for the compass is 0.25.
 		axis instead of the object's own one, so it goes wrong as soon as you look up or down.
 	= 1 exact: the same rotations composed as rotation matrices, so {Rotation} and {Spin} always act in
 		the object's own frame. About 2-3x the per-frame cost of basic (a few us), see docs/HUD_ROTATION.md.
+		"Exact" holds under the assumption that the link parent (the player object) carries the heading
+		only. Whether the camera bank (leaning) belongs in the formula is unverified in DromEd (T-162).
 
 Alternatively DHudModel can be used with the main differences:
 DHudCompass will use the selected inventory item, with DHudModelObject another object can be chosen.
@@ -542,6 +558,7 @@ pos_vector	= vector()
 
 	function ExactRotation(){
 		// rel = R(bank, pitch, 0) * R(Rotation) * R(Spin): offset and spin in the object's own frame.
+		// Adding the camera bank is right only if the parent does not bank - unverified (T-162, recipe D).
 		local v = Camera.GetFacing()
 		v.z = 0
 		local m = MatMul(AnglesToMatrix(v, mA), rot_matrix, mB)
@@ -671,10 +688,12 @@ pos_vector	= vector()
 class DHudCompass extends DHudObject
 /*#######################################
 Like DHudObject it attaches the [DHudCompass]{Object}; by default the selected inventory item; to the camera at {Position} (default <0.6,0,-70).
-Unlike DHudObject it cancels the camera heading and bank: the object keeps a fixed world heading - with the
+Unlike DHudObject it cancels the camera heading: the object keeps a fixed world heading - with the
 default {Rotation} <0,0,90 its right points north. A plain number {Rotation} is a heading. {Spin} turns the other way round.
 {ExactRotation} as in DHudObject. Here basic and exact only differ while {Spin} is used or the camera banks (leaning):
 without those, the camera heading is the outermost rotation and subtracting it is already exact.
+Bank: basic also subtracts the camera bank (the original code); exact cancels the heading only, consistent with
+DHudObject's heading-only parent. Which one is right while leaning is unverified in DromEd (T-162, recipe D).
 NOTE (both modes, {Rotation} is applied heading-pitch-bank): Z-Rotation does not work intuitively in combination with pitch. Old advice:
 imitate a Z 180° rotation via X,Y 180° Rotation.
 */
@@ -690,8 +709,10 @@ imitate a Z 180° rotation via X,Y 180° Rotation.
 	}
 
 	function ExactRotation(){
-		// rel = R(bank, 0, heading)^T * R(Rotation) * R(-Spin): the camera part undone as a whole.
+		// rel = Rz(heading)^T * R(Rotation) * R(-Spin). The parent (player object) is assumed to carry the
+		// heading only, so only the heading is undone; the bank is left alone - unverified (T-162, recipe D).
 		local v = Camera.GetFacing()
+		v.x = 0
 		v.y = 0
 		local m = MatMulT(AnglesToMatrix(v, mA), rot_matrix, mB)
 		if (SpinBase)

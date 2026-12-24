@@ -917,6 +917,8 @@ class _MockService {
 			r.props[prop] <- (typeof inh == "table") ? ::_DeepCopy(inh) : {}
 		}
 		r.props[prop][fieldOrVal] <- val
+		if (prop == "PhysState" && fieldOrVal == "Facing" && typeof val == "vector")
+			r.fac = clone val		// engine: the physics facing IS the object's facing (DScript.SetFacingForced)
 		return true
 	}
 	function SetSimple(o, prop, val) { _Rec(o).props[prop] <- val; return true }
