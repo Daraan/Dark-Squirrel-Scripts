@@ -1873,14 +1873,14 @@ SourceObj 	  = null	//	The actual source of a message.
 		local bmsg = message()
 		local mssg = bmsg.message
 		#DEBUG POINT 1
-		DPrint("\r\nStage 1 - Received a Message:\t" + mssg + " from " + bmsg.from, false, ePrintTo.kUI | ePrintTo.kMonolog)	
+		if (DPrint()) DPrint("\r\nStage 1 - Received a Message:\t" + mssg + " from " + bmsg.from, false, ePrintTo.kUI | ePrintTo.kMonolog)	
 #		|-- Get the SourceObj --|
 		SourceObj = bmsg._dFROM			// easy.
 		
 #		|--	Is the message valid? --|
 		//React to the received message? Checks if the message is in the set of specified commands.		
 		if (DGetParam(_script+"On", DGetParam("DefOn", "TurnOn", this, kReturnArray), DN, kReturnArray).find(mssg) != null){
-			DPrint("Stage 2 - Got a valid DoOn(1) message:\t"+mssg +" from "+SourceObj)					#DEBUG POINT 2a			
+			if (DPrint()) DPrint("Stage 2 - Got a valid DoOn(1) message:\t"+mssg +" from "+SourceObj)					#DEBUG POINT 2a			
 #			|--	Is a condition set? --|
 			if (DCheckCondition(DGetParamRaw(_script+"OnCondition", DGetParamRaw(_script+"Condition", true, DN), DN))){
 #				|--	Check the parameters of the script. --|
@@ -1891,7 +1891,7 @@ SourceObj 	  = null	//	The actual source of a message.
 				DPrint("Stage 2X - [On]Condition parameter evaluated to false")
 		}
 		if (DGetParam(_script+"Off", DGetParam("DefOff", "TurnOff", this, kReturnArray), DN, kReturnArray).find(mssg) != null){
-			DPrint("Stage 2 - Got a valid DoOff(0) message:\t"+mssg +" from "+SourceObj)				#DEBUG POINT 2b
+			if (DPrint()) DPrint("Stage 2 - Got a valid DoOff(0) message:\t"+mssg +" from "+SourceObj)				#DEBUG POINT 2b
 			if (DCheckCondition(DGetParamRaw(_script+"OffCondition", DGetParamRaw(_script+"Condition", true, DN), DN))){
 				if (DCheckParameters(DN, kScriptTurnOff))
 					DoOff(DN)
@@ -2029,7 +2029,7 @@ SourceObj 	  = null	//	The actual source of a message.
 			{
 				local Count = SetData(_script+"Counter",GetData(_script+"Counter")+1)
 				#DEBUG POINT 4A
-				DPrint("Stage 4A - Current Count: "+Count)
+				if (DPrint()) DPrint("Stage 4A - Current Count: "+Count)
 				if (Count > DGetParam(_script + "Count", FALSE, DN)){
 					// Over the Max abort.
 					#DEBUG POINT 4X
@@ -2107,7 +2107,7 @@ SourceObj 	  = null	//	The actual source of a message.
 		//No Delay. Execute the scripts ON or OFF functions.
 		## |-- Normal Activation --|
 		#DEBUG POINT
-		DPrint("Stage 5 - Script will be executed. Source Object was: ("+SourceObj+")")
+		if (DPrint()) DPrint("Stage 5 - Script will be executed. Source Object was: ("+SourceObj+")")
 		return true		// #NOTE #NEW: DCheckParameters does not auto start anymore.
 	}
 	
