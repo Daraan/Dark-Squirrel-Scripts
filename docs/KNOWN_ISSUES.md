@@ -95,6 +95,12 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | Per-frame registrations at script end (T-133) | When an object with a per-frame repeat was destroyed, only the first registration was removed; copies' and `DTrigger` T-side repeats kept running against the dead script. |
 | Campaign-blob QVars (T-124) | `kCampaignBlob` writes fell through into `Quest.Set` as well, and `DTrigQVar` subscribers were never notified. |
 | `>` file operator — a failed read (T-141) | A file that was found but could not be read made the offset-key form and `getParam` throw; it now resolves as absent. |
+| Empty `Condition` (T-196) | `Condition=""` or `OnCondition=;` threw on **every** message, so the script did nothing at all. An empty condition now counts as no condition; an empty `ExclusiveMessage=` blocks nothing. |
+| Bare operators as values (T-196) | A parameter value that is only an operator character (`&`, `/`, `>`, `$`, `#`, `-`, …), or `>x`, `[copy]` with a missing key, `#x`, `->`, `//`, threw. They now come back as the plain string (`[copy]` and `>x`: nothing, with a monolog warning). |
+| `OnDPingBack=\…` reply (T-186) | A `\` reply put character codes into the `//` chain's result, used as object ids; outside a chain it threw. A replier whose DScript answers `Reply(FALSE)` (`\` replies, `OnDPingBack=[null]`) was still added to the result. |
+| Per-frame repeat started by `TurnOff` (T-189) | `Delay="1F"` started by `TurnOff` ignored `TurnOn` and was stopped by a second `TurnOff`. Now the inverse message stops it. |
+| `FailChance` (T-193) | `FailChance=N` failed N+1 of 101 times (1 % behaved as about 2 %). It is exactly N % now — a small behaviour change. |
+| `DTrigQVar` names (T-195) | A name matched any QVar it contained (`alarm` reacted to `a`), and copies of a `DTrigQVar` never ran for a QVar the base did not listen to. Names match exactly now (case-insensitive) — a mission that relied on the substring match behaves differently. Without `Name` and `TrapQVar` it threw at script start. |
 | `DHudObject` / `DHudCompass` rotation | An earlier rewrite (`866bf63`) made `DHudObject` stop following the view. The original behaviour is the default again. `ExactRotation=1` (also for the `Offset` of `DObjectFaceTarget` / `DObjectPanTo`) combines rotations on several axes correctly. DromEd test: [`HUD_ROTATION.md`](HUD_ROTATION.md). |
 
 ## System Shock 2
