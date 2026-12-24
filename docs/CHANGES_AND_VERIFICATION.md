@@ -1076,6 +1076,44 @@ under the base name. **Old:** the object stayed poisoned until reload.
 every exit path, including error paths. T-91 was hardened at the known sites, not eliminated as a
 class of bug.
 
+### 12.4 `_script` restored after a copy returns early (T-121, T-122 — `010a7a1`)
+
+*Was:* `RepeatForCopies` put `_script` back on the base name only when the callee threw. A copy
+pass that *returned* early — `ExclusiveMessage` in `DBaseFunction`, the `Delay` and
+`CapacitorFalloff` branches of `OnTimer` — left it on the copy name. Now it is restored after the
+callee returns, too. dstest: `tools/dstest/tests/test_copies_stale_script.nut`.
+
+Setup for both recipes: a `DRelayTrap` marker A, `ControlDevice`-linked to a light B; a button C
+`ControlDevice`-linked to A (sends `TurnOn`); a second `DRelayTrap` marker D with
+`DRelayTrapTOn=Foo`, `ControlDevice`-linked to A, and a button E linked to D (so E sends `Foo` to A).
+Copy 2 relays `TurnOff` to B, so each pass is visible on the light. Add `DRelayTrapDebug=1` to A to
+see the stages in the monolog.
+
+**T-122 — exclusive copy.** A's Design Note:
+
+```
+DRelayTrapCopies=2;DRelayTrap2On=Foo;DRelayTrap2TOn=TurnOff;DRelayTrap2ExclusiveMessage=1
+```
+
+**Run:** start game mode, frob C; press E; frob C again. **Pass:** B turns on (base pass), off
+(copy 2), on again. **Old:** B never reacted to C at all — the copy's
+`ExclusiveMessage` ran on `BeginScript` and left the base script dead from script start.
+
+With `DRelayTrapCopies=3;DRelayTrap3On=Foo;DRelayTrap3TOn=TurnOn` added, E still only turns B off:
+an exclusive copy stops the later copies, the same way a base `ExclusiveMessage` stops all copies.
+That is kept on purpose.
+
+**T-121 — copy timer.** A's Design Note:
+
+```
+DRelayTrapCopies=2;DRelayTrap2On=Foo;DRelayTrap2TOn=TurnOff;DRelayTrap2Delay=1
+```
+
+**Run:** frob C (B on), press E, wait more than 1 s (B goes off), frob C once. **Pass:** B turns
+on at that first frob. **Old:** the first `TurnOn` after the copy's timer was swallowed; only the
+second one worked. Repeat with `DRelayTrap2Capacitor=3;DRelayTrap2CapacitorFalloff=1` instead of
+the `Delay` (press E once, wait for the falloff tick, frob C): same pass criterion.
+
 ---
 
 ## 13. `DScript File&Blob.nut` — `dfile` / `dblob` / `dCSV`
@@ -1207,6 +1245,7 @@ DHubDelay=1
 | `_entry` → `entry` (T-13) | `OnBeginScript` runs | Undefined variable |
 | `val` → `v` (T-14) | `OnResetCount` runs | Undefined variable |
 | `find(k) == null` in the StopRepeat scan | No throw | `null` in a relational compare throws |
+| `_script` restored at the end of `OnMessage` (T-102, `010a7a1`) | After the `DHubTurnOn` entry and after the delayed `DHubMyMessage` entry fired, the recipe still works on a second round; no monolog error | `_script` stayed on `DHubTurnOn2`. No visible symptom in the recipe above (the `DGetParamRaw` fallback masks it), so this row is a regression check only |
 
 ---
 
@@ -1243,7 +1282,10 @@ came out even. Verify against the `{` recipes rather than the census.
   dead `/* DImportObj */` comment block and needs no fix.
 - **`>` operator** — interior empty fields (`>>`) are still collapsed by `split()`.
 - **T-91 as a design property** — hardened at the known sites, but any new code mutating `_script`
-  must still restore it on every exit path.
+  must still restore it on every exit path. `RepeatForCopies` and `DHub.OnMessage` now restore on
+  every exit (section 12.4); the hand-juggled `DTrigger` sites still restore on normal paths only.
+- **T-131** — a `DTrigger` copy's T-side timing (`TDelay`, `TCapacitorFalloff`, per-frame T
+  repeat) is lost; failing test in `tools/dstest/known_bugs/test_trigger_copy_timer.nut`.
 - `DScript_ModdingTools.nut` has never had a line-by-line review (skipped mid-run in wave 2).
 - The undercover suite's *tracked* bugs are fixed, but the suite has no line-by-line review either.
 
