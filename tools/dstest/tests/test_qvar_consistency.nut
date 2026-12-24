@@ -408,3 +408,20 @@ DTest("T-187 C: a bool for a name that is not an engine QVar keeps the old tier"
 	AssertFalse(::Quest.Exists("jbool2"))
 	AssertEq(::QShow(Run(@() ::DScript.GetQVar("jbool2"))), "true")
 })
+
+local function Count(hay, needle) {
+	local n = 0, i = hay.find(needle)
+	while (i != null) { n++; i = hay.find(needle, i + needle.len()) }
+	return n
+}
+
+DTest("T-187 C (user 2026-12-24): a bool onto an engine QVar prints one INFO line per write", function () {
+	::Quest.Set("jbinfo", 7)
+	local p = Prints(function () { Run(@() ::DScript.SetQVar("jbinfo", true)) })
+	AssertEq(Count(p, "INFO: QVar 'jbinfo': bool true stored as 1 (engine QVars hold integers)."), 1, p)
+	AssertEq(p.find("WARNING"), null, p)
+	p = Prints(function () { Run(@() ::DScript.SetQVar("jbinfo", false)) })
+	AssertEq(Count(p, "INFO: QVar 'jbinfo': bool false stored as 0"), 1, p)
+	p = Prints(function () { Eval("$jbinfo"); Eval("_jbinfo_"); Run(@() ::DScript.GetQVar("jbinfo")) })
+	AssertEq(p.find("INFO"), null, "reads print nothing: " + p)
+})
