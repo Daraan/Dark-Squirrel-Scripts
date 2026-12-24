@@ -3072,7 +3072,7 @@ class DTrapSetQVar extends DBaseTrap
 		local DN = userparams()
 		local var_name 		= DGetParam(_script + action + "Name", DGetParam(_script + "Name"),DN)
 		local _Operation  	= DGetParamRaw(_script + action + "Operation", DGetParamRaw(_script + "Operation", null, DN),DN)	
-		if (!var_name || (!_Operation && doinit == false)){
+		if (!var_name || ((_Operation == null || _Operation == "") && doinit == false)){	// T-203: Operation=0 arrives as integer 0
 			return DPrint("FAILURE: No QVarName or Operation set, for " + var_name + action)	// This could be wanted. for no On, Off => Only Debug.
 		}
 		local _DQVarType	= DGetParam(_script + "Type", eDQVarType.kTypeAuto, DN)		
