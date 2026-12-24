@@ -20,10 +20,16 @@ AssertEq(dblob(long).tostring(), long, "tostring: 2000 bytes round-trip")
 AssertEq(dblob(long).tostring().len(), 2000, "tostring: 2000 bytes length")
 
 // boundary sizes around the _joinBytes leaf threshold
-foreach (n in [1, 7, 8, 9, 16, 17, 63, 64, 65]) {
+foreach (n in [1, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65]) {
 	local src = ""
 	for (local i = 0; i < n; i++) src += ((i % 26) + 97).tochar()
 	AssertEq(dblob(src).tostring(), src, "tostring: exact round-trip at length " + n)
 }
+
+// every byte value except NUL and the escape character survives the lookup-table build
+local all = ""
+for (local i = 1; i < 256; i++)
+	if (i != 92) all += i.tochar()
+AssertEq(dblob(all).tostring(), all, "tostring: all 254 byte values round-trip")
 
 TestSummary()

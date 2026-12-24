@@ -917,6 +917,8 @@ class _MockService {
 			r.props[prop] <- (typeof inh == "table") ? ::_DeepCopy(inh) : {}
 		}
 		r.props[prop][fieldOrVal] <- val
+		if (prop == "PhysState" && fieldOrVal == "Facing" && typeof val == "vector")
+			r.fac = clone val		// engine: the physics facing IS the object's facing (DScript.SetFacingForced)
 		return true
 	}
 	function SetSimple(o, prop, val) { _Rec(o).props[prop] <- val; return true }
@@ -1084,7 +1086,7 @@ class _MockService {
 	static _svc = "DarkUI"
 	function TextMessage(text, color = 0, timems = 0) {
 		::World.Trace("DarkUI", "TextMessage", [text, color, timems])
-		print("[UI] " + text + "\n")
+		::print("[UI] " + text + "\n")	// bare print() resolves through _MockService._get
 	}
 	function ReadBook(...)  { ::World.Trace("DarkUI", "ReadBook", vargv) }
 	function InvItem()      { return 0 }
@@ -1107,13 +1109,21 @@ class _MockService {
 	function CameraReturn(o)    { ::World.Trace("Camera", "CameraReturn", [o]) }
 })()
 
+local _MockRealFile = ::file	// captured now, so a test wrapping ::file does not count the mock's own probes
 ::Engine <- (class extends _MockService {
 	static _svc = "Engine"
 	function ConfigIsDefined(name)      { return false }
 	function ConfigGetInt(name, iref)   { return false }
 	function ConfigGetFloat(name, fref) { return false }
 	function ConfigGetRaw(name, sref)   { return false }
-	function FindFileInPath(pathvar, file, sref = null) { return false }
+	function FindFileInPath(pathvar, file, sref = null) {
+		// Opt-in: set ::gMockFileDir to a directory and every lookup resolves into it.
+		if (!("gMockFileDir" in ::getroottable()) || ::gMockFileDir == null)
+			return false
+		try { _MockRealFile(::gMockFileDir + file, "r").close() } catch (e) { return false }	// like the engine: only files that exist
+		if (sref) sref.set(::gMockFileDir + file)
+		return true
+	}
 	function SetEnvMapZone(...)         { ::World.Trace("Engine", "SetEnvMapZone", vargv) }
 	function ObjRaycast(...)            { ::World.Trace("Engine", "ObjRaycast", vargv); return 0 }
 	function GetCanvasSize(wref, href)  { wref.set(640); href.set(480) }
@@ -1246,7 +1256,9 @@ class IShockOverlayHandler extends IDarkOverlayHandler {}
 ::ShockOverlay <- ::DarkOverlay
 ::ShockGame <- (class extends _MockService {
 	static _svc = "ShockGame"
-	function AddText(text, obj = 0, timems = 0) { print("[UI] " + text + "\n") }
+	function AddText(text, obj = 0, timems = 0) { ::print("[UI] " + text + "\n") }
+	function AddSpeedControl(name, f, f2) { ::World.Trace("ShockGame", "AddSpeedControl", [name, f, f2]) }
+	function RemoveSpeedControl(name)     { ::World.Trace("ShockGame", "RemoveSpeedControl", [name]) }
 })()
 
 // native service *interface classes* NewDark registers in the root table;

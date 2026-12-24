@@ -630,11 +630,19 @@ MaxModels	= null	// Max amount of created objects, default: 2000
 cam 		= null	// If Screenshots are wanted this is the camera object.
 MyModels 	= null	// Array of objects extracted from a file. See the ImportModels function.
 
+	function DumpParam(key, defaultValue, DN = null){
+	/* T-171: reads [ScriptName]Key like every other script. The bare key - the form the 0.71
+	   manual documents ("no DScript Syntax") - is still accepted as a legacy fallback;
+	   the prefixed key wins when both are set. */
+		if (!DN) DN = userparams()
+		return DGetParam(((_script + key) in DN) ? _script + key : key, defaultValue, DN)
+	}
+
 	function ImportModels(filename = "DumpModels.txt"){
 		local fullpath = ::string()
 		if (!::Engine.FindFileInPath("resname_base",filename, fullpath))
 			return DPrint("DScript ERROR: " + filename + " not found!", kDoPrint, ePrintTo.kMonolog | ePrintTo.kUI | ePrintTo.kLog)
-		MyModels = ::dCSV.open(fullpath.tostring(),{separator = DGetParam("Separator","\n")[0], useRowKey = false})[0]
+		MyModels = ::dCSV.open(fullpath.tostring(),{separator = DumpParam("Separator","\n")[0], useRowKey = false})[0]
 	}
 
 	function DumpModel(ModelName, dump = false){
@@ -688,24 +696,24 @@ MyModels 	= null	// Array of objects extracted from a file. See the ImportModels
 
 	function DoOn(DN = null){
 		if(!DN) DN		= userparams()
-		local first 	= DGetParam("First", 0, DN)				// Start
+		local first 	= DumpParam("First", 0, DN)				// Start
 		v_ZERO			= ::vector()								// Need facing reference when teleporting.
 		v 				= ::vector(-380,-380,0)						// Starting Position
-		ImportModels(DGetParam("Filename", "DumpModels.txt", DN))// Get's the model names from a file.
+		ImportModels(DumpParam("Filename", "DumpModels.txt", DN))// Get's the model names from a file.
 		xmax 			= 0										// Max X size of an object
 		count 			= 0										
-		MaxModels 		= DGetParam("MaxModels", MyModels.len(),DN)
+		MaxModels 		= DumpParam("MaxModels", MyModels.len(),DN)
 
 		// Adjust start if it is a model name
 		if (typeof first == "string"){
 			first = MyModels.find(first)
 			if (first == null){
-				DPrint(DGetParam("First", 0, DN) + " not found. Ignoring this parameter.")
+				DPrint(DumpParam("First", 0, DN) + " not found. Ignoring this parameter.")
 				first = 0
 			}
 		}
 		// Make Screenshots?
-		if (DGetParam("Screenshots", false, DN)){
+		if (DumpParam("Screenshots", false, DN)){
 			i = first
 			Debug.Command("screenshot_format", "bmp")
 			local cam = Object.Create("Marker")

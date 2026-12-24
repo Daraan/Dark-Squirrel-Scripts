@@ -11,10 +11,8 @@
 //	Both are rather similar in use one point that could be overlooked easily:
 //	Files are streamed from the OS system, means changing the file, changes the output.
 //	 That's used for the cIngameLogOverlay for example.
-#NOTE IMPORTANT! Getting parameters over line breaks might not work. Depending on what linebreak type is used in the file.
-	#					For windows (CR LF) it does add +1 additional character per line! On Unix (LF) it works correctly.
-	#					see: https://en.wikipedia.org/wiki/Newline
-	#					Problem the pointer skips it, adding +2 to the position.
+#NOTE Line breaks: getParam2 reads up to the '\n' and drops one trailing '\r', so CRLF and LF files
+	#					give the same value (T-151). getParam reads between two separators and keeps a line break inside them as data.
 
 class dfile
 {
@@ -48,11 +46,13 @@ _skipPattern = null		// the pattern _skipTable was built for
 	function getParam(param, def = "", separator = '"', offset = 0){
 	/* There it is the extract a parameter function. Yay :)
 		First scans until it finds the parameter, then looks for the next separator and the next behind it. Then returns the slice between these two.*/
-	#NOTE IMPORTANT: dfile and dblob.getParam work differently when there are linebreaks! 
-	#					dfile will give +1 character per linebreak on windows CR LF linebreaks. Unix LF is fine. #TODO didn't I fix this?
+	#NOTE dfile and dblob share this code and give the same result; see the line-break note at the top.
 		local valid = find(param, offset)
-		if (valid >= 0){										// Check if present
-			if (find(separator, valid)){						// Search for next separator
+		if (typeof valid == "integer"){										// Check if present
+			if (find(separator, valid) != null){						// Search for next separator
+				local fast = _readPlain(myblob.tell(), separator)
+				if (fast != null)
+					return fast
 				local rv = ""
 				while(true){
 					local c = readNext(separator)
@@ -71,6 +71,9 @@ _skipPattern = null		// the pattern _skipTable was built for
 	function getParam2(param, def = "", start = 1, length = 0, offset = 0){
 		if (find(param, offset) != null){ 			// Check if present and move pointer behind pattern
 			myblob.seek(param.len() - 1 + start, 'c')	// find() leaves the pointer one past the pattern's FIRST character - skip the tail, then 'start'				// move start forward
+			local fast = _readPlain(myblob.tell(), '\n', length)
+			if (fast != null)
+				return _chompCR(fast)
 			local rv = ""
 			for (local i = 0; (length? i < length : true); i++){		// if length == 0 it will read to the end of the line.
 				local c = readNext('\n')
@@ -78,7 +81,7 @@ _skipPattern = null		// the pattern _skipTable was built for
 					rv += c.tochar()
 				else break						// breaks at EOS and linebreaks.
 			}
-			return rv
+			return _chompCR(rv)
 		}
 		#DEBUG
 		// DPrint(param + " or separator " + separator + "not found.")
@@ -161,6 +164,12 @@ _skipPattern = null		// the pattern _skipTable was built for
 			return false
 		return c
 	}
+
+	function _readPlain(from, stop, maxLen = 0)
+		return null		// dfile streams a live file: no string cache, the byte loop it is
+
+	function _chompCR(s)
+		return (s.len() && s[s.len() - 1] == '\r')? s.slice(0, -1) : s	// a CRLF file's '\r' is not part of a line's value
 
 //	|-- String like functions --|
 	function slice(start, end = 0){
@@ -272,6 +281,13 @@ _skipPattern = null		// the pattern _skipTable was built for
 		it was ever meaningful; no skipping search can honour a byte it jumps over. */
 		if (pattern == "")
 			return 0							
+		local n = myblob.len()
+		if (start > n){						// a seek past EOS fails silently and the scan would start
+			myblob.seek(0, 'e')				// wherever the pointer was - a miss, like the native path
+			return null
+		}
+		if (start < -n)
+			start = 0						// before the start: clamp, like the native path
 		myblob.seek( start, (start < 0)? 'e' : 'b')	// pointer to start or end.
 		if (typeof pattern == "integer"){
 			local target   = pattern & 0xFF
@@ -352,6 +368,8 @@ class dblob extends dfile
 _strCache	= null		// string form of the blob, or null when not built
 _strHasNul	= null		// null = not checked yet; true/false = known. NUL means no native find.
 _searched	= 0			// searches so far; the string cache is only worth building from the 2nd
+_cacheEntry	= null		// open() cache entry these bytes came from; dropped on the first mutation
+static _openCache = {}	// full path -> {len, data, str, nul}: what open() has read so far
 
 /* This is a custom blob like class, which works as an interface between blobs, strings and files:
 	It combines basic blob&file functions like seek, writec with string operations like slice, find, +
@@ -437,12 +455,49 @@ _searched	= 0			// searches so far; the string cache is only worth building from
 	}
 
 	function open(filename, path = ""){
+	/* Caches each file's bytes, and later its string form, by full path, so the '>' operator
+		stops re-reading and re-scanning the file on every evaluation. Each call still gets its
+		own dblob over a COPY of the bytes, so a caller mutating it cannot poison the cache.
+		shortcut: an edit that keeps the file's length is not seen until the OSM reloads
+		(script_reload, back to the editor, mission load); compare content if that ever bites. */
+		local name = path + filename
+		local f    = null
 		try
-			return dblob(::file(path+filename, "r"))
+			f = ::file(name, "r")
 		catch(notfound){
 			error(filename+" not found. Necessary file for this script.")//, kDoPrint, ePrintTo.kMonolog | ePrintTo.kLog | ePrintTo.kUI)
 			return null
 		}
+		local n     = f.len()
+		if (n == 0){					// readblob(0) throws "no data left to read"
+			if (name in _openCache)
+				delete _openCache[name]		// else a same-length refill would be served stale
+			f.close()
+			return dblob("")
+		}
+		local entry = (name in _openCache)? _openCache[name] : null
+		local reuse = entry != null && entry.len == n
+		if (!reuse){
+			local data = null
+			try
+				data = f.readblob(n)
+			catch (e){
+				f.close()
+				error(filename + " could not be read: " + e)
+				return null
+			}
+			entry = {len = n, data = data, str = null, nul = null}
+			_openCache[name] <- entry
+		}
+		f.close()
+		entry.data.seek(0, 'b')
+		local d = dblob(entry.data.readblob(n))
+		d._cacheEntry = entry
+		d._strCache   = entry.str
+		d._strHasNul  = entry.nul
+		if (reuse)
+			d._searched = 1		// a file read again is a file searched again: go native at once
+		return d
 	}
 
 //	|-- Blob like function --|
@@ -462,6 +517,7 @@ _searched	= 0			// searches so far; the string cache is only worth building from
 		invalidate the other's cache. That aliasing predates this cache; avoid it. */
 		_strCache  = null
 		_strHasNul = null
+		_cacheEntry = null
 		return this
 	}
 
@@ -470,9 +526,19 @@ _searched	= 0			// searches so far; the string cache is only worth building from
 		data contains a NUL - Squirrel's string.find is strstr-based and stops there, so
 		NUL-bearing blobs have to keep using the byte scan.
 		Deliberately RAW: no escape handling, because find() is raw-byte. _tostring is
-		the escape-aware one and does not use this cache. */
+		the escape-aware one and reuses this cache only when the data holds no backslash. */
 		if (_strCache != null)
 			return _strCache
+		if (_cacheEntry != null){				// open()ed bytes: the SHARED string comes from the pristine
+			if (_cacheEntry.nul == null){		// copy, never from this instance's bytes - a raw write that
+				local pristine = ::dblob(_cacheEntry.data)	// skipped _invalidate would poison every later open()
+				_cacheEntry.str = pristine._asString()
+				_cacheEntry.nul = pristine._strHasNul
+			}
+			_strHasNul = _cacheEntry.nul
+			_strCache  = _cacheEntry.str
+			return _strCache
+		}
 		local n = myblob.len()
 		if (_strHasNul == null){				// decide once, remember until the next mutation
 			_strHasNul = false
@@ -489,27 +555,69 @@ _searched	= 0			// searches so far; the string cache is only worth building from
 		return _strCache
 	}
 
+	static kByteChar = []		// kByteChar[b] == b.tochar(), filled on first use
 	function _joinBytes(lo, hi){
 	/* Balanced binary concatenation over a half-open byte range. Squirrel strings are
 		immutable, so the obvious `str += c.tochar()` loop is O(n^2); merging halves is
 		O(n log n). Squirrel has no join(), or this would be one call. */
-		local n = hi - lo
-		if (n <= 0)
+		if (hi <= lo)
 			return ""
-		if (n <= 8){
+		if (kByteChar.len() == 0)
+			for (local i = 0; i < 256; i++)
+				kByteChar.append(i.tochar())
+		local parts = []
+		for (local i = lo; i < hi; i += 16){		// 16-byte leaves: an array read beats a tochar() call
+			local e = (i + 16 < hi)? i + 16 : hi
 			local s = ""
-			for (local i = lo; i < hi; i++)
-				s += myblob[i].tochar()
-			return s
+			for (local j = i; j < e; j++)
+				s += kByteChar[myblob[j]]
+			parts.append(s)
 		}
-		local mid = lo + n / 2
-		return _joinBytes(lo, mid) + _joinBytes(mid, hi)
+		local m = parts.len()
+		while (m > 1){						// merge neighbours pairwise until one is left
+			local h = 0
+			local i = 0
+			for (; i + 1 < m; i += 2)
+				parts[h++] = parts[i] + parts[i + 1]
+			if (i < m)
+				parts[h++] = parts[i]
+			m = h
+		}
+		return parts[0]
+	}
+
+	function _readPlain(from, stop, maxLen = 0){
+	/* Native shortcut for the getParam/getParam2 value reads: the bytes from `from` up to the
+		next `stop` byte or EOS, at most maxLen of them when maxLen > 0, leaving the pointer
+		where the byte loop would. Only on a warm blob, and only when the range holds no '\\'.
+		Returns null whenever the byte loop has to do it. */
+		if (_strCache == null || typeof stop != "integer" || stop <= 0 || stop > 127 || maxLen < 0)
+			return null
+		local s = _strCache
+		local n = s.len()
+		if (from < 0 || from > n)
+			return null
+		local end  = s.find(stop.tochar(), from)
+		local next = (end == null)? n : end + 1		// the loop consumes the stop byte
+		if (end == null)
+			end = n
+		if (maxLen > 0 && from + maxLen <= end){		// the length runs out first
+			end  = from + maxLen
+			next = end
+		}
+		local v = s.slice(from, end)
+		if (v.find("\\") != null)
+			return null							// escapes: only the byte loop gets those right
+		myblob.seek(next, 'b')
+		return v
 	}
 
 	function _tostring(){
 	/* Escape handling means the output is not a straight byte range, so scan for a
 		backslash first: when there is none - the overwhelmingly common case - hand the
 		whole blob to the balanced join. Only fall back to the per-byte loop otherwise. */
+		if (_strCache != null && _strCache.find("\\") == null)
+			return _strCache		// warm blob, nothing to unescape: the raw form is the output
 		local n = myblob.len()
 		local hasEscape = false
 		for (local i = 0; i < n; i++){
@@ -567,6 +675,8 @@ _searched	= 0			// searches so far; the string cache is only worth building from
 		usable when: the pattern is a string, the data holds no NUL (strstr stops there),
 		and no stopString is in play (native find cannot honour a terminator). Everything
 		else falls through to the byte scan inherited from dfile. */
+		if (typeof pattern == "integer" && stopString == null && _strCache != null && (pattern & 0xFF) != 0)
+			pattern = (pattern & 0xFF).tochar()		// a warm blob answers single bytes natively too
 		if (typeof pattern != "string" || pattern == "" || stopString != null)
 			return base.find(pattern, start, stopString)
 
@@ -597,9 +707,13 @@ _searched	= 0			// searches so far; the string cache is only worth building from
 		if (from < 0)
 			from = 0
 		if (from > s.len())
+			myblob.seek(0, 'e')				// a miss leaves the pointer at EOS, like the byte scan
+		if (from > s.len())
 			return null
 
 		local at = s.find(pattern, from)
+		if (at == null)
+			myblob.seek(0, 'e')
 		if (at == null)
 			return null
 		myblob.seek(at + 1, 'b')					// match the byte scan: pointer one past the first char
