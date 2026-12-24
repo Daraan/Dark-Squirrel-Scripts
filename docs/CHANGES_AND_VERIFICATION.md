@@ -1535,28 +1535,35 @@ rather than printed unconditionally).
 
 ---
 
-## 15. `DHub` — partially fixed, still not usable
+## 15. `DHub` — rewritten (T-40, `c9ce8a0`; T-194, `8a67ddd`)
 
-The mechanical bugs listed below are fixed (T-13, T-14 and four more), but **T-40 is deliberately
-untouched**: `DHub` has no `RepeatForCopies` support and no `DGetParamRaw` name-mangling tier. The
-class needs the tracked rewrite. Test only the mechanics; do not sign off the class.
+Design and decisions: [`docs/lanes/dhub-rewrite.md`](lanes/dhub-rewrite.md). dstest:
+`tests/test_dhub.nut` (42 tests). Nothing below has run in DromEd.
+
+Setup: a Marker `objA` with `DHub`, ControlDevice-linked to `objB`. `objB` carries a script that
+reports what it gets (a `DRelayTrap` with `Debug=1`, or watch the monolog with `set deditor`).
+Send messages with `script_test` / a button, or with the MCP bridge (`msg`).
 
 ```
-DHubTurnOn="TOn=TurnOff;Target=<objB>;Delay=5;Repeat=3"
-DHubMyMessage="TOn=RelayMessage;TDest=<objC>"
-DHubDelay=1
+DHubBar="TOn=A;Count=2";DHubBar2="TOn=B";DHubQux="TOn=Q;Delay=1;Repeat=-1";
+DHubFrame="TOn=F;Delay=5F";DHubCondition="1==1";DHubTOn=TurnOn;DHubCnt="==";DHubCntCount=1
 ```
 
-| Fix | Pass | Old |
-|---|---|---|
-| `base.constructor()` is called | Count/Capacitor slots exist; the `DScriptHandler` marker is created | Both silently skipped |
-| Per-entry On/OffCapacitor slots created | Per-message capacitors work | Slots missing |
-| `=` at index 0 of a sub-value | A value starting with `=` is not treated as absent | Treated as absent |
-| Odd token count guarded | A malformed sub-Design-Note warns instead of throwing | Out-of-range `ar[i+1]` — the class's own docstring example crashed it |
-| `_entry` → `entry` (T-13) | `OnBeginScript` runs | Undefined variable |
-| `val` → `v` (T-14) | `OnResetCount` runs | Undefined variable |
-| `find(k) == null` in the StopRepeat scan | No throw | `null` in a relational compare throws |
-| `_script` restored at the end of `OnMessage` (T-102, `010a7a1`) | After the `DHubTurnOn` entry and after the delayed `DHubMyMessage` entry fired, the recipe still works on a second round; no monolog error | `_script` stayed on `DHubTurnOn2`. No visible symptom in the recipe above (the `DGetParamRaw` fallback masks it), so this row is a regression check only |
+| # | Do | Pass | Old |
+|---|---|---|---|
+| 1 | `script_reload` | No error in the monolog. No "WARNING" or "ERROR" line from `DHub` | — |
+| 2 | Send `Bar` three times | `objB` gets `A`, `B`, `A`, `B`, `B` (Bar's Count=2, Bar2 independent) | — |
+| 3 | Send `BarResetCount`, then `Bar` | `A`, `B` again | — |
+| 4 | Send `Cnt` twice | One `TurnOn` only: the top-level `DHubCntCount=1` applies | Read by accident |
+| 5 | `DHubCondition="1==1"` stays a default | Steps 2-4 fire at all | The default was parsed as an entry and became `null`: nothing fired |
+| 6 | Send `Qux`, wait 3 s, send `QuxStopRepeat` | `Q` every second, then nothing | — |
+| 7 | Send `Frame`, then `StopRepeat` | `F` every 5 frames, then nothing; `DHandler` monolog shows no registration left | The per-frame repeat kept running |
+| 8 | Send `Frame`, save, load | `F` keeps arriving after the load; no monolog error | `OnBeginScript` threw ("indexing null") |
+| 9 | Add `DHubCopies=2`, `script_reload` | Editor ERROR line "DHubCopies is invalid"; nothing else changes | Silently ignored |
+| 10 | Change `DHubBar` to `"TOn=A;Condition=_nothere.foo"`, send `Bar`, then `Qux` | A script error for `Bar`; `Qux` still works | `_script` stayed on `DHubBar` |
+| 11 | MCP `eval`: `DHub.DGetStringParam.call(::DHandler, "On", "def", "TOn=a;On=b")` | `"b"` (T-194). Note: `"On = b"` (space before `=`) now gives `"def"`, it gave `" b"` | `"def"` |
+| 12 | Change `DHubBar` to `"TOn=A;To=player"`, `script_reload` | Editor ERROR "DHubBar: To is not a DHub entry parameter, ignored." | Silently ignored |
+| 13 | `DHubBar="TOn=Qux;Target=[me];PostMessage=0;ExclusiveMessage=1";DHubBar2="TOn=B";DHubQux="TOn=C"`, send `Bar` | `objB` gets `C` only; `Bar2` does not run (review F-1, `0121cca`) | `C`, `B` |
 
 ---
 
@@ -1589,7 +1596,6 @@ came out even. Verify against the `{` recipes rather than the census.
 
 ### 17.2 Not fixed, by design
 
-- **T-40** — the `DHub` structural rewrite (section 15).
 - **T-94 remainder** — the fourth `split()` site, `DScript_ModdingTools.nut:722`, sits inside the
   dead `/* DImportObj */` comment block and needs no fix.
 - **`>` operator** — interior empty fields (`>>`) are still collapsed by `split()`.
@@ -1627,7 +1633,7 @@ entries in `docs/KNOWN_ISSUES.md` — once DromEd confirms each area, not before
 | Copies / `_script` hardening | 12 | | |
 | File & Blob | 13 | | |
 | Persistence ⚠ | 14 | | |
-| `DHub` (mechanics only) | 15 | | |
+| `DHub` (rewrite) | 15 | | |
 | Editor tools — `DAutoTxtRepl` CSV | 3.12 | | |
 | Shipping build (no ModdingTools) | 1.5, 5.1 | | |
 | SS2 pass | 9.2, 10.3 | | |
