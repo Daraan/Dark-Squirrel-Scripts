@@ -19,9 +19,17 @@ Nothing here has run in DromEd.
 | `d01cb99` | T-147 | P-1 per-frame action memo + pin |
 | `9707a8a` | T-148 | P-5 plain-value early return + characterization and pin |
 | `d906679` | T-145 | Fix found in self-review: `DIsKeyless` threw on `_script == null` (a subclass without `base.constructor`), where `1deb189` printed "_script NOT SET!" and still acted; pinned |
-| (this) | — | Docs: `OPEN_TASKS.md` Group L3 (T-145..T-149), `ROADMAP.md` 2.2, `KNOWN_ISSUES.md`, `CHANGES_AND_VERIFICATION.md` §4.8, `BENCH.md`, this report |
+| `f7dc7a1`, `4ed3fbc` | — | Docs: `OPEN_TASKS.md` Group L3 (T-145..T-149), `ROADMAP.md` 2.2, `KNOWN_ISSUES.md`, `CHANGES_AND_VERIFICATION.md` §4.8, `BENCH.md`, this report |
 
-Order as asked: P-3, P-2, P-1, then P-5. P-4 deferred (T-149).
+After the review (`review-lane-i.md`, verdict merge, all P3):
+
+| Commit | What |
+|---|---|
+| `4504280` | Merge of integration `83610e9` (lanes G and H). Two Core hunks, both sides kept: in `DCheckString` the P-5 letter return, then lane H's T-196 one-character guard, then the switch; in `DBaseFunction` the ExclusiveMessage line keeps the keyless skip and gets T-196's `DCheckCondition(…, false)` |
+| `29b0d1e` | F-1: `keyless` is re-checked before the Off branch too (a `DoOn` may write keys), plus tests for keys written by `DoOn`/`DoOff` (ExclusiveMessage, OffCondition). F-2: test for the `!slots` guard of the Stage-5 early return |
+| (this) | F-3/F-4 notes: this report and T-40 in `OPEN_TASKS.md` |
+
+Order as asked: P-3, P-2, P-1, then P-5. P-4 deferred (T-149). The reviewer recommends keeping P-5.
 
 ## Decisions
 
@@ -61,6 +69,17 @@ Order as asked: P-3, P-2, P-1, then P-5. P-4 deferred (T-149).
 - **DHub opts out** (`DIsKeyless` returns `false`). A `DHub<Msg>` entry falls back to `DHub…`
   keys in DHub's own `DGetParamRaw`, so a prefix scan would call it keyless wrongly. DHub also
   sets `DefOn = msg` on every message.
+- **Untested safety nets (review F-3).** Two guards survive mutation on the full suite because
+  no caller reaches them:
+  - The `e[0] == DN` identity check. Every caller passes `userparams()`; DHub, which builds its
+    own tables, has opted out.
+  - DHub's opt-out itself. Every `DHub<Msg>` entry stays in DN as `null`, so the prefix scan
+    already reports "keyed".
+
+  Both are defensive and kept on purpose.
+- **Re-check after an action (review F-1).** `DBaseFunction` re-checks `keyless` before the Off
+  branch and before ExclusiveMessage, because `DoOn`/`DoOff` may write keys into DN. Both are
+  pinned.
 - **Not cached: `DefOn`/`DefOff`.** They come from `this`, may be `null` or a `+` list, and DHub
   rewrites `DefOn`. T-148 makes a single-word default cheap anyway.
 
@@ -147,6 +166,13 @@ nothing depends on it.
     - P-5: 2 `_FormatForReturn` calls.
 - The per-frame restart test stops through `DStopInfRepeat()`, not through a message, because
   lane H owns the message stop rules.
+- After the review: 4 more tests (F-1 ×3, F-2), 42 in all. Each fails under its mutation.
+- After the merge and the review fixes (WSL, dstest run per file): dstest 28/28 files (hotpath 42), `--load-only` OK, sqtest all passed, Python unittest OK, `check_files.py --base 83610e9` clean. `known_bugs/` as on integration: `test_hud_compass_lean` 0/1, `test_infrepeat_stop` 0/2.
+- **DHub `StopRepeat` (review F-4).** It clears `<entry>InfRepeat` without deregistering a
+  per-frame repeat. This is pre-existing, and DHub is non-functional (T-40).
+  - Before T-147 the next frame read the missing data and ran On, so an Off repeat flipped to On.
+  - With the memo it keeps running Off.
+  - Both are wrong. The fix belongs to the DHub rewrite, so the note is under T-40.
 - Ran in WSL Ubuntu 24.04 after the last code commit:
   - dstest: 21 files, all ok.
   - `--load-only`: OK.
