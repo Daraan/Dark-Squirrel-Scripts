@@ -1101,6 +1101,31 @@ a;b;c
 
 `typeof` on these objects reports the **wrapped stream type** on purpose — use `instanceof`.
 
+### 13.1 `>` file cache and string-IO fixes (2026-12-24, `lane/string-io`)
+
+**T-150 `>` file cache.** Put `strings/test.txt` in the FM with the line `Key "v"`. Give a
+marker `DRelayTrap` and a Design Note parameter read through `>`, e.g.
+`DRelayTrapOnTarget=>strings/>test.txt>Key` (any parameter that reads `>` works). Fire it 100
+times (`script_test` or a button). Expect the same value every time and no errors in
+`monolog.txt`. Then, without `script_reload`, edit the file so its length changes: the new value
+shows on the next fire. Edit it again keeping the length: the old value shows until
+`script_reload` or the next return to the editor. Truncate the file to 0 bytes, fire (absent),
+then refill it at the original cached length: the refill shows at once.
+
+**Out-of-range `#offset`.** Read `>strings/>test.txt>Key>#9999` three times in a row. Expect the
+parameter absent every time; before `34cf543` the first evaluation returned the value.
+
+**T-151 CRLF line form.** Save `strings/test.txt` with Windows line endings containing
+`Num: 7`. Read it with `>strings/>test.txt>Num:>#0>1,0` (e.g. as a `Count` or `Delay` value) and
+print it with `[ScriptName]Debug=1`. Expect the integer `7`, not the string `"7\r"`.
+
+**T-157 empty file.** Make `strings/empty.txt` with zero bytes and read
+`>strings/>empty.txt>Key`. Expect the parameter to resolve as absent (`null`) and no script error
+in `monolog.txt`.
+
+**T-103.** Not reachable through `>` in normal use: it needs a key that starts with the
+separator. Covered by sqtest only.
+
 ---
 
 ## 14. ⚠ Persistence chain (`DPersistentSave*`, `cDSaveHandler`)
