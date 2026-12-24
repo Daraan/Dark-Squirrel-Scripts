@@ -3141,10 +3141,21 @@ DefOff 	= null
 	}
 
 	function CheckQuest(NAME, NEW, OLD){
-		local _nameraw = DGetParamRaw(_script + "Name", ::Property.Get(self,"TrapQVar"))	// Only relevant for copies; OnTest passes NAME = null.
-		if (NAME != null && typeof _nameraw == "string" && _nameraw != "*"
-			&& _nameraw.tolower().find(NAME.tolower()) == null)	// accepts single names and +lists - registration used the same raw tokens
-			return
+		if (NAME != null){										// OnTest passes NAME = null.
+			// T-195: exact names, built like OnBeginScript's registration ("alarm" must not react to "a").
+			local listen = null										// null: no name of its own - no filter, as before.
+			foreach (n in DGetParam(_script + "Name", ::Property.Get(self,"TrapQVar"), null, kReturnArray)){
+				if (typeof n != "string" || n == "")
+					continue
+				if (n == "*" || n.tolower() == NAME.tolower()){
+					listen = true
+					break
+				}
+				listen = false
+			}
+			if (listen == false)
+				return RepeatForCopies(::callee(), NAME, NEW, OLD)	// T-195: not this name - the copies may still listen.
+		}
 		local DN = userparams()								// Mostly here to be accessible by CheckAndCompileExpression
 		local _check = DGetParamRaw(_script + "Condition", ::Property.Get(self,"TrapQVar"), DN)
 		if (!_check)											// Check not set.
@@ -3188,18 +3199,20 @@ DefOff 	= null
 
     function OnBeginScript(){
 		local vars = DGetParam(_script + "Name", ::Property.Get(self, "TrapQVar"), null, kReturnArray)
-		if (vars){
-			foreach (var_name in vars){
-				DPrint("Listening to QVar change: " + var_name)
-				// ::DHandler.Extern.DQVarHandler.
-				::DScript.Quest.SubscribeMsg(this, var_name)  			// Instance and QVars that trigger it.
-				local _DQVarType = DGetParam(_script + "Type", eQuestDataType.kQuestDataMission)
-				if (typeof _DQVarType == "integer" && _DQVarType >= 0)
-					::Quest.SubscribeMsg(self, var_name, _DQVarType)					// For normal QVar system.
-			}
+		local listening = false
+		foreach (var_name in vars){
+			if (typeof var_name != "string" || var_name == "")		// T-195: no Name and no TrapQVar - nothing to subscribe.
+				continue
+			listening = true
+			DPrint("Listening to QVar change: " + var_name)
+			// ::DHandler.Extern.DQVarHandler.
+			::DScript.Quest.SubscribeMsg(this, var_name)  			// Instance and QVars that trigger it.
+			local _DQVarType = DGetParam(_script + "Type", eQuestDataType.kQuestDataMission)
+			if (typeof _DQVarType == "integer" && _DQVarType >= 0)
+				::Quest.SubscribeMsg(self, var_name, _DQVarType)					// For normal QVar system.
 		}
-		else
-			DPrint("ERROR: " + vars + " no valid QVar name. Or QVarName not set.", kDoPrint)			#DEBUG ERROR
+		if (!listening)
+			DPrint("ERROR: " + _script + " has no valid QVar name. Set Name or the TrapQVar property.", kDoPrint)			#DEBUG ERROR
 		if (RepeatForCopies(::callee()))
 			base.OnBeginScript()
     }
