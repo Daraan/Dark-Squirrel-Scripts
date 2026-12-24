@@ -1267,7 +1267,7 @@ SubVersion 	= 0.72
 						local nextset  = DCheckString(division[0], kReturnArray)
 						foreach (obj in nextset){
 							local reply = SendMessage(obj, "DPingBack", false, endaction, origin)
-							if (reply != false && "gSHARED_SET" in ::getroottable())	// non DScripts will return null, a blocking DScript will return false. T-196: no set outside a // chain.
+							if ((reply == null || reply) && "gSHARED_SET" in ::getroottable())	// non DScripts return null; a blocking DScript's Reply(FALSE) is 0, and 0 != false (T-186). T-196: no set outside a // chain.
 								::gSHARED_SET.append(reply? reply : obj)	// DScripts can manipulate their reply.
 						}
 					} 
@@ -1816,11 +1816,13 @@ SourceObj 	  = null	//	The actual source of a message.
 		if (replies[0]){
 			local targets = DGetParam("OnDPingBackTarget", bmsg.data3? bmsg.data3 : SourceObj, userparams(), kReturnArray)		// If the data3 slot is used it will sent to the obj stored there, else the source.
 			foreach (replywith in replies){
-				if (replywith[0] == '\\'){
+				if (typeof replywith == "string" && replywith[0] == '\\'){
 					Reply(FALSE)									// When the Parameter starts with \ the internal Reply is used
-					foreach (obj in DCheckString(replywith)){
-						if (::gSHARED_SET.find(obj) == null)
-							::gSHARED_SET.append(obj)
+					if ("gSHARED_SET" in ::getroottable()){			// T-186: only inside a // chain; drop the '\' and resolve the set, not its characters.
+						foreach (obj in DCheckString(replywith.slice(1), kReturnArray)){
+							if (obj != "" && ::gSHARED_SET.find(obj) == null)
+								::gSHARED_SET.append(obj)
+						}
 					}
 				} else {
 					foreach (obj in targets)
