@@ -91,6 +91,7 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | `DDumpModels` parameters (T-171) | Read without the script-name prefix. `DDumpModelsFirst` etc. now work; the bare names still do. Its `Screenshots` mode is still broken (T-173). |
 | `DHitScanTrap` ignore set (T-172) | `DHitScanTrapIgnoreSet` is now accepted next to the old `DHitScanTrapignore_set`. |
 | `DTrapDeleteQVar` / `DScript.DeleteQVar` | Every call threw: the QVar trigger registry (`DScript.Quest`) shadows the engine's `Quest` service inside the library, and `DeleteQVar` called it unqualified (T-120). |
+| `_` expression operator (T-180, T-181, T-185, T-188) | As a parameter value (`DRelayTrapTOn=_1+1`) it always threw. In `Condition` and the QVar traps an operand followed directly by an operator character (`_$q_+1`, `_$q_>3`) was misread, every underscore was removed (so `goal_state_0` and `"a_b"` broke), and `QVAR("name")` threw. Now an `_` only delimits an operand when a DScript operator character follows it; other underscores are kept. Variables from one expression no longer leak into the next, and `[\|…\|]` operands no longer pile up per evaluation. |
 | `DHudObject` / `DHudCompass` rotation | An earlier rewrite (`866bf63`) made `DHudObject` stop following the view. The original behaviour is the default again. `ExactRotation=1` (also for the `Offset` of `DObjectFaceTarget` / `DObjectPanTo`) combines rotations on several axes correctly. DromEd test: [`HUD_ROTATION.md`](HUD_ROTATION.md). |
 
 ## System Shock 2

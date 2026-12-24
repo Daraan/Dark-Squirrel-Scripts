@@ -158,6 +158,17 @@ REPLACEMENTS = [
      '<text:span text:style-name="T1055">[ScriptName]10, 11 and 12</text:span>'
      '<text:span text:style-name="T1054">. A non-numeric suffix aborts the copy pass '
      'instead of corrupting the script name.</text:span>', 1),
+
+    # --- _ operator: which underscores delimit an operand (T-181) ---------------------
+    ('<text:span text:style-name="T1188"> (_Expression_)</text:span></text:p>',
+     '<text:span text:style-name="T1188"> (_Expression_)</text:span></text:p>'
+     '<text:p text:style-name="P246">' + esc(
+         '0.81: an _ opens an enclosed operand only when a DScript operator character '
+         'follows it ($ [ ] @ & * + > < / ^ ? { } # § or ->). The operand ends at the next _ '
+         'that is not followed by a letter or digit, so _$goal_state_0_ works. A _ at the very '
+         'start or end and the wrappers _( and )_ are dropped. Every other underscore is kept: '
+         'identifiers, strings and QVar names such as goal_state_0 are written as they are. '
+         '(Before 0.81 every _ was removed.)') + '</text:p>', 1),
 ]
 
 

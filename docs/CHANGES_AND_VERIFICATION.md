@@ -1076,6 +1076,40 @@ under the base name. **Old:** the object stayed poisoned until reload.
 every exit path, including error paths. T-91 was hardened at the known sites, not eliminated as a
 class of bug.
 
+### 12.4 Expression path — `_` operator (T-180, T-181, T-185, T-188; `2973513`, `lane/expression-path`)
+
+Setup for all four: QVars `qa = 5` and `goal_state_0 = 3` (e.g. `DTrapSetQVar` on a button, or
+`quest_create_mis qa 5`). A marker with `DRelayTrap`, `[ScriptName]Debug=1`, a `ControlDevice` link
+to a light or anything that shows TurnOn, and `script_test <id>` or a button to fire it.
+
+**T-180 `_` as a parameter value.** `DRelayTrapOn=Test;DRelayTrapCount=_1+1` — fire three times.
+**Pass:** it relays twice, then stops (Count 2), no error in `monolog.txt`. **Old:** "wrong number
+of parameters (2 passed, 3 required)" on the first fire. Also `DRelayTrapCount=__$qa_-3` (2 again).
+
+**T-181 tokenizer.** One at a time, as `DRelayTrapCondition`, with `DRelayTrapOn=Test`:
+
+| Condition | Pass | Old |
+|---|---|---|
+| `_$qa_+1 == 6` | relays | `+1` read as the `+` set operator, no relay |
+| `_$qa_>3` | relays | script error (`>` file operator) |
+| `_$goal_state_0_ == 3` | relays | looked up `goalstate0` |
+| `_goal_state_0 == 3` (the leading `_` only marks the expression) | relays | `goalstate0` |
+| `VAL + _(_[random]1,3_)_` as a `DTrapSetQVarOperation` | `qa` grows by 1–3 per fire | (worked; must still work) |
+| `_(_[\|@Marker\|]_).len() > 0_` (section 1 recipe) | relays | (worked; must still work) |
+
+Then `DTrapSetQVarName=qa;DTrapSetQVarOperation=7` (an integer) — **Pass:** `qa` becomes 7.
+**Old:** script error on a non-string.
+
+**T-185 `QVAR()`.** `DRelayTrapCondition=_QVAR("goal_state_0") == 3` — **Pass:** relays.
+**Old:** "attempt to call 'string'". If the engine's Design Note parser trips over the inner quotes,
+check the binding from the MCP bridge instead: `eval DScript._tempstore.getdelegate().QVAR("goal_state_0")`
+returns 3.
+
+**T-188 `_tempstore`.** `DRelayTrapCondition=_[\|@Marker\|]_.len() > 0` on a trap driven every frame
+for a minute (a `DRelayTrapDelay=1F` repeat, or a fast `TweqBlink`). **Pass:** frame time stays
+flat; with `DSpy` or a `DCompileTrap` printing `DScript._tempstore.len()` the count stays at 1
+(`THIS`). **Old:** one `_Ref…` slot more per evaluation, growing without bound.
+
 ---
 
 ## 13. `DScript File&Blob.nut` — `dfile` / `dblob` / `dCSV`

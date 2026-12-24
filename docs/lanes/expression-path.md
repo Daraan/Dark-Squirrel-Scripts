@@ -1,0 +1,80 @@
+# Lane G — expression path (`_` operator)
+
+Branch `lane/expression-path`, based on `b00c449`. Source: the whole-file Core review of
+2026-12-24, T-180, T-181, T-185, T-188 and harness gap H-1.
+
+## Commits
+
+| Commit | What |
+|---|---|
+| `2973513` | Core fix for all four rows + `tools/dstest/tests/test_dscript_expression.nut` (10 tests) |
+| docs commit | `OPEN_TASKS.md` Group Q, `KNOWN_ISSUES.md` row, `CHANGES_AND_VERIFICATION.md` §12.4, manual paragraph via `tools/odt_docgen.py` + regenerated `DScript0.81.odt`, this file |
+
+Test-first: all 9 initial tests failed on `b00c449` (wrong arity, "expression expected",
+"cannot convert the string", 4 of 12 variables left behind). After the fix the full suite passes.
+
+## The token rule (T-181)
+
+The review left the rule open ("`__` = literal, or leave `_` alone when the enclosed text does not
+start with an operator"). Chosen: the second, because `__` would have broken every existing
+expression and the documented forms. In order:
+
+1. An `_` followed by a DScript operator character (`[ ] & * @ $ § / > ^ + ? { } < #`, or `->`)
+   opens an operand. It ends at the next `_` not followed by a letter or digit, or at the end
+   (with a warning). Only operands go through `DCheckString`. Digits, `.`, `_` and a bare `-` do
+   not open: `_1 < 2` and `__…` stay as before.
+2. An `_` that opens nothing is a wrapper mark and is dropped when it is the first or last
+   character, or written `_(` / `)_`.
+3. Every other `_` is kept.
+
+Rule 2's paren case was not in the review. It is needed because existing docs use a wrapper in the
+middle of an expression: `CHANGES_AND_VERIFICATION.md` §12.1 has `VAL + _(_[random]1,3_)_`.
+Every form documented in the 0.71 manual, `odt_docgen.py` and `CHANGES_AND_VERIFICATION.md` is in
+the test file and still evaluates.
+
+Because the leading `_` is now handled by the tokenizer, `DCheckString` `case '_'` and
+`DCheckCondition` pass the whole string instead of `slice(1)`. So `Condition=_$qa_ > 3` works: its
+leading `_` opens the operand.
+
+Known limit, documented in the test file: an `_` directly before an operator character inside a
+string literal (`"a_<b"`) still opens an operand. Write a space or `\x5F` there.
+
+## Other decisions
+
+- **T-188, `_Ref` slots:** freed by `CheckAndCompileExpression`, exactly the ones its own operands
+  returned, after the run and on a throw. The review suggested dropping all of the caller's `_Ref`
+  slots at the end of `CompileExpressions`; that would free an outer expression's slot during a
+  nested evaluation on the same object (reachable now that T-180 works). `_call` still keeps the
+  caller's `_Ref` slots, because they are stored before the clear.
+- **Frames:** `CompileExpressions`, `CheckAndCompileExpression` and the `acall` hop are unchanged,
+  so `_tempstore._get`'s stack walk still finds the caller. The scanner is inline (no helper frame).
+  `try`/`catch` adds no frame.
+- **`_get`'s `key.tostring()` fallback** (review note on T-185) left alone: unquoted string
+  operands depend on it.
+
+## Verification
+
+| Layer | Result |
+|---|---|
+| dstest (WSL Ubuntu-24.04) | 15 files, all ok — 201 tests, incl. the 10 new |
+| dstest `bench.nut` | passes; the bench does not exercise `_` expressions, no numbers to compare |
+| sqtest | 0 failures (File&Blob untouched) |
+| Python `unittest` | 47 tests OK |
+| `check_files.py --base HEAD~1` | all files ok, brackets match |
+| DromEd | **not run** — recipe in `CHANGES_AND_VERIFICATION.md` §12.4 |
+
+H-1 is gone with the explicit loop; dstest and the engine's older Squirrel now run the same code.
+
+## For the coordinator
+
+- **New finding, not fixed, no ID taken:** the manual's `DTrapSetQVar` text (`odt_docgen.py`,
+  `{OffOperation}=#0`) cannot work: `#` starts a Squirrel line comment, so the compiled chunk is
+  `return (` and throws "expression expected". Confirmed by a scratch dstest probe on this branch
+  (no `_` involved, so the same on `b00c449`). Fix the doc example to `0`, or have the QVar traps
+  run a leading-operator Operation through `DCheckString` first. Needs a row.
+- `DOC/squirrel_script/DScript0.81.odt` is a binary output. If another lane also regenerated it,
+  resolve a conflict by re-running `python tools/odt_docgen.py` on the merged `odt_docgen.py`.
+- Touched only the expression path in Core: `_tempstore._call`, `CheckAndCompileExpression`,
+  `GetQVar`'s first line, the `QVAR` binding, `DCheckString` `case '_'`, and one line of
+  `DCheckCondition`. Nothing in `RepeatForCopies`, `DTrigger`, `DHub`, `OnTimer`, `DPrint`,
+  `SetQVar`, `>` or `$`.
