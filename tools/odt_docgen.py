@@ -784,8 +784,13 @@ def sec_known_issues() -> str:
           "integers. A float written onto an existing integer Quest Variable "
           "(|{Operation}=VAL + 0.5|) used to create a second copy that |$name| did not "
           "see; now it stays one integer variable, rounded half away from zero, with a "
-          "WARNING. Strings, vectors and tables are refused there with an ERROR. A save "
-          "that already holds both copies reads the integer one. Unverified in DromEd."),
+          "WARNING. Strings, vectors, tables, true/false, null and floats outside the "
+          "integer range are refused there with an ERROR. A save that already holds both "
+          "copies reads the integer one. A `DTrigQVar` listens to the engine variable "
+          "whatever its |{Type}|. In |$name| such a variable now beats a config variable "
+          "or a |MissionConstants| entry of the same name, and in |_..._| a bare word that "
+          "is not a local or global variable reads it instead of staying a word. "
+          "Unverified in DromEd."),
         p("''Vectors''\n\tA closing |>| is accepted: |<0.6, 0, -70>| and |<0.6, 0, -70| "
           "both parse."),
         p("''HUD and facing rotation''\n\t`DHudObject`, `DHudCompass`, `DObjectFaceTarget` "

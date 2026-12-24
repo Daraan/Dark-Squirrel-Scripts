@@ -3,7 +3,7 @@
 Branch `lane/qvar-consistency`, from `kepler/explore-current-project-state` @ `3b188aa`.
 Source: [`review/wave3/core-2026-12-24.md`](../review/wave3/core-2026-12-24.md), T-182, T-183,
 T-184, T-187, T-192, T-200. Code commits `719677f` and `2b4f7c8` (follow-up after review); test file
-`tools/dstest/tests/test_qvar_consistency.nut` (25 tests, all red before the fix except the four
+`tools/dstest/tests/test_qvar_consistency.nut` (31 tests after the review round; the first 25 all red before the fix except the four
 that guard unchanged behaviour).
 
 ## T-187 — author decision 2026-12-24: A + C
@@ -76,6 +76,30 @@ only reached when no engine QVar exists.
   gone when `DPrint` runs, and `_GetInstance` then lands on a frame without `self`
   ("the index 'self' does not exist"). The new ERROR path calls `DPrint` and returns separately.
   The same pattern exists, untouched, at `DeleteQVar`'s "No QVar name given" — not reproduced.
+
+## Review round (`review-lane-j.md`, fixes `58c780a`)
+
+- **F-1 (P2)** `DTrigQVar` with `Type=-1/-2` subscribed only to `DScript.Quest`, but C now sends
+  numbers for an engine QVar to the engine, which never notifies `DScript.Quest`. It now always
+  subscribes to the engine QVar (`kQuestDataUnknown` for non-engine types). Each write notifies
+  through one channel, so nothing fires twice: five write/trigger combinations tested, each exactly
+  once.
+- **F-2 (P2)** `"DHandler" in ::getroottable()` is always true (`::DHandler <- null` at load);
+  both sites test `::DHandler` itself. `$MissionConstant` threw before the handler existed.
+- **F-3** NaN, ±inf and floats outside the int range are refused with an ERROR before rounding.
+  Squirrel floats are 32 bit: `2147483647.0` is 2^31 and is refused too.
+- **F-4 → T-205** `DeleteQVar(null)` called straight from a handler threw `self` (tail-called
+  `DPrint`). Fixed; the only such site in the `DScript` table.
+- **F-5 → T-206** (open, DromEd question): `$tbl` on a bin table without a `tbl` key reaches
+  `GetQVar`'s `catch(wasblob)` and returns `Quest.BinGet(tbl)`.
+- **F-6** behaviour changes documented in KNOWN_ISSUES and the manual changelog: QVar tiers beat
+  config vars / MissionConstants in `$name`; bare words in `_…_` read non-engine QVars; bools and
+  null are refused onto engine QVars (converting `true/false` to 1/0 would be friendlier — author's
+  call); a float slot is dropped silently after a raw `Quest.Set`; a `$` miss costs up to four
+  engine calls.
+- **F-7** test pins that `$name` resolves a string QVar through `DCheckString` (like `§`) and
+  `_name_` returns the raw string. Intended: `_…_` operands are values, not parameters.
+- **F-8** line refs: set at the integration merge.
 
 ## Verification
 
