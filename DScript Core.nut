@@ -192,7 +192,7 @@ DScript <- {
 	_FileLocCache = {}		// T-155: '>' operator, file name -> path found by Engine.FindFileInPath. Hits only; lives until the VM reloads.
 
 	function IsNumber(d){
-		if (d[kGetFirstChar] <= '9'){					// precheck for performance. regexp is slow. '-' is < '9' 
+		if (d != "" && d[kGetFirstChar] <= '9'){		// precheck for performance. regexp is slow. '-' is < '9'. T-196: "" threw.
 			if (::DScript._IntExp.match(d))
 				return d.tointeger()
 			if (::DScript._FloatExp.match(d))
@@ -553,6 +553,7 @@ DScript <- {
 	// _tempstore is a table with a delegate used for CompileExpressions below
 	// for the user it allows a easy declaration of variables: newvar = value for the user,
 	// gives access to the data of the caller and easier access to QVars.
+	_exprDepth = 0		// running CompileExpressions calls; only the outermost clears _tempstore (T-201)
 	_tempstore = {THIS = null}.setdelegate(
 	{
 		// Easy access functions:
@@ -685,12 +686,21 @@ DScript <- {
 		}
 		
 		_call = function(instance, main){	// if called via DScript.tempstore, instance is the DScript table, so a second parameter is needed.
-			foreach (key, entry in this){
-				this.rawset("THIS",main)
-				if (key == "THIS" || ::startswith(key,"_Ref"+self+"_"))
+			this.rawset("THIS", main)
+			local keep = null				// the caller's [|set|] slots were stored before this clear; CheckAndCompileExpression frees them.
+			local doomed = []
+			foreach (key, entry in this){	// T-188: collect first - deleting while iterating skips entries.
+				if (key == "THIS")
 					continue
-				delete this[key]
+				if (keep == null){			// lazily: DScript.CompileExpressions runs with the DScript table, which has no self
+					keep = false
+					try { keep = "_Ref" + main.self + "_" } catch (noself) {}
+				}
+				if (!keep || !::startswith(key, keep))
+					doomed.append(key)
 			}
+			foreach (key in doomed)
+				this.rawdelete(key)
 			return this
 		}
 	})
@@ -698,14 +708,79 @@ DScript <- {
 	function CheckAndCompileExpression(environment, str){
 	/*	environment should in most cases be this but in all cases must be of type class, instance or table.
 		This function is like a interface between DScript and Squirrel operators, allowing both syntaxes in a string.
-		Whereby DScript operators have to be enclosed in underscores.*/
-		local data = ::split(str, "_")
-		if (!(data.len() % 2))
-			::DBasics.DPrint.call(environment, "WARNING: '_' operator: Missing additional _\nString was" + str, kDoPrint, ePrintTo.kMonolog)
-		if (data.len() > 1)
-			data.apply(::DBasics.DCheckString.bindenv(environment))
-		data.insert(0, environment)								// this environment is not really necessary but might be useful in complex cases.
-		return ::DScript.CompileExpressions.acall(data)
+		Whereby DScript operands have to be enclosed in underscores: _$QVar_ * 2. T-181 rules, in this order:
+		0. Text inside "…" string literals is left alone.
+		1. An _ followed by a DScript operator character ([ ] & * @ $ § / > ^ + ? { } < # or ->) opens an operand.
+		   It ends at the next _ that is not followed by a letter or digit (or at the end, with a warning).
+		   Only the operand goes through DCheckString.
+		2. An _ that opens nothing is a wrapper mark and dropped when it is the very first or last character
+		   (the _ operator itself) or touches a parenthesis: _( )_ (_ _) - as in VAL + _(_[random]1,3_)_ or (_5_)
+		3. Every other _ is kept: identifiers, QVar names like goal_state_0.*/
+		str = str.tostring()
+		local data = [environment]								// this environment is not really necessary but might be useful in complex cases.
+		local refs = []											// [|set|] slots made by our operands, freed after the run (T-188)
+		local len = str.len(), start = 0, pos = 0, at, result
+		try {													// so a throwing operand frees its slots too
+			while (pos < len && (at = str.find("_", pos)) != null){
+				local q = str.find("\"", pos)
+				if (q != null && q < at){						// rule 0: jump over the string literal
+					local e = q
+					while ((e = str.find("\"", e + 1)) != null){
+						local b = e - 1
+						while (str[b] == '\\') b--				// stops at the opening quote
+						if ((e - 1 - b) % 2 == 0) break			// not escaped
+					}
+					pos = e == null ? len : e + 1
+					continue
+				}
+				local opens = false
+				local after_paren = at > 0 && str[at - 1] == ')'
+				if (at + 1 < len && !after_paren){				// a (…)_ wrapper never opens: _(_$q_)_+1
+					switch (str[at + 1]){						// signed char, like DCheckString's own switch
+						case '[': case ']': case '&': case '*': case '@': case '$': case '\xA7': case '/':
+						case '>': case '^': case '+': case '?': case '{': case '}': case '<': case '#':
+							opens = true
+							break
+						case '-':
+							opens = at + 2 < len && str[at + 2] == '>'
+					}
+				}
+				if (!opens){
+					if (at == 0 || at == len - 1 || after_paren || str[at - 1] == '('
+						|| str[at + 1] == '(' || str[at + 1] == ')'){	// rule 2
+						data.append(str.slice(start, at))
+						start = at + 1
+					}
+					pos = at + 1
+					continue
+				}
+				local end = at
+				while ((end = str.find("_", end + 1)) != null && end + 1 < len){
+					local c = str[end + 1]
+					if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')))
+						break
+				}
+				data.append(str.slice(start, at))
+				local token = ::DBasics.DCheckString.call(environment, str.slice(at + 1, end == null ? len : end))
+				if (typeof token == "string" && ::startswith(token, "_Ref") && ::DScript._tempstore.rawin(token))
+					refs.append(token)
+				data.append(token)
+				if (end == null){
+					::DBasics.DPrint.call(environment, "WARNING: '_' operator: Missing closing _\nString was " + str, kDoPrint, ePrintTo.kMonolog)
+					start = len
+					break
+				}
+				start = pos = end + 1
+			}
+			data.append(str.slice(start))
+			result = ::DScript.CompileExpressions.acall(data)
+		}
+		catch (err){
+			foreach (ref in refs) ::DScript._tempstore.rawdelete(ref)
+			throw err
+		}
+		foreach (ref in refs) ::DScript._tempstore.rawdelete(ref)
+		return result
 	}
 	
 	function CompileExpressions(...){
@@ -717,7 +792,20 @@ DScript <- {
 		}
 		s += ")"
 		// typeof this will be the buffer name, in SqRootScript this is the same as GetClassName(). User might see where the error comes from.
-		return ::compilestring(s, typeof this).call(::DScript._tempstore(this))
+		local ts = ::DScript._tempstore, outer = ts.THIS, result
+		try {
+			if (::DScript._exprDepth++)
+				ts.rawset("THIS", this)		// nested (T-201): keep the outer expression's variables and [|set|] slots
+			else
+				ts(this)					// outermost: clear the store
+			result = ::compilestring(s, typeof this).call(ts)
+		}
+		catch (err){
+			if (--::DScript._exprDepth) ts.rawset("THIS", outer)
+			throw err
+		}
+		if (--::DScript._exprDepth) ts.rawset("THIS", outer)
+		return result
 	}
 	
 # |-- §(non_Integer)_Quest_Variables --|
@@ -746,7 +834,7 @@ DScript <- {
     function GetQVar(name, type = eDQVarType.kTypeAuto, bin_key_name = null){
 		// if type is not given determine it in the order: kScalarMission > kScalarCampaign > kNonScalar > kIntegerUnknown
 		if (type == eDQVarType.kTypeAuto || type == null){				// so eQuestDataType.kQuestDataMission will work.
-			type = _GetQVarType(name)
+			type = ::DScript._GetQVarType(name)						// T-185: explicit, this may be _tempstore
 			if(!type)
 				return null
 		}
@@ -988,7 +1076,7 @@ DScript <- {
 )
 
 // Have to add these after the creation of DScript
-::DScript._tempstore.getdelegate().QVAR <- ::DScript.GetQVar
+::DScript._tempstore.getdelegate().QVAR <- ::DScript.GetQVar.bindenv(::DScript)	// T-185: unbound it ran with this = _tempstore
 ::DScript.getdelegate().setdelegate(::DScript._tempstore.getdelegate())	// So _tempstore functions can be used directly via DScript.func
 
 ##		|-- ------------------------------------------- --|
@@ -1060,6 +1148,8 @@ SubVersion 	= 0.72
 		local first = str[kGetFirstChar]
 		if ((first >= 'a' && first <= 'z') || (first >= 'A' && first <= 'Z'))	// P-5: a plain value like TurnOn - no operator starts with a letter
 			return returnInArray? [str] : str
+		if (str.len() == 1 && (first < '0' || first > '9'))	// T-196: a bare operator ('&', '/', '>', ...) has no operand - return it as is.
+			return ::DScript._FormatForReturn(str, returnInArray)
 		switch (first){
 			# |-- Sugar Coded parameters --|
 			case '[' :
@@ -1086,10 +1176,12 @@ SubVersion 	= 0.72
 					case "message" : 
 						return ::DScript._FormatForReturn(DCheckString(message()[div_str[1]], returnInArray), returnInArray)
 					case "copy":
-						if (str.len() > 6 && str[6] == '{'){
-							return ::DScript._FormatForReturn(DCheckString(userparams()[GetClassName() + str.slice(7,-1)], returnInArray), returnInArray)
+						local copykey = (str.len() > 6 && str[6] == '{')? GetClassName() + str.slice(7,-1) : div_str[1]
+						if (!(copykey in userparams())){							// T-196: a missing (or empty) key threw.
+							DPrint("WARNING: [copy] parameter '" + copykey + "' not found.", kDoPrint, ePrintTo.kMonolog)
+							return ::DScript._FormatForReturn(null, returnInArray)
 						}
-						return ::DScript._FormatForReturn(DCheckString(userparams()[div_str[1]], returnInArray), returnInArray)
+						return ::DScript._FormatForReturn(DCheckString(userparams()[copykey], returnInArray), returnInArray)
 					case "random":
 						local values = ::DScript.DivideAtNext(div_str[1], ",")					// this allows nesting.
 						return ::DScript._FormatForReturn(::Data.RandInt(DCheckString(values[0]),DCheckString(values[1])), returnInArray)
@@ -1133,6 +1225,8 @@ SubVersion 	= 0.72
 					local divide = ::DScript.DivideAtNext(str.slice(kRemoveFirstChar), "%")		// don't wanna split and might destroy other param parts
 					anchor = DCheckString(divide[0])
 					str = divide[1]
+					if (str == "")												// T-196: '&%anchor%' without a link type.
+						return ::DScript._FormatForReturn([], returnInArray)
 				}
 				// normal behavior
 				if (str[kGetFirstChar] != '-' && str[kGetFirstChar] != '<'){
@@ -1232,6 +1326,8 @@ SubVersion 	= 0.72
 					local bmsg = message()
 					local endaction = bmsg.data2
 					local origin = null
+					if (str == "//")							// T-196: chain start without a target.
+						return ::DScript._FormatForReturn(str, returnInArray)
 					if (str[1] == '/'){							// start of the chain.
 						start = true
 						::gSHARED_SET <- array(0)			 	// global variable.
@@ -1262,7 +1358,7 @@ SubVersion 	= 0.72
 						local nextset  = DCheckString(division[0], kReturnArray)
 						foreach (obj in nextset){
 							local reply = SendMessage(obj, "DPingBack", false, endaction, origin)
-							if (reply != false)							// non DScripts will return null, a blocking DScript will return false.
+							if ((reply == null || reply) && "gSHARED_SET" in ::getroottable())	// non DScripts return null; a blocking DScript's Reply(FALSE) is 0, and 0 != false (T-186). T-196: no set outside a // chain.
 								::gSHARED_SET.append(reply? reply : obj)	// DScripts can manipulate their reply.
 						}
 					} 
@@ -1288,6 +1384,10 @@ SubVersion 	= 0.72
 						return ::DScript._FormatForReturn(::Data.GetObjString(::DScript.StringToObjID(DCheckString(divide[1])), divide[2]), returnInArray)
 					else
 						DPrint("ERROR: File operator '>' wrong format", kDoPrint, ePrintTo.kMonolog | ePrintTo.kUI)
+					return ::DScript._FormatForReturn(null, returnInArray)
+				}
+				if (divide.len() < 4){											// T-196: '>x' - the fields below were indexed blindly.
+					DPrint("ERROR: File operator '>' wrong format", kDoPrint, ePrintTo.kMonolog | ePrintTo.kUI)
 					return ::DScript._FormatForReturn(null, returnInArray)
 				}
 				
@@ -1390,7 +1490,7 @@ SubVersion 	= 0.72
 				return ::DScript._FormatForReturn(::DScript.FindClosestObjectInSet(anchor, DCheckString(str,kReturnArray)), returnInArray)	// I would like to str.reduce this
 			
 			case '_': // Compilestring		// _(_[random]4,5_)+(_[random]1,1_)
-				return ::DScript._FormatForReturn(::DScript.CheckAndCompileExpression.call(this, str.slice(1)), returnInArray)
+				return ::DScript._FormatForReturn(::DScript.CheckAndCompileExpression(this, str), returnInArray)	// T-180; the leading _ is handled there
 	
 			# |-- + Operator to add and remove subsets.
 			case '+': {
@@ -1520,12 +1620,14 @@ SubVersion 	= 0.72
 					z = z.slice(0, -1)
 				return ::DScript._FormatForReturn( ::vector(::strip(ar[0]).tofloat(), ::strip(ar[1]).tofloat(), z.tofloat()), returnInArray) 
 			case '#':	//needed for +#ID+ identification.	#NOTE: Not needed anymore but highly recommended.
-				return ::DScript._FormatForReturn(str.slice(1).tointeger(), returnInArray)
+				try return ::DScript._FormatForReturn(str.slice(1).tointeger(), returnInArray)
+				catch (e) return ::DScript._FormatForReturn(str, returnInArray)		// T-196: '#x' is no number.
 			case '.':	//Here for completion: .5.25 - but the case of an unexpected float normally doesn't happen.
-				return ::DScript._FormatForReturn(str.slice(1).tofloat(), returnInArray)
+				try return ::DScript._FormatForReturn(str.slice(1).tofloat(), returnInArray)
+				catch (e) return ::DScript._FormatForReturn(str, returnInArray)
 			// The performance cost of rexexp is VERY HIGH. It reduces the speed of this function by 30%-50%! So using this filter to make sure to only use regexp when it *could* be a number.
 			case '-': 
-				if (str[1] == '>'){	// -> Gets a property
+				if (str[1] == '>' && str.len() > 2){	// -> Gets a property. T-196: a bare '->' is returned as is.
 					local anchor = self
 					if (str[2] == '%'){		
 						local str2    = ::split(str,"%")
@@ -1587,7 +1689,8 @@ SubVersion 	= 0.72
 	function DGetTimerData(data, KeyValue = false, separator = eSeparator.kTimerSimple){
 	/* Retrieves the formerly stored data out of the Timer. the format can be
 		Data1+Data2+Data3+... or Key1=Value1+Key2+Value2+...				*/	
-		if (KeyValue){separator = eSeparator.kTimerKeyValue}
+		if (KeyValue)
+			return ::DScript.SplitAny(data, eSeparator.kTimerKeyValue)	// T-197: "+=" is a set of separators; split() takes it as one literal (T-94).
 		return ::split(data, separator)
 	}
 
@@ -1861,11 +1964,13 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 		if (replies[0]){
 			local targets = DGetParam("OnDPingBackTarget", bmsg.data3? bmsg.data3 : SourceObj, userparams(), kReturnArray)		// If the data3 slot is used it will sent to the obj stored there, else the source.
 			foreach (replywith in replies){
-				if (replywith[0] == '\\'){
+				if (typeof replywith == "string" && replywith[0] == '\\'){
 					Reply(FALSE)									// When the Parameter starts with \ the internal Reply is used
-					foreach (obj in DCheckString(replywith)){
-						if (::gSHARED_SET.find(obj) == null)
-							::gSHARED_SET.append(obj)
+					if ("gSHARED_SET" in ::getroottable()){			// T-186: only inside a // chain; drop the '\' and resolve the set, not its characters.
+						foreach (obj in DCheckString(replywith.slice(1), kReturnArray)){
+							if (obj != "" && ::gSHARED_SET.find(obj) == null)
+								::gSHARED_SET.append(obj)
+						}
 					}
 				} else {
 					foreach (obj in targets)
@@ -1970,7 +2075,7 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 		
 //		|-- BlockMessage --|
 		// After all important actions are done: Check if this _script should block the message.
-		if (!DIsKeyless(DN) && DCheckCondition(DGetParamRaw(_script+"ExclusiveMessage", false, DN))){	// DoOn/DoOff may have written keys
+		if (!DIsKeyless(DN) && DCheckCondition(DGetParamRaw(_script+"ExclusiveMessage", false, DN), false)){	// DoOn/DoOff may have written keys. T-196: an empty ExclusiveMessage= stays off.
 			BlockMessage()
 			DPrint("ExclusiveMessage: Message has been blocked.")
 			return
@@ -1985,14 +2090,16 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 	# |-- 		§Pre_Activation_Checks 		--|
 	/*Script activation Count and Capacitors are handled via Object Data, in this section they are set and controlled.*/
 	# |--	Custom Condition Parameter 	--|
-	function DCheckCondition(Condition){
-	/* Evaluates user defined conditions.*/
+	function DCheckCondition(Condition, ifEmpty = true){
+	/* Evaluates user defined conditions. An empty string (Condition="" or Condition=;) is no condition: ifEmpty. */
 		if (typeof Condition != "string")
 			return Condition
+		if (Condition == "")												// T-196: Condition[0] threw on every message.
+			return ifEmpty
 		
 		// Evaluate via _ operator?
 		if (Condition[kGetFirstChar] == '_')								// _ operator will have it's own behavior.
-			return ::DScript.CheckAndCompileExpression(this, Condition.slice(1))
+			return ::DScript.CheckAndCompileExpression(this, Condition)	// the leading _ may open an operand: _$QVar_ > 2
 		
 		local negate 	 = Condition[kGetFirstChar] == '!'? TRUE : FALSE	// If the string starts with ! it will be negated.
 		# Find Any
@@ -2082,7 +2189,7 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 	# |-- 		Fail Chance before		--|
 		if (DGetParam(_script+"FailChance", FALSE, DN) > 0){
 			// yah I call this twice, but as it used vary rarely saves variable for all others.
-			if (DGetParam(_script+"FailChance", FALSE,DN) >= Data.RandInt(0,100)){return}
+			if (DGetParam(_script+"FailChance", FALSE,DN) >= Data.RandInt(1,100)){return}	// T-193: 1..100, so FailChance=N fails N %.
 		}
 	
 	# |-- 		Is a Capacitor set 		--|
@@ -2115,7 +2222,7 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 	# |-- 	 	Fail Chance after		--|
 		//Use a Negative Fail chance to increase Counter and Capacitor even if it could fail later.
 		if (DGetParam(_script+"FailChance", FALSE, DN) < 0) {
-			if (DGetParam(_script+"FailChance", FALSE, DN) <= Data.RandInt(-100,0) )
+			if (DGetParam(_script+"FailChance", FALSE, DN) <= Data.RandInt(-100,-1) )	// T-193
 				return
 		}
 	// All Checks green! Then Go or Delay it?
@@ -2145,7 +2252,8 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 				// Same command received will do nothing.
 				// for per Frame Delay if the message is off.
 				if (doPerNFrames){
-					if (!ScriptAction){
+					local started = GetData(_script+"InfRepeat")		// T-189: "<action>F<key>" (T-70); a legacy "F<key>" was started by On.
+					if (((typeof started == "string" && started[kGetFirstChar] == '0')? kScriptTurnOff : kScriptTurnOn) != ScriptAction){
 						::DHandler.PerFrame_DeRegister(this)
 						ClearData(_script+"InfRepeat")
 					}
@@ -2628,21 +2736,6 @@ class DScriptHandler extends DRelayTrap
 		return ::format("%d_%s",instance.self, ("_script" in instance)? instance._script : instance.GetClassName())
 	}
 
-	function ReRegisterWithKey(instance, key, data = null){
-		// Automatically chooses the correct ReRegister function, via the key.
-		switch (key[kGetFirstChar]){
-			case 'F': 
-				if (data == null){	// if it was omitted but we need one.
-					data = DGetParam((("_script" in instance)? instance._script : instance.GetClassName()) + "Delay")
-					data = data.slice(0, data.find("F")).tointeger()
-				}
-				return ::DHandler.PerFrame_ReRegister(this, data)
-			case 'M':
-				return ::DHandler.PerMidFrame_ReRegister(this)
-		}
-		return -1	// fail S_FAIL
-	}
-
 // |-- PerFrame_ Updates
 	function ForgetFrameAction(instance){
 	/* P-1: a (re/de)registration may change the action DBaseTrap.FrameUpdate memoised (DFrameIsOff). */
@@ -3066,7 +3159,7 @@ class DTrapSetQVar extends DBaseTrap
 		local DN = userparams()
 		local var_name 		= DGetParam(_script + action + "Name", DGetParam(_script + "Name"),DN)
 		local _Operation  	= DGetParamRaw(_script + action + "Operation", DGetParamRaw(_script + "Operation", null, DN),DN)	
-		if (!var_name || (!_Operation && doinit == false)){
+		if (!var_name || ((_Operation == null || _Operation == "") && doinit == false)){	// T-203: Operation=0 arrives as integer 0
 			return DPrint("FAILURE: No QVarName or Operation set, for " + var_name + action)	// This could be wanted. for no On, Off => Only Debug.
 		}
 		local _DQVarType	= DGetParam(_script + "Type", eDQVarType.kTypeAuto, DN)		
@@ -3204,14 +3297,27 @@ DefOff 	= null
 	}
 
 	function CheckQuest(NAME, NEW, OLD){
-		local _nameraw = DGetParamRaw(_script + "Name", ::Property.Get(self,"TrapQVar"))	// Only relevant for copies; OnTest passes NAME = null.
-		if (NAME != null && typeof _nameraw == "string" && _nameraw != "*"
-			&& _nameraw.tolower().find(NAME.tolower()) == null)	// accepts single names and +lists - registration used the same raw tokens
-			return
+		if (NAME != null){										// OnTest passes NAME = null.
+			// T-195: exact names, built like OnBeginScript's registration ("alarm" must not react to "a").
+			local listen = null										// null: no name of its own - no filter, as before.
+			foreach (n in DGetParam(_script + "Name", ::Property.Get(self,"TrapQVar"), null, kReturnArray)){
+				if (typeof n != "string" || n == "")
+					continue
+				if (n == "*" || n.tolower() == NAME.tolower()){
+					listen = true
+					break
+				}
+				listen = false
+			}
+			if (listen == false)
+				return RepeatForCopies(::callee(), NAME, NEW, OLD)	// T-195: not this name - the copies may still listen.
+		}
 		local DN = userparams()								// Mostly here to be accessible by CheckAndCompileExpression
 		local _check = DGetParamRaw(_script + "Condition", ::Property.Get(self,"TrapQVar"), DN)
-		if (!_check)											// Check not set.
-			return DPrint("ERROR: Check parameter for " + _script + " not set.")
+		if (!_check){											// Check not set.
+			DPrint("ERROR: Check parameter for " + _script + " not set.")
+			return RepeatForCopies(::callee(), NAME, NEW, OLD)		// T-195 (review F-2): the copies may still have one.
+		}
 		local satisfied = ::DScript.CheckAndCompileExpression(this, _check)
 
 		DPrint("Check result is: " + satisfied)
@@ -3251,18 +3357,20 @@ DefOff 	= null
 
     function OnBeginScript(){
 		local vars = DGetParam(_script + "Name", ::Property.Get(self, "TrapQVar"), null, kReturnArray)
-		if (vars){
-			foreach (var_name in vars){
-				DPrint("Listening to QVar change: " + var_name)
-				// ::DHandler.Extern.DQVarHandler.
-				::DScript.Quest.SubscribeMsg(this, var_name)  			// Instance and QVars that trigger it.
-				local _DQVarType = DGetParam(_script + "Type", eQuestDataType.kQuestDataMission)
-				if (typeof _DQVarType == "integer" && _DQVarType >= 0)
-					::Quest.SubscribeMsg(self, var_name, _DQVarType)					// For normal QVar system.
-			}
+		local listening = false
+		foreach (var_name in vars){
+			if (typeof var_name != "string" || var_name == "")		// T-195: no Name and no TrapQVar - nothing to subscribe.
+				continue
+			listening = true
+			DPrint("Listening to QVar change: " + var_name)
+			// ::DHandler.Extern.DQVarHandler.
+			::DScript.Quest.SubscribeMsg(this, var_name)  			// Instance and QVars that trigger it.
+			local _DQVarType = DGetParam(_script + "Type", eQuestDataType.kQuestDataMission)
+			if (typeof _DQVarType == "integer" && _DQVarType >= 0)
+				::Quest.SubscribeMsg(self, var_name, _DQVarType)					// For normal QVar system.
 		}
-		else
-			DPrint("ERROR: " + vars + " no valid QVar name. Or QVarName not set.", kDoPrint)			#DEBUG ERROR
+		if (!listening)
+			DPrint("ERROR: " + _script + " has no valid QVar name. Set Name or the TrapQVar property.", kDoPrint)			#DEBUG ERROR
 		if (RepeatForCopies(::callee()))
 			base.OnBeginScript()
     }
