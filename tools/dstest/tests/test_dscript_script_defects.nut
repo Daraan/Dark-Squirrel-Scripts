@@ -91,5 +91,7 @@ DTest("DHitScanTrap: IgnoreSet (parameter convention) is accepted too (T-172)", 
 
 DTest("DHitScanTrap: IgnoreSet wins over ignore_set when both are set (T-172)", function () {
 	local a = World.NewObj("Marker"), b = World.NewObj("Marker")
-	AssertEq(RenderTypeDuringCast("DHitScanTrapIgnoreSet=" + a + ";DHitScanTrapignore_set=" + b, b), 0)
+	local dn = "DHitScanTrapIgnoreSet=" + a + ";DHitScanTrapignore_set=" + b
+	AssertEq(RenderTypeDuringCast(dn, b), 0, "ignore_set is not read")
+	AssertEq(RenderTypeDuringCast(dn, a), 1, "IgnoreSet is read")
 })
