@@ -2301,6 +2301,8 @@ class DTrigger extends DRelayTrap
 		// Re-register per-frame T repeats after load, for the base and every copy (T-131).
 		local cname  = typeof this
 		local copies = DGetParam(cname + "Copies", 1, userparams()).tointeger()
+		if (copies < 1)
+			copies = 1									// the base always counts, even with Copies=0
 		for (local i = 1; i <= copies; i++){
 			local name = i == 1? cname : cname + i
 			if (!IsDataSet(name + "TInfRepeat"))

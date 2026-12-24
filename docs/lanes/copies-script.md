@@ -13,7 +13,7 @@ removes the dead code of T-130, half-fixes T-112 and logs T-134. Tracked docs ar
 | `010a7a1` | Code + tests: `RepeatForCopies` restores `_script` after the callee returns; `DHub.OnMessage` restores before returning; `test_copies_stale_script.nut` moved to `tests/` and extended |
 | `40af989`, `a1105c8` | Docs, T-131 failing test in `known_bugs/`, this report |
 | `d1145a1` | Round 2 code + tests: DTrigger T handlers serve copies (T-131), `DeRegisterAll` sweeps by instance (T-133), `DTrigger.RepeatForCopies` removed (T-130); T-134 pinned in `known_bugs/` |
-| next commit | Round 2 docs |
+| `7761516` + next | Round 2 docs; extra coverage (copy TFalloff, mid-frame slot, other objects), `Copies=0` clamp in `DTrigger.OnBeginScript` |
 
 ## What changed and why
 
@@ -36,7 +36,7 @@ just as a base `ExclusiveMessage` stops all copies. Copies emulate later script 
 row asked for a decision here. I kept the current behaviour and documented it; the user may
 want to confirm.
 
-**`DHub.OnMessage` (`:2870`)** — `_script = classname` as the last statement (T-102). It has no
+**`DHub.OnMessage` (`:2895` after round 2)** — `_script = classname` as the last statement (T-102). It has no
 early return, and `OnBeginScript` / `OnTimer` both end in `OnMessage()`, so one line covers all
 three. The `RepeatForCopies` fix does not reach DHub (own do/while loop; `DHubCopies` is unset in
 practice, so `RepeatForCopies` returns before touching `_script`). dstest confirmed the bug: after a
@@ -119,18 +119,20 @@ until T-134 is fixed, and §5.4's falloff check is marked blocked. Pinned:
 - `DTrigger` T-122 and T-121: it overrides `RepeatForCopies`.
 - `DHub` T-102: `_script == "DHub"` after `OnMessage` and after a delayed entry's `OnTimer`.
 
-Round 2: `tools/dstest/tests/test_trigger_copy_timer.nut`, 10 tests. Run against the old Core,
-7 fail and 3 pass (two controls, plus the "no registration" EndScript case):
+Round 2: `tools/dstest/tests/test_trigger_copy_timer.nut`, 13 tests. Run against the
+pre-round-2 Core (`40af989`), 9 fail. The 4 that pass are the two controls, "no registration at all"
+and "other objects untouched":
 
-- T-131: copy `TDelay`; copy `TDelay` + `TRepeat=2`; a copy's per-frame T repeat relays the copy's
-  `TOn` (old: `TurnOn` from `DoOn`); and it is re-registered for the new instance after a reload.
-- T-133: base + copy 2 per-frame (`DRelayTrap`, bare `DBaseTrap`), DTrigger T names, no
-  registration at all.
+- T-131: copy `TDelay`; copy `TDelay` + `TRepeat=2`; copy `TCapacitorFalloff`, with the T capacitor
+  slot seeded by hand because of T-134; a copy's per-frame T repeat relays the copy's `TOn` (old:
+  `TurnOn` from `DoOn`); and it is re-registered for the new instance after a reload.
+- T-133: base + copy 2 per-frame (`DRelayTrap`, bare `DBaseTrap`), DTrigger T names, the
+  per-mid-frame instance slot, another object's entry surviving, no registration at all.
 
 Per-frame tests send without pumping and clear `PerFrame_Active`, because the mock's `Pump` aborts the
 self-reposting `DoUpdates` loop as a storm. They then drive frames by hand, the way `OnDoUpdates` does.
 
-Runs on `d1145a1` (WSL Ubuntu-24.04): dstest `files: 16 run, 16 ok, 0 failed`; sqtest
+Runs on the final round-2 commit (WSL Ubuntu-24.04): dstest `files: 16 run, 16 ok, 0 failed`; sqtest
 `ALL TESTS PASSED`; Python `OK`; `check_files.py --base HEAD~1` all ok.
 
 Round 1 runs on `010a7a1`:
