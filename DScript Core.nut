@@ -2063,6 +2063,7 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 			else
 				DPrint("Stage 2X - [On]Condition parameter evaluated to false")
 		}
+		keyless = DIsKeyless(DN)		// DoOn may have written keys (review F-1)
 		if ((keyless? DGetParam("DefOff", "TurnOff", this, kReturnArray) : DGetParam(_script+"Off", DGetParam("DefOff", "TurnOff", this, kReturnArray), DN, kReturnArray)).find(mssg) != null){
 			if (DPrint()) DPrint("Stage 2 - Got a valid DoOff(0) message:\t"+mssg +" from "+SourceObj)				#DEBUG POINT 2b
 			if (keyless || DCheckCondition(DGetParamRaw(_script+"OffCondition", DGetParamRaw(_script+"Condition", true, DN), DN))){

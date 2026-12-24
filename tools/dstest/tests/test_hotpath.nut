@@ -326,3 +326,49 @@ DTest("a script without base.constructor still acts (no throw in DIsKeyless)", f
 	PFire(trap)
 	AssertEq(Seq(), "TurnOn")
 })
+
+// Review F-1: DoOn may write keys into the Design Note; the ExclusiveMessage check and the Off
+// branch of the same message must see them (the keyless memo re-scans on the changed key count).
+class WriteExclusiveProbe extends ProbeTrap {
+	function DoOn(DN) { ::gCaught.append("TurnOn"); DN[_script + "ExclusiveMessage"] <- 1 }
+}
+class WriteExclusiveOffProbe extends ProbeTrap {
+	function DoOff(DN) { ::gCaught.append("TurnOff"); DN[_script + "ExclusiveMessage"] <- 1 }
+}
+class WriteOffCondProbe extends DBaseTrap {
+	DefOn  = "Foo"
+	DefOff = "Foo"
+	function DoOn(DN)  { ::gCaught.append("On"); DN[_script + "OffCondition"] <- 0 }
+	function DoOff(DN) { ::gCaught.append("Off") }
+}
+
+DTest("F-1: an ExclusiveMessage key written by DoOn blocks the same message", function () {
+	local trap = PRig("WriteExclusiveProbe", "", "TrapSpy")
+	PFire(trap)
+	AssertEq(Seq(), "TurnOn")
+	AssertEq(::gSpied.len(), 0, "the later script must not get the message")
+})
+
+DTest("F-1: an ExclusiveMessage key written by DoOff blocks the same message", function () {
+	local trap = PRig("WriteExclusiveOffProbe", "", "TrapSpy")
+	PFire(trap, "TurnOff")
+	AssertEq(Seq(), "TurnOff")
+	AssertEq(::gSpied.len(), 0, "the later script must not get the message")
+})
+
+DTest("F-1: an OffCondition key written by DoOn gates the Off branch of the same message", function () {
+	local trap = PRig("WriteOffCondProbe", "")
+	PFire(trap, "Foo")
+	AssertEq(Seq(), "On", "OffCondition=0 written during DoOn")
+})
+
+// Review F-2: a name ConstructSlots never saw, no keys, but a slot set: the Stage-5 early return
+// must not apply, the slot keeps its old effect (a Capacitor without a threshold never fills).
+DTest("F-2: keyless name with a stray Capacitor slot takes the full path", function () {
+	local trap = PRig("ProbeTrap", "")
+	local s = World.GetScript(trap, "ProbeTrap")
+	s._dSlots = null									// as for a name ConstructSlots never saw
+	s.SetData("ProbeTrapCapacitor", 0)
+	PFire(trap); PFire(trap)
+	AssertEq(Seq(), "", "Capacitor slot without a threshold aborts, as on 1deb189")
+})
