@@ -19,7 +19,7 @@ This branch is a **pre-alpha rewrite** that split the old single-file DScript in
 
 **Read [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) before building a mission on it.** Two static
 review passes confirmed 141 defects. Most now have a fix, but none of those fixes has run in DromEd
-yet, and some scripts — `DHub` first among them — are still broken. The full task list is
+yet (`DHub` was rewritten from scratch, so it needs the most testing). The full task list is
 [`docs/OPEN_TASKS.md`](docs/OPEN_TASKS.md).
 
 If you need something that works today, use the last v1 release rather than this branch.
