@@ -1352,14 +1352,14 @@ SubVersion 	= 0.72
 					if (divide[4] != ""){
 						if (divide[4][kGetFirstChar] == '#'){
 							offset = divide[4].slice(kRemoveFirstChar).tointeger()
-							if (offset > ofile.len())								// dblob.find misses past EOS: the key resolves as absent
-								DPrint("Warning: Offset " + divide[4] + " is past the end of file " + divide[2] + " (" + ofile.len() + " bytes). Key " + key + " resolves as absent.", kDoPrint)
+							if (offset >= ofile.len())								// nothing can match from EOS on: the key resolves as absent
+								DPrint("Warning: Offset " + divide[4] + " is at or past the end of file " + divide[2] + " (" + ofile.len() + " bytes). Key " + key + " resolves as absent.", kDoPrint, ePrintTo.kMonolog)
 						}
 						else{
 							offset = ofile.find(divide[4])
 							#DEBUG WARNING
 							if (offset == null){
-								DPrint("Warning: Offset " + divide[4] + " not found in file " + divide[2] + "using 0 instead.", kDoPrint)
+								DPrint("Warning: Offset " + divide[4] + " not found in file " + divide[2] + ", using 0 instead.", kDoPrint, ePrintTo.kMonolog)
 								offset = 0
 							} else
 								offset++	// to start 1 behind it.
