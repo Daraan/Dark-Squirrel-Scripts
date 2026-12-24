@@ -14,8 +14,10 @@ Branch `lane/core-followups`, from integration tip `b00c449`. All code changes a
 | `cd34c6f` | T-142 | `DPrint` memoises `[Script]Debug` per instance and effective name |
 | `325f943` | T-142 | Same-line `if (DPrint())` guard on the Stage 1 / 2 (On, Off) / 4A / 5 prints |
 | `edcfec9` | — | Docs: `OPEN_TASKS.md` (T-124/155/163 rows, new Group L2 with T-140..T-142), `KNOWN_ISSUES.md`, `CHANGES_AND_VERIFICATION.md` §3.16, §7.10, §13.2, §16, `ROADMAP.md`, `HUD_ROTATION.md`, `BENCH.md` |
-
-| (this) | — | Moves the `_dDebugFlags` declaration from under `DBasics`' `</ … />` attribute block to just above `DPrint`. An attribute block binds to the next member, so the earlier position took the attributes away from `DCheckString`. Nothing reads them (`getattributes` has no callers), so this is cosmetic. Plus these report corrections |
+| `fcf4af1` | — | Moves the `_dDebugFlags` declaration from under `DBasics`' `</ … />` attribute block to just above `DPrint`. An attribute block binds to the next member, so the earlier position took the attributes away from `DCheckString`. Nothing reads them (`getattributes` has no callers), so this is cosmetic. Plus these report corrections |
+| `0927344` | T-140 | Review F-1/F-5: both `#offset` warnings go to `ePrintTo.kMonolog` only (they were also on-screen text, per evaluation, in the shipped game); the T-140 check is `>=` |
+| `399db15` | T-142 | Review F-2/F-3: test counting `<Script>Debug` lookups (fails without the memo); `DPrint` comment on resetting `_dDebugFlags` |
+| (this) | — | Review F-3/F-6 docs: §3.16 MCP note, §7.10 first-write step, §13.2, `OPEN_TASKS`, `KNOWN_ISSUES`, this report |
 
 ## Decisions
 
@@ -40,9 +42,12 @@ Branch `lane/core-followups`, from integration tip `b00c449`. All code changes a
 
 ### T-140 / T-141
 
-- The warning fires on exactly `dblob.find`'s miss rule (`offset > len`). A negative `#offset`
-  counts from the end of the file and does not warn. The result stays absent; only a `kDoPrint`
-  line is added.
+- The warning fires on `offset >= len`: `dblob.find` misses for `offset > len`, and at
+  `offset == len` nothing can match either (review F-5). A negative `#offset` counts from the end
+  of the file and does not warn. The result stays absent; only a `kDoPrint` line is added, and
+  it goes to the monolog only (review F-1), like the older "offset key not found" warning next
+  to it, which moved off the screen in the same commit. The monolog print is editor-only, so in
+  the game the warning is silent.
 - The guard sits before the first dereference of `ofile`, which is the offset-key form's
   `ofile.find`, not `getParam`.
 
@@ -63,6 +68,9 @@ Branch `lane/core-followups`, from integration tip `b00c449`. All code changes a
 - **Foreign `this`.** The `DScript.DPrint` delegate can call `DPrint` on a non-`DBasics`
   instance, and the `_` operator calls it on an environment table. Those have no memo slot, so
   they keep the old uncached path.
+- **Runtime writes to `userparams()`.** Writing `inst.userparams()["<Script>Debug"] <- 1` after
+  the first stage print (an MCP-bridge trick) no longer turns Debug on; also run
+  `inst._dDebugFlags = null`. No code in the repo writes a `…Debug` key after the first lookup.
 - **Guards.** Only the per-activation prints got one: Stage 1, 2, 4A, 5. `DPrint()` with no
   message returns the flag without the `kIgnoreTimers` filter, so `if (DPrint()) DPrint(msg)`
   behaves exactly like `DPrint(msg)`. The ExclusiveMessage print (lane A's region) and the
@@ -84,8 +92,11 @@ Branch `lane/core-followups`, from integration tip `b00c449`. All code changes a
 
 ## Tests
 
-- New: `tests/test_dscript_dprint.nut` (11), four T-155/T-140/T-141 tests in
-  `tests/test_dscript_fileop.nut`, and the T-163 test in `tests/test_hud_rotation.nut`.
+- New: `tests/test_dscript_dprint.nut` (11 characterization tests + 1 memo test), five
+  T-155/T-140/T-141 tests in `tests/test_dscript_fileop.nut`, and the T-163 test in
+  `tests/test_hud_rotation.nut`.
+- Mutation checks after the review fixes: memo switched off fails the memo test; `>` instead of
+  `>=` fails the offset test; the default print mode fails both offset-warning tests.
 - Moved: `tests/test_setqvar_blob.nut` (from `known_bugs/`).
 - Ran (WSL Ubuntu 24.04):
   - dstest: 16 files, 0 failed.
@@ -95,6 +106,17 @@ Branch `lane/core-followups`, from integration tip `b00c449`. All code changes a
   - `check_files.py --base HEAD~1` after each code commit: clean.
 - Still red, unchanged: `known_bugs/test_copies_stale_script.nut` (lane A), `test_hud_compass_lean.nut`,
   `test_infrepeat_stop.nut`.
+
+## Review follow-ups (`review-lane-b.md`, verdict merge)
+
+| Finding | Done |
+|---|---|
+| F-1 offset warnings on screen | `0927344`: `ePrintTo.kMonolog`, both warnings; tests count monolog lines and assert no `TextMessage` |
+| F-2 no test fails without the memo | `399db15`: `DGetParamRaw` override counts `…Debug` lookups, 3 messages, `Copies=2`: one per name |
+| F-3 runtime `userparams()` Debug writes ignored | `DPrint` comment, §3.16, `OPEN_TASKS` T-142, this report: reset with `inst._dDebugFlags = null` |
+| F-4 retry after eviction | Left as is: the next evaluation heals, and a test pins that |
+| F-5 `#offset == len` silent | `0927344`: `>=`, tested with `#<file length>` |
+| F-6 `GetQVar` → `BinGet` without `BinExists` | Not a defect by the reference (`Custom-API-reference_services.nut:530-531`: `BinGet` "returns null if no data with that name was found"), so no T-143. §7.10 gets a first-write step that would catch it if the engine disagrees |
 
 ## Unverified
 

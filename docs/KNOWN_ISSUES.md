@@ -121,8 +121,9 @@ only; the rest of the file is still unreviewed.
   and on every mission load (`DOC/squirrel_script/ReadMe.txt`). Inside one game-mode session, an
   edit that changes the file's length is picked up on the next evaluation; an edit that keeps the
   length (for example `5` → `7`) is only seen after the next reload. *(Unverified in DromEd.)*
-- **An `#offset` past the end of the file now resolves as absent**, every time. Before, it
-  silently behaved like `#0`. Each such evaluation prints a warning (T-140).
+- **An `#offset` at or past the end of the file now resolves as absent**, every time. Before,
+  it silently behaved like `#0`. Each such evaluation writes a warning to the editor monolog, not
+  to the screen (T-140).
 - **The file's location is remembered per file name** (T-155) until the scripts reload. A file
   that is not found is searched for again next time, so adding it later works. If a found file is
   deleted, that evaluation is absent and the next one searches again. A copy placed in a
