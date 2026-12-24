@@ -3093,27 +3093,21 @@ static DHubParameters = ["DHubTOn","DHubTarget","DHubTDest","DHubCount","DHubCap
 	
 	function OnBeginScript(){
 		// Check if a PerFrame action is active and reregister it in the ::DHandler
-		try {
-			foreach(entry, val in userparams()){
-				if (!val && IsDataSet(entry + "InfRepeat")){ 				// easy Precheck. DHubMessage <- null in constructor
-					local data = GetData(entry + "InfRepeat")
-					// Negative or positive LinkID was stored,
-					if (typeof data == "string"){
-						_script = entry
-						if (data[kGetFirstChar] == 'F'){
-							local delay = DGetParam(entry + "Delay")		// Delay is sent and is #Frames
-							delay = delay.slice(0, delay.find("F")).tointeger()
-							::DHandler.PerFrame_ReRegister(this, delay)
-						}
-						else
-							::DHandler.PerMidFrame_ReRegister(this)			// Is every frame.
+		foreach(entry, val in userparams()){
+			if (!val && IsDataSet(entry + "InfRepeat")){ 					// easy Precheck. DHubMessage <- null in constructor
+				local data = GetData(entry + "InfRepeat")
+				// Negative or positive LinkID was stored,
+				if (typeof data == "string"){
+					_script = entry
+					if (data[kGetFirstChar] == 'F'){
+						local delay = DGetParam(entry + "Delay")			// Delay is sent and is #Frames
+						delay = delay.slice(0, delay.find("F")).tointeger()
+						::DHandler.PerFrame_ReRegister(this, delay)
 					}
+					else
+						::DHandler.PerMidFrame_ReRegister(this)				// Is every frame.
 				}
 			}
-		}
-		catch (err){
-			_script = GetClassName()										// T-91: OnMessage's restore is skipped on a throw.
-			throw err
 		}
 		OnMessage()
 	}
@@ -3122,14 +3116,8 @@ static DHubParameters = ["DHubTOn","DHubTarget","DHubTDest","DHubCount","DHubCap
 		local msgn = message().name
 		if (::endswith(msgn, "Falloff") || ::endswith(msgn, "Delayed")) {
 			_script = msgn.slice(0, -7)										// Both words have 7 characters.
-			try {
-				if (_script in userparams()){
-					base.OnTimer()
-				}
-			}
-			catch (err){
-				_script = GetClassName()									// T-91: OnMessage's restore is skipped on a throw.
-				throw err
+			if (_script in userparams()){
+				base.OnTimer()
 			}
 		}
 		OnMessage()	// if it should react to Timer.
@@ -3182,18 +3170,12 @@ static DHubParameters = ["DHubTOn","DHubTarget","DHubTDest","DHubCount","DHubCap
 			local baseDN	 = userparams()
 			DefOn			 = msg
 			_script			 = sub_script
-			try {
-				do{
-					DBaseFunction(baseDN)
-					
-					curCopy++
-					_script = sub_script + curCopy
-				} while(_script in baseDN && ~message().flags & 2)	// if message got blocked via ExclusiveMessage stop.
-			}
-			catch (err){
-				_script = classname									// T-91: the restore below is skipped on a throw.
-				throw err
-			}
+			do{
+				DBaseFunction(baseDN)
+				
+				curCopy++
+				_script = sub_script + curCopy
+			} while(_script in baseDN && ~message().flags & 2)	// if message got blocked via ExclusiveMessage stop.
 		}
 		_script = classname		// T-102: every branch above points _script at a sub-script; OnBeginScript and OnTimer end here too.
 	}

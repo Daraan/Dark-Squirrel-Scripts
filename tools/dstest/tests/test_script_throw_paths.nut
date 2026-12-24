@@ -2,7 +2,7 @@
 // normal path only. A throw in between (a Design Note typo is enough) left the instance on
 // that name for good, and every later parameter lookup read the wrong namespace.
 // Covered here: DBaseTrap.FrameUpdate, DTrigger.FrameUpdate, DTrigger.OnBeginScript,
-// DTrigger.ConstructParameters, DHub.OnMessage/OnTimer, DHitScanTrap.DoOff.
+// DTrigger.ConstructParameters, DHitScanTrap.DoOff. The DHub sites go with its rewrite (T-40).
 // The TriggerMessages / DTrigger.OnTimer sites are in test_trigger_throw.nut.
 
 dofile("tools/dstest/tests/_params_rig.nut", true)
@@ -25,13 +25,6 @@ class SlotProbe extends DTrigger {
 	function ConstructSlots(keepExisting) {
 		if (::gThrow && ::endswith(_script, "T")) throw "slot failed"
 		base.ConstructSlots(keepExisting)
-	}
-}
-
-class ThrowHub extends DHub {
-	function DRelayMessages(OnOff, DN, data = null, data2 = null, data3 = null) {
-		if (::gThrow) throw "relay failed"
-		return base.DRelayMessages(OnOff, DN, data, data2, data3)
 	}
 }
 
@@ -98,32 +91,6 @@ DTest("DTrigger.ConstructParameters: a throw in a T slot restores _script", func
 	::gThrow = true
 	AssertEq(Expect(function () { inst.ConstructParameters() }), "slot failed")
 	AssertEq(inst._script, "SlotProbe", "bug: left on SlotProbeT")
-})
-
-local function HubRig(dn) {
-	::gCaught = []
-	local trap = World.NewObj("Marker")
-	local target = World.NewObj("Marker")
-	World.SetDN(trap, dn)
-	World.AddScript(trap, "ThrowHub")
-	World.AddScript(target, "TestCatcher")
-	Link.Create("ControlDevice", trap, target)
-	return trap
-}
-
-DTest("DHub.OnMessage: a throw in a sub-script restores _script", function () {
-	local trap = HubRig("ThrowHubTurnOn=\"TOn=Foo\"")
-	::gThrow = true
-	AssertEq(Expect(function () { PFire(trap, "TurnOn") }), "relay failed")
-	AssertEq(World.GetScript(trap, "ThrowHub")._script, "ThrowHub", "bug: left on ThrowHubTurnOn")
-})
-
-DTest("DHub.OnTimer: a throw in a delayed sub-script restores _script", function () {
-	local trap = HubRig("ThrowHubBar=\"TOn=Baz;Delay=1\"")
-	PFire(trap, "Bar")
-	::gThrow = true
-	AssertEq(Expect(function () { World.Advance(1.5); World.Pump() }), "relay failed")
-	AssertEq(World.GetScript(trap, "ThrowHub")._script, "ThrowHub", "bug: left on ThrowHubBar")
 })
 
 DTest("DHitScanTrap.DoOff: a throw while deregistering the T repeat restores _script", function () {
