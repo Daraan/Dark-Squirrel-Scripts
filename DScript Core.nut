@@ -1814,7 +1814,7 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 	function DSlots(ask = false){
 	/* P-2: bit mask of _script's Count/Capacitor data slots - 1 Capacitor, 2 OnCapacitor, 4 OffCapacitor, 8 Counter.
 		Recorded by ConstructSlots for every name it set up (base, copies, DTrigger T names); a name it never
-		saw (DHub entries, SFX "On"+msg) asks the engine, as before. */
+		saw (SFX "On"+msg) asks the engine, as before. DHub records its entries (ConstructParameters). */
 		if (!ask && _dSlots && (_script in _dSlots))
 			return _dSlots[_script]
 		return (IsDataSet(_script+"Capacitor")? 1 : 0) | (IsDataSet(_script+"OnCapacitor")? 2 : 0)

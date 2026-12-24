@@ -91,7 +91,7 @@ SqRootScript                        engine base
         │   ├── DTrigger            adds a second, parallel "T"-prefixed parameter namespace
         │   │   └── DHitScanTrap, DObjectPanTo, DDirector, DRenameItem, …
         │   ├── DScriptHandler      singleton, reachable as ::DHandler
-        │   ├── DHub                per-message dispatcher (still broken — T-40)
+        │   ├── DHub                per-message dispatcher: DHub<Msg>="Param=Value;…" entries (T-40 rewrite)
         │   └── DStdButton
         ├── DEditorScripts          parent of everything in DScript_ModdingTools.nut
         └── DWatchMe, DCopyPropertyTrap, DAddScript, DTPBase, DHudObject, DTweqDevice, …
@@ -270,8 +270,8 @@ Most review findings have a fix on this line, but **nothing has run in DromEd ye
 `OPEN_TASKS.md` means "fixed by reading (and dstest where a test exists)", not "verified". Still
 open P1s — don't build on these:
 
-- **T-40** `DHub` is non-functional. T-102 (its stale `_script`) is fixed, so the T-40 re-review is
-  due; the rewrite is not done.
+- None. **T-40** (`DHub`) was rewritten — see [`docs/lanes/dhub-rewrite.md`](docs/lanes/dhub-rewrite.md);
+  like everything else, it has not run in DromEd.
 
 
 **Release blocker:** T-186's fix assumes `SendMessage` returns null, not 0, when no script replies.

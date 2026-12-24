@@ -53,7 +53,7 @@ was worked through by lanes A, B, G, H and I. Still open in `DScript Core.nut`:
 | QVar storage semantics | T-187: `$name` and expressions read only the engine QVar table | **user decision** (which store is authoritative) |
 | QVar read/write consistency | T-182 (`_DoQVarChecks` bare `kMonolog`), T-183 (`$` shared-bin fallback), T-184 (`$` in `>` paths), T-192 (`DeleteQVar` of `kNonScalarCampaign`), T-200 (`SetQVar` scalar-campaign `BinGetTable` without `BinExists`) | nothing; one lane, test-first. T-187 first if it changes the model |
 | Handler lifecycle | T-191 (overlays registered before the handler), T-199 (per-frame bookkeeping) | **DromEd answers**: are all constructors run before the first `BeginScript` (T-191); the per-frame questions in the review (T-199) |
-| `DHub` | T-40 rewrite (P1, the only open P1); note F-4 under T-40 (`StopRepeat` must deregister) | design |
+| `DHub` | T-40 rewrite done (`lane/dhub-rewrite`, pending DromEd); T-210 `DelayMax` deferred | DromEd |
 | `[\|…\|]` outside expressions | T-202 | nothing |
 | `DTrigQVar` copies without `Name` | T-204 | **author decision** (filter or inherit) |
 | Release check | T-186: `SendMessage` must return null without a reply (CHANGES §12.8) | **DromEd**, release blocker |
@@ -73,7 +73,7 @@ Measure first; optimise only what the numbers name.
 
 | # | Item | Tasks |
 |---|---|---|
-| 3.1 | `DHub`: fix after 1.3, or mark experimental and leave it out of 1.0 | T-40 |
+| 3.1 | `DHub`: rewritten (T-40); verify in DromEd (`CHANGES_AND_VERIFICATION.md` §15) before 1.0 | T-40 |
 | 3.2 | File&Blob and persistence leftovers | T-76, T-77, T-103, T-118 |
 | 3.3 | Decide implement-or-drop for documented-but-missing features | T-71, T-72, T-73, T-74, T-51 |
 | 3.4 | Modding tools | T-79, T-101, T-119, T-100 |
