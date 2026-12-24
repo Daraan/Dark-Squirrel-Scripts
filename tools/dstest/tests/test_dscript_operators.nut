@@ -100,3 +100,18 @@ DTest("^Type finds the closest object of an archetype", function () {
 	Object.Teleport(far, vector(50, 0, 0), vector())
 	AssertEq(r.s.DGetParam("DRelayTrapA"), near)
 })
+
+// The § (0xA7) operator reads a campaign bin-table entry. Design Notes come from DromEd as CP1252,
+// so the operator is the single byte 0xA7 - written "\xA7" here, independent of this file's encoding.
+DTest("\\xA7 operator reads the shared campaign bin table", function () {
+	::Quest.BinSetTable("SharedBinTable", { dstest_sect = 7 })
+	local r = Rig("DRelayTrapA=\xA7dstest_sect;DRelayTrapB=\xA7dstest_absent")
+	AssertEq(r.s.DGetParam("DRelayTrapA"), 7)
+	AssertEq(r.s.DGetParam("DRelayTrapB"), 0, "absent entry falls back to 0")
+})
+
+DTest("\\xA7name.table reads a named bin table", function () {
+	::Quest.BinSetTable("dstest_tbl", { k = 3 })
+	local r = Rig("DRelayTrapA=\xA7k.dstest_tbl")
+	AssertEq(r.s.DGetParam("DRelayTrapA"), 3)
+})
