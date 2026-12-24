@@ -2097,7 +2097,8 @@ SourceObj 	  = null	//	The actual source of a message.
 				// Same command received will do nothing.
 				// for per Frame Delay if the message is off.
 				if (doPerNFrames){
-					if (!ScriptAction){
+					local started = GetData(_script+"InfRepeat")		// T-189: "<action>F<key>" (T-70); a legacy "F<key>" was started by On.
+					if (((typeof started == "string" && started[kGetFirstChar] == '0')? kScriptTurnOff : kScriptTurnOn) != ScriptAction){
 						::DHandler.PerFrame_DeRegister(this)
 						ClearData(_script+"InfRepeat")
 					}
