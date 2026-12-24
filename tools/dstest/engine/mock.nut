@@ -1255,6 +1255,8 @@ class IShockOverlayHandler extends IDarkOverlayHandler {}
 ::ShockGame <- (class extends _MockService {
 	static _svc = "ShockGame"
 	function AddText(text, obj = 0, timems = 0) { ::print("[UI] " + text + "\n") }
+	function AddSpeedControl(name, f, f2) { ::World.Trace("ShockGame", "AddSpeedControl", [name, f, f2]) }
+	function RemoveSpeedControl(name)     { ::World.Trace("ShockGame", "RemoveSpeedControl", [name]) }
 })()
 
 // native service *interface classes* NewDark registers in the root table;
