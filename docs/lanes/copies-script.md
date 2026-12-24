@@ -39,7 +39,7 @@ just as a base `ExclusiveMessage` stops all copies. Copies emulate later script 
 row asked for a decision here. I kept the current behaviour and documented it; the user may
 want to confirm.
 
-**`DHub.OnMessage` (`:2925` at HEAD)** — `_script = classname` as the last statement (T-102). It has no
+**`DHub.OnMessage` (`:2941` at HEAD)** — `_script = classname` as the last statement (T-102). It has no
 early return, and `OnBeginScript` / `OnTimer` both end in `OnMessage()`, so one line covers all
 three. The `RepeatForCopies` fix does not reach DHub (own do/while loop; `DHubCopies` is unset in
 practice, so `RepeatForCopies` returns before touching `_script`). dstest confirmed the bug: after a
@@ -56,7 +56,7 @@ practice, so `RepeatForCopies` returns before touching `_script`). dstest confir
 
 ## Round 2 — T-131, T-133, T-130 (`d1145a1`)
 
-**T-131, `DTrigger` (`DScript Core.nut:2266-2348` at HEAD).** DTrigger's T handlers matched only the base
+**T-131, `DTrigger` (`DScript Core.nut:2266-2356` at HEAD).** DTrigger's T handlers matched only the base
 name, and the copy pass of `DBaseTrap.OnTimer` / `OnBeginScript` re-enters the DBaseTrap function
 (its own `::callee()`), never the DTrigger override. Rather than change how `RepeatForCopies`
 dispatches (that would re-run every subclass's whole `OnTimer` per copy), the T handlers now work
@@ -71,7 +71,7 @@ out the owner from the name itself:
   pinned to index 0/1 like DBaseTrap's (the T-112 half). Per-mid-frame T repeats are still not
   re-registered; that is the T-112 behaviour change that wants DromEd.
 
-**T-133, `DScriptHandler.DeRegisterAll` (`:2641` at HEAD).** It returned at the first registered key and
+**T-133, `DScriptHandler.DeRegisterAll` (`:2657` at HEAD).** It returned at the first registered key and
 looked up by `_script`, so copies' and all DTrigger T-side registrations survived `EndScript`. It
 now removes every entry of both databases whose instance slot is this instance; no copy pass,
 nil databases skipped. It still deletes raw and does not clear `PerFrame_Active` or the overlay
@@ -143,6 +143,10 @@ restored and guards against a double slice) and 2 new tests in `test_trigger_cop
 (`TOwner` rules, mutation-checked; a `DTrigger` whose class name ends in `T`). A throw that crosses
 `acall` reaches the VM error handler even when caught, and its banner fails the runner, so
 `test_trigger_throw.nut` installs a quiet handler while a throw is expected.
+
+Runs on `cc1065e` (WSL Ubuntu-24.04): dstest `files: 18 run, 18 ok, 0 failed`; sqtest
+`ALL TESTS PASSED`; Python `OK`; `check_files.py` all ok. Core line references in this report and
+the lane's `OPEN_TASKS.md` rows refreshed to HEAD. Other T-91 throw sites stay open (see the row).
 
 ## New tickets (round 1)
 

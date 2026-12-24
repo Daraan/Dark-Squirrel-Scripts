@@ -43,14 +43,14 @@ local function State(trap) {
 DTest("TCondition that throws leaves the base out of T mode", function () {
 	::gRelayThrows = false
 	local trap = PRig("TrigProbe", "TOn=Relayed;TCondition=_nothere.foo")
-	AssertTrue(FireCatch(trap, "TurnOn") != null, "the bad condition throws")
+	AssertEq(FireCatch(trap, "TurnOn"), "the index 'foo' does not exist")
 	AssertEq(State(trap), "TrigProbe false", "bug: TrigProbeT true - TrigProbeTOn read as the On list from now on")
 })
 
 DTest("TCondition that throws in a copy leaves the copy pass clean", function () {
 	::gRelayThrows = false
 	local trap = PRig("TrigProbe", "Copies=2;2On=Foo;2TCondition=_nothere.foo;2TOn=Copy2On")
-	AssertTrue(FireCatch(trap, "Foo") != null, "the bad condition throws")
+	AssertEq(FireCatch(trap, "Foo"), "the index 'foo' does not exist")
 	AssertEq(State(trap), "TrigProbe false")
 })
 
@@ -59,7 +59,7 @@ DTest("a throw in the relay leaves the base out of T mode", function () {
 	local trap = PRig("TrigProbe", "TOn=Relayed")
 	local err = FireCatch(trap, "TurnOn")
 	::gRelayThrows = false
-	AssertTrue(err != null, "the relay throws")
+	AssertEq(err, "relay failed")
 	AssertEq(State(trap), "TrigProbe false")
 })
 
@@ -69,6 +69,6 @@ DTest("a throw in a copy's delayed T relay restores _script", function () {
 	::gRelayThrows = true
 	local err = Expect(function () { World.Advance(1.5); World.Pump() })
 	::gRelayThrows = false
-	AssertTrue(err != null, "the delayed relay throws")
+	AssertEq(err, "relay failed")
 	AssertEq(State(trap), "TrigProbe false")
 })
