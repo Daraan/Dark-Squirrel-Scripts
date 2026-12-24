@@ -1596,6 +1596,7 @@ SubVersion 	= 0.72
 		if (!DoPrint){
 			// Enabled via user parameter? userparams() never changes for an instance (API reference: parsed once,
 			// cached), so the flag is memoised per effective name - _script covers copies and DTrigger's T namespace.
+			// A <Script>Debug key written into userparams() at run time (MCP bridge) also needs `_dDebugFlags = null`.
 			local key = ("_script" in this)? _script : GetClassName()
 			if (key != null && "_dDebugFlags" in this){				// a foreign `this` (DScript.DPrint delegate) has no memo slot
 				if (!_dDebugFlags)
