@@ -1217,21 +1217,26 @@ class DRenameItem extends DTrigger
 				_script = GetClassName()
 				return base.OnTimer()
 			}
-			local append = GetData(_script + "Ticks") - 1
-			if (append == 0){
-				local blockRestart = DGetParam(_script + "NoRestart", null) > 1	// #NOTE null < anything = true
-				DoOff(userparams())
-				if (blockRestart)										// T-115: DoOff clears Ticks, and Ticks is the very
-					SetData(_script + "Ticks", 0)						// marker DoOn tests for - put the marker back.
-				TriggerMessages("Off", userparams())
-				_script = GetClassName()								// restore before the early return (T-91)
-				return
+			try {
+				local append = GetData(_script + "Ticks") - 1
+				if (append == 0){
+					local blockRestart = DGetParam(_script + "NoRestart", null) > 1	// #NOTE null < anything = true
+					DoOff(userparams())
+					if (blockRestart)									// T-115: DoOff clears Ticks, and Ticks is the very
+						SetData(_script + "Ticks", 0)					// marker DoOn tests for - put the marker back.
+					TriggerMessages("Off", userparams())
+					_script = GetClassName()							// restore before the early return (T-91)
+					return
+				}
+				SetData(_script + "Ticks", append)
+				append = ::format("%d:%02d", append / 60, append % 60)  	// ("min, seconds")
+				::DScript.RenameItemHack(data[1].tointeger(), data[2], append)
+				DSetTimerData("DRenameItem", 1.0, data[0], data[1], data[2])	// repeat 1.0 seconds
 			}
-			SetData(_script + "Ticks", append)
-			append = ::format("%d:%02d", append / 60, append % 60)  		// ("min, seconds")
-			::DScript.RenameItemHack(data[1].tointeger(), data[2], append)
-			DSetTimerData("DRenameItem", 1.0, data[0], data[1], data[2])	// repeat 1.0 seconds
-			
+			catch (err){
+				_script = GetClassName()								// T-91: TriggerMessages restores only its entry name, the copy's.
+				throw err
+			}
 			_script = GetClassName()										// Resetting to make sure.
 		}
 		base.OnTimer()
@@ -1698,12 +1703,19 @@ class DDirector extends DObjectPanTo
 				DN["On" + mssg + "TOn"] <- messages			// Storing this raw, will be analyzed during DRelayMessages.
 				SourceObj	 = message().data3				// Needs to be set manually.
 				_script 	= "On"+ mssg
-				TriggerMessages(!leave, DN, message().data, message().data2, SourceObj)		// leave = 1 => Off, 0=>On
+				local failed = false, err = null
+				try
+					TriggerMessages(!leave, DN, message().data, message().data2, SourceObj)	// leave = 1 => Off, 0=>On
+				catch (e){
+					failed = true; err = e					// T-91: restore the name and the cached Design Note first.
+				}
 				_script 	= GetClassName()				// Always reset.
 				if (backup)
 					DN["On" + mssg + "Target"] = backup		// In case we overwrote a setting but with empty target.
 				else
 					delete DN["On" + mssg + "Target"]
+				if (failed)
+					throw err
 			}
 		}
 		base.OnMessage()
