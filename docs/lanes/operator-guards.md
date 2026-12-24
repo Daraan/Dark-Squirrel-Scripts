@@ -58,4 +58,4 @@ stopping the later copies (T-122).
 
 dstest `files: 26 run, 26 ok, 0 failed`; sqtest `ALL TESTS PASSED`; Python `OK`;
 `check_files.py --base 1deb189` all ok. Nothing has run in DromEd; the recipes are in
-`CHANGES_AND_VERIFICATION.md` §12.7.
+`CHANGES_AND_VERIFICATION.md` §12.8.
