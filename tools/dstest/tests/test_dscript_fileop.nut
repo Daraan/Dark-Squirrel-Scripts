@@ -82,15 +82,38 @@ local function UICount(needle) {
 	return n
 }
 
-DTest("'>' an out-of-range #offset resolves as absent and warns", function () {
+// Runs fn; returns how many monolog lines (::print, editor only) contain needle.
+local function MonologCount(needle, fn) {
+	local n = 0, orig = ::print
+	::print <- function (s) { if (s.tostring().find(needle) != null) n++ }
+	try fn() catch (e) { ::print <- orig; throw e }
+	::print <- orig
+	return n
+}
+
+DTest("'>' an out-of-range #offset resolves as absent and warns in the monolog only", function () {
 	local s = Rig(), f = Put("off.txt", TEXT)
-	local before = UICount("past the end")
-	AssertEq(s.DCheckString(">strings/>" + f + ">Name>#9999"), null)
-	AssertEq(UICount("past the end"), before + 1, "one warning per evaluation")
-	AssertEq(s.DCheckString(">strings/>" + f + ">Name>#9999"), null, "repeat, from the file cache")
-	AssertEq(UICount("past the end"), before + 2)
-	AssertEq(s.DCheckString(">strings/>" + f + ">Name>#0"), "Daraan", "an in-range offset does not warn")
-	AssertEq(UICount("past the end"), before + 2)
+	local ui = UICount("past the end")
+	AssertEq(MonologCount("past the end", function () {
+		AssertEq(s.DCheckString(">strings/>" + f + ">Name>#9999"), null)
+		AssertEq(s.DCheckString(">strings/>" + f + ">Name>#9999"), null, "repeat, from the file cache")
+	}), 2, "one warning per evaluation")
+	AssertEq(MonologCount("past the end", function () {
+		AssertEq(s.DCheckString(">strings/>" + f + ">Name>#" + TEXT.len()), null)
+	}), 1, "#offset == file length: nothing can match, warns too (F-5)")
+	AssertEq(MonologCount("past the end", function () {
+		AssertEq(s.DCheckString(">strings/>" + f + ">Name>#0"), "Daraan")
+	}), 0, "an in-range offset does not warn")
+	AssertEq(UICount("past the end"), ui, "no on-screen text in the game (F-1)")
+})
+
+DTest("'>' an offset key missing from the file warns in the monolog only and reads from 0", function () {
+	local s = Rig(), f = Put("offkey.txt", TEXT)
+	local ui = UICount("not found in file")
+	AssertEq(MonologCount("not found in file", function () {
+		AssertEq(s.DCheckString(">strings/>" + f + ">Name>NoSuchKey"), "Daraan")
+	}), 1)
+	AssertEq(UICount("not found in file"), ui, "no on-screen text")
 })
 
 DTest("'>' caches the resolved path per file name (T-155)", function () {
