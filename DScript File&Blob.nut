@@ -529,9 +529,19 @@ static _openCache = {}	// full path -> {len, data, str, nul}: what open() has re
 		data contains a NUL - Squirrel's string.find is strstr-based and stops there, so
 		NUL-bearing blobs have to keep using the byte scan.
 		Deliberately RAW: no escape handling, because find() is raw-byte. _tostring is
-		the escape-aware one and does not use this cache. */
+		the escape-aware one and reuses this cache only when the data holds no backslash. */
 		if (_strCache != null)
 			return _strCache
+		if (_cacheEntry != null){				// open()ed bytes: the SHARED string comes from the pristine
+			if (_cacheEntry.nul == null){		// copy, never from this instance's bytes - a raw write that
+				local pristine = ::dblob(_cacheEntry.data)	// skipped _invalidate would poison every later open()
+				_cacheEntry.str = pristine._asString()
+				_cacheEntry.nul = pristine._strHasNul
+			}
+			_strHasNul = _cacheEntry.nul
+			_strCache  = _cacheEntry.str
+			return _strCache
+		}
 		local n = myblob.len()
 		if (_strHasNul == null){				// decide once, remember until the next mutation
 			_strHasNul = false
@@ -542,13 +552,9 @@ static _openCache = {}	// full path -> {len, data, str, nul}: what open() has re
 				}
 			}
 		}
-		if (_cacheEntry != null)
-			_cacheEntry.nul = _strHasNul
 		if (_strHasNul)							// no point building a string native find cannot use
 			return null
 		_strCache = _joinBytes(0, n)
-		if (_cacheEntry != null)
-			_cacheEntry.str = _strCache
 		return _strCache
 	}
 

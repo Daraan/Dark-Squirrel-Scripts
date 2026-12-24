@@ -69,4 +69,12 @@ for (local i = 0; i < 3; i++){
 	AssertEq(dblob.open("tmp_open_off.txt").find("stuff", -9999), 10, "open: start before 0 clamps, eval " + i)
 }
 
+// the shared entry's string comes from the pristine bytes, not from one instance's copy
+Put("tmp_open_poison.txt", "Name \"clean\"\n")
+dblob.open("tmp_open_poison.txt")					// 1st: creates the entry
+local pz = dblob.open("tmp_open_poison.txt")		// 2nd: would build the shared string
+pz.myblob.seek(6); pz.myblob.writen('X', 'c')		// a raw write that bypasses _invalidate
+pz.find("Name")
+AssertEq(dblob.open("tmp_open_poison.txt").getParam("Name"), "clean", "open: raw write cannot poison the shared string")
+
 TestSummary()
