@@ -3232,8 +3232,10 @@ DefOff 	= null
 		}
 		local DN = userparams()								// Mostly here to be accessible by CheckAndCompileExpression
 		local _check = DGetParamRaw(_script + "Condition", ::Property.Get(self,"TrapQVar"), DN)
-		if (!_check)											// Check not set.
-			return DPrint("ERROR: Check parameter for " + _script + " not set.")
+		if (!_check){											// Check not set.
+			DPrint("ERROR: Check parameter for " + _script + " not set.")
+			return RepeatForCopies(::callee(), NAME, NEW, OLD)		// T-195 (review F-2): the copies may still have one.
+		}
 		local satisfied = ::DScript.CheckAndCompileExpression(this, _check)
 
 		DPrint("Check result is: " + satisfied)
