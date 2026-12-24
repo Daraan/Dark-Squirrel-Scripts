@@ -9,7 +9,10 @@ Branch `lane/hud-math`. Commits:
 - `cd73d24` restores the basic mode and adds the exact mode.
 - `f138745` adds the tests and the bench.
 - `ea4e468` fixes a number `Spin` in exact mode.
-- `6cb4047` adds this document; a follow-up commit corrects the recipe and adds tests.
+- `6cb4047` adds this document; `ff9417d` corrects the recipe and adds tests; `f58d920` folds
+  the result into the tracker docs and the manual.
+- A review follow-up makes exact `DHudCompass` cancel the heading only (T-162), caches
+  `R(Offset)` in `DObjectPanTo`, and tightens tests and recipe.
 
 **Nothing here has run in DromEd.** The offline tests prove the algebra. Whether the engine
 works the way the algebra assumes is what the [recipe](#dromed-ab-recipe) checks.
@@ -22,11 +25,13 @@ works the way the algebra assumes is what the [recipe](#dromed-ab-recipe) checks
   - The old code **adds** the camera's bank and pitch. The object stays fixed in your view.
   - `866bf63` **subtracts** the camera heading. Under the parent frame the old code assumes, the
     object then stays fixed in the *world*: it no longer follows the view at all.
-  - `DHudCompass` was unaffected.
+  - `DHudCompass` kept its meaning (fixed world heading) but not its details: `866bf63` flipped
+    its spin direction and moved the bank cancel into the matrix.
 - The old Euler arithmetic is now back as the default **basic** mode.
 - The correct composition is opt-in as the **exact** mode: `[Script]ExactRotation=1`. For each
   class it is the matrix version of that class's own old formula, so the two modes agree
-  wherever the Euler sum was already exact.
+  wherever the Euler sum was already exact. One deliberate exception: exact `DHudCompass` does not
+  subtract the camera bank, so both exact modes assume the same heading-only parent (T-162).
 
 ---
 
@@ -123,11 +128,16 @@ works the way the algebra assumes is what the [recipe](#dromed-ab-recipe) checks
     - `RelativeAngles` matches the matrix convention, as the convention test shows.
     - `SetFacingForced` writes HPB = `z, y, x` × 182, consistent with it.
 13. **Bank handling is inconsistent between the two HUD classes** (T-162).
-    - `DHudObject` *adds* the camera bank; `DHudCompass` *subtracts* it.
+    - Basic `DHudObject` *adds* the camera bank; basic `DHudCompass` *subtracts* it. Both are the
+      original code.
     - If the parent has no bank, the compass counter-rolls while leaning. If it has, `DHudObject`
       doubles the roll.
-    - Only the lean step of the recipe can tell. Both modes keep the old choice so they stay
-      comparable.
+    - Exact mode now picks one side consistently: both classes assume the heading-only parent the
+      `rel pos` maths uses, so exact `DHudCompass` cancels the heading only
+      (`Rz(h)^T·R(Rotation)·R(−Spin)`). Both class comments say the bank term is unverified.
+    - Basic keeps the original `−bank`. `tools/dstest/known_bugs/test_hud_compass_lean.nut` pins
+      it as a failing world-fixed assertion until recipe step D decides; delete that test if D
+      shows the parent does bank.
 14. **A number `Spin` crashed exact mode** (fixed `ea4e468`).
     - `SpinBase * spin` was then a float, and `AnglesToMatrix` needs `.x`.
     - `DoOn` now turns a number into `vector(n)`. That is the same "all three axes" meaning that
@@ -144,7 +154,7 @@ works the way the algebra assumes is what the [recipe](#dromed-ab-recipe) checks
 |---|---|---|---|---|---|
 | T-160 | P1 | `DScript SFX.nut` `DHudObject.GetRotation` | `866bf63` turned "camera bank+pitch added" into "camera heading subtracted". The HUD object stopped following the view (fixed in world instead). Its commit claimed single-axis-identical. | Restore the old arithmetic as basic mode; exact mode = matrix analogue `R(b,p,0)·R(Rotation)·R(Spin)` | ☑ fixed `cd73d24` — pending DromEd (recipe A) |
 | T-161 | P2 | `DHudObject`/`DHudCompass` `BasicRotation`, `DObjectFaceTarget.FacingTo`, `DObjectPanTo` | Euler triples added component-wise are only exact for single-axis offsets. A heading offset or spin breaks when the camera or target is pitched. | Opt-in `ExactRotation=1` composes matrices; basic stays the default (cheaper, old behaviour) | ☑ mitigated `cd73d24` — pending DromEd (recipes B, C, E, F) |
-| T-162 | P3 | `DHudObject.BasicRotation` (+bank) vs `DHudCompass.BasicRotation` (−bank) | The two classes treat the camera bank oppositely; one is wrong while leaning, depending on whether the head submodel banks | Run recipe D; if the compass counter-rolls, drop `v.x` from the compass cancel (both modes) | open — needs DromEd |
+| T-162 | P3 | `DHudObject.BasicRotation` (+bank) vs `DHudCompass.BasicRotation` (−bank) | The two classes treat the camera bank oppositely; one is wrong while leaning, depending on whether the head submodel banks | Exact mode now cancels the heading only (consistent with `DHudObject`); run recipe D: if basic counter-rolls, drop `v.x` from the basic compass cancel too, if exact rolls along with the lean, the parent banks and exact needs the bank back | open — needs DromEd; `known_bugs/test_hud_compass_lean.nut` |
 | T-163 | P3 | `DScript Core.nut:71` | `kDegToRad = 0.01745` is truncated (−0.019%): "90" = 89.983° in matrix maths, 0.068° drift per 360° wrap through `MatrixToAngles` | `const kDegToRad = 0.0174532925` (Core lane) | open |
 | T-164 | P2 | `DScript Core.nut:2542` `PerMidFrame_DoUpdates`, `DHudObject` | The rotation and `rel pos` assume the head submodel has the player object's rotation. `CalcRelTransform(…, vector(), 4, 0)` discards its `rel_facing` output, which is the actual head-versus-object rotation. | Probe P1 of the recipe. If it fails, keep `rel_facing` in a `DHudObject.pos_facing` and have exact mode use `R(parent)^T·W` | open — needs DromEd |
 | T-165 | P3 | `DScript SFX.nut` `DObjectPanTo.PanToTarget` wrap fix | The one-sided `±360` fix only works for in-range angles; a basic-mode `{Offset}` beyond ±180 pans the long way (≈700°) | Normalise each component of `difference` to (−180, 180] | open |
@@ -169,8 +179,10 @@ What each mode computes:
 | | Basic (default) | Exact |
 |---|---|---|
 | `DHudObject` | `<b,p,0> + Rotation + Spin·n` | `R(b,p,0) · R(Rotation) · R(Spin·n)` |
-| `DHudCompass` | `Rotation − <b,0,h> − Spin·n` | `R(b,0,h)^T · R(Rotation) · R(−Spin·n)` |
+| `DHudCompass` | `Rotation − <b,0,h> − Spin·n` | `Rz(h)^T · R(Rotation) · R(−Spin·n)` |
 | `DObjectFaceTarget` | `RelativeAngles + Offset` | `R(RelativeAngles) · R(Offset)` |
+
+A plain-number `Offset` is added to all three axes in both modes; exact needs a vector.
 
 Here `<b,p,h>` = `Camera.GetFacing()`, `n` = the frame counter (0..359), and `R()` =
 `AnglesToMatrix`.
@@ -180,7 +192,9 @@ Implementation notes:
 - Matrices are flat row-major `array(9)`.
 - `R(Rotation)` is built once in `DoOn`. Two scratch matrices per instance are reused every
   frame, so the only per-frame allocations are the vectors that `Camera.GetFacing` and
-  `MatrixToAngles` return.
+  `MatrixToAngles` return, plus `SpinBase * n` when `Spin` is set.
+- `DObjectPanTo` likewise turns each vector `Offset` into `R(Offset)` once in `DoOn` and reuses
+  two scratch matrices per update. `DObjectFaceTarget` fires once per `TurnOn` and allocates.
 - `MatMul(a, b, m)` may write into `a`, never into `b`. `MatMulT(a, b, m)` may write into
   neither.
 - The helpers live on `DHudObject` and are called as `::DHudObject.AnglesToMatrix(…)` by
@@ -210,13 +224,14 @@ Implementation notes:
 - Exact costs about 2–3× basic and about half of `866bf63`.
 - Either is a few µs per HUD object per frame, which is negligible next to the engine call that
   writes the link.
-- A dedicated "plain Rz" path for the compass's heading cancel was not added. With the bank kept
-  (T-162), it is not a pure Rz, and at about 1 µs it is not worth the extra code.
+- The compass's exact heading cancel is now a pure Rz, but it still goes through
+  `AnglesToMatrix` with zero bank and pitch. A dedicated Rz path would save about 1 µs; not worth
+  the extra code. The table above predates that change; the cost is the same.
 
 ## Offline proof
 
-`tools/dstest/tests/test_hud_rotation.nut`, 15 tests. Suite: **170 passed, 0 failed** (baseline
-155). Python `unittest`: 47 OK.
+`tools/dstest/tests/test_hud_rotation.nut`, 17 tests. Suite: **172 passed, 0 failed** (baseline
+155). Python `unittest`: 47 OK. `known_bugs/test_hud_compass_lean.nut` fails on purpose (T-162).
 
 - `AnglesToMatrix` against hand-built `Rz·Ry·Rx` (each single axis and three axes).
 - Convention cross-check with `DScript.RelativeAngles` (+x points at the target).
@@ -232,9 +247,14 @@ Implementation notes:
 - The multi-axis cases where they differ, checked against the reference product.
 - `DoOn` reads the mode, caches the matrix, writes the exact `rel rot` in `FrameUpdate`, and
   survives `World.Reload()`. A number `Spin` works in exact mode.
+- Formula-independent checks under the heading-only parent: exact `DHudCompass` keeps the world
+  orientation fixed (also with bank ≠ 0), exact `DHudObject` stays fixed in the camera frame.
+- `DoOn`: number `Spin` in basic mode, explicit `ExactRotation=0`.
 - `DHudCompass.DoOn` in exact mode: the default `Rotation` is cached.
 - `DObjectFaceTarget` exact `Offset <0,0,-90>`: the model's +y points at a target 45° above.
-- `DObjectPanTo` exact: reaches the same composed end facing.
+- `DObjectPanTo` exact: reaches the same composed end facing, in one update and over a multi-step
+  pan (the mock's `Object.Facing` now follows the `PhysState` `Facing` that `SetFacingForced`
+  writes), with `R(Offset)` cached.
 
 Not provable offline: the engine's angle convention, the `rel rot` semantics, the parent frame,
 and `CameraToWorld`/`WorldToObject` (the mock does not rotate).
@@ -265,16 +285,20 @@ Design Note: DHudObjectOn=FrobInvEnd;DHudObjectOff=FrobInvEnd;DHudObjectMaxSize=
 
 | Step | Do | Expect | If not |
 |---|---|---|---|
-| P1 parent frame (the key probe) | Look ~60° down. Eval `(function(){ local p = vector(), f = vector(); Object.CalcRelTransform(::PlayerID, ::PlayerID, p, f, 4, 0); return f })()`. This is the player object's facing relative to physics submodel 0, the actual link parent. | `f` ≈ `<0,0,0>` (the head has the player object's rotation). Also `Object.Facing(::PlayerID).y` ≈ 0 while `Camera.GetFacing().y` ≈ 60. | T-164: the parent frame carries pitch or bank. Both modes then tilt the object twice as far as the camera, and `rel pos` drifts with pitch. The fix: compose with `R(f)` (see T-164). |
+| P1 parent frame | Look ~60° down. Eval `(function(){ local p = vector(), f = vector(); local ok = Object.CalcRelTransform(::PlayerID, ::PlayerID, p, f, 4, 0); return [ok, p, f] })()`. `f` is the player object's facing relative to physics submodel 0, the actual link parent. | `ok` true **and** `p` non-zero (otherwise the call did nothing and `f` is just its initial zero), then `f` ≈ `<0,0,0>`. Also `Object.Facing(::PlayerID).y` ≈ 0 while `Camera.GetFacing().y` ≈ 60. Supporting evidence only: step A row 2 is the decisive test of the parent frame. | T-164: the parent frame carries pitch or bank. Both modes then tilt the object twice as far as the camera, and `rel pos` drifts with pitch. The fix: compose with `R(f)` (see T-164). |
 | P2 pitch sign | Look down 30°, then up 30° | `Camera.GetFacing().y` ≈ 30, then ≈ 330 | the pitch sign is reversed against `AnglesToMatrix`; report it |
 | P3 lean bank | Lean left/right; eval `Camera.GetFacing().x` | Note the value. If it stays 0, step D is moot and T-162 can be closed. | — |
+
+Do every "look up/down" step below at **two headings 90° apart** (e.g. facing north, then east).
+At heading 0, `parent·R(rel)` and `R(rel)·parent` look the same, so one heading cannot catch a
+wrong composition order.
 
 ### A — `DHudObject`, `Rotation=<0,0,0>` (regression guard for T-160; both modes identical)
 
 | Do | Expect (both modes) | `866bf63` would have shown |
 |---|---|---|
 | Turn 360° with a level view | the object stays fixed on screen, always the same side towards you | the object turning on screen, showing all its sides |
-| Look up 60°, then down 60° | still fixed on screen | the object tilting on screen opposite to the view |
+| Look up 60°, then down 60° (at both headings) | still fixed on screen. **This is the key test of the parent frame (T-164).** | the object tilting on screen opposite to the view |
 
 ### B — `DHudObject`, `Rotation=<0,0,90>` (heading offset; the main A/B)
 
@@ -283,6 +307,10 @@ Design Note: DHudObjectOn=FrobInvEnd;DHudObjectOff=FrobInvEnd;DHudObjectMaxSize=
 | Level view | turned 90° about the screen's vertical axis | the same |
 | Look down 60° | it seems to tip over: the 90° turn is now about an axis tilted 60° towards you. Looking straight down, the object looks rolled 90° in the screen plane. | identical to the level view: nothing changes on screen |
 | Look up 60° | tips the other way | unchanged on screen |
+
+Second exact check, `Rotation=<0,0,45>`, look down 60°: the object must not move on screen
+compared with the level view, and the exact `rel rot` (read the `DetailAttachement` link data) is
+about `<50.8, 37.8, 63.4>` (basic writes `<0, 60, 45>`).
 
 Controls, where both modes must look the same at any pitch:
 
@@ -303,11 +331,16 @@ wrong. Record what you see.
 
 Defaults: `DHudCompassOn=FrobInvEnd;DHudCompassOff=FrobInvEnd;DHudCompassMaxSize=0.25`.
 
-| Do | Expect (both modes) |
-|---|---|
-| Turn 360° | the compass keeps a fixed world heading: its right points north whichever way you face |
-| Look down / up | it stays level in the world: you see its top when looking down |
-| Lean left/right (only if P3 showed a bank) | **Decides T-162.** If the compass stays level in the world, the head submodel banks with the camera and the code is right. If it counter-rolls (tilts opposite to your lean, roughly twice the lean on screen), drop the bank from the compass cancel. Basic and exact differ here: basic rolls about the compass's own x axis (fixed in the world), exact about your current view axis. |
+| Do | Basic | Exact |
+|---|---|---|
+| Turn 360° | the compass keeps a fixed world heading: its right points north whichever way you face | the same |
+| Look down / up | it stays level in the world: you see its top when looking down | the same |
+| Lean left/right (only if P3 showed a bank) | heading-only parent: counter-rolls (tilts opposite to your lean, about twice the lean on screen) | heading-only parent: stays level in the world |
+
+**This decides T-162.** If exact stays level and basic counter-rolls, the parent is heading-only:
+drop the bank from the basic compass cancel too. If exact rolls along with your lean and basic
+stays level, the parent banks: put the bank back into exact (`R(b,0,h)^T`) and `DHudObject`
+should stop adding it.
 
 ### E — `DHudCompass`, `Rotation=<20,0,90>`, `Spin=<0,0,3>` (tilted, spinning compass)
 
@@ -333,7 +366,22 @@ the viewer's facing (`Object.Facing`).
 | Facing `<x,y,z>` | `<0, 315, 270>`: pitched **up** 45° (pitch −45) | `<45, 0, 270>`: banked 45° |
 | Visual | the model's +y side faces the target's heading but stays level | the model's +y side points straight at the target |
 
+Only the **Visual** row discriminates: the facing numbers are computed with the same convention
+this recipe is trying to confirm, so matching them proves nothing on their own.
+
 The same applies to `DObjectPanTo` (end facing).
+
+### G — save/load with exact mode active
+
+`DHudObject` with `Rotation=<0,0,45>;DHudObjectExactRotation=1`, displayed. Save, reload the save,
+then look down 60°: the object must still not move on screen (the mode and the cached matrix are
+rebuilt on `BeginScript`). Repeat with a `DObjectPanTo` mid-pan (`Interval` float): after loading
+it must finish at the same end facing.
+
+### H — number `Spin`
+
+`DHudObjectSpin=2` (a plain number), once basic, once with `ExactRotation=1`: both must spin about
+all three axes at once, look the same at a level view, and log no script error.
 
 ## Unverified
 
