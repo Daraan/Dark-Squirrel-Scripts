@@ -1084,7 +1084,7 @@ class _MockService {
 	static _svc = "DarkUI"
 	function TextMessage(text, color = 0, timems = 0) {
 		::World.Trace("DarkUI", "TextMessage", [text, color, timems])
-		print("[UI] " + text + "\n")
+		::print("[UI] " + text + "\n")	// bare print() resolves through _MockService._get
 	}
 	function ReadBook(...)  { ::World.Trace("DarkUI", "ReadBook", vargv) }
 	function InvItem()      { return 0 }
@@ -1246,7 +1246,7 @@ class IShockOverlayHandler extends IDarkOverlayHandler {}
 ::ShockOverlay <- ::DarkOverlay
 ::ShockGame <- (class extends _MockService {
 	static _svc = "ShockGame"
-	function AddText(text, obj = 0, timems = 0) { print("[UI] " + text + "\n") }
+	function AddText(text, obj = 0, timems = 0) { ::print("[UI] " + text + "\n") }
 })()
 
 // native service *interface classes* NewDark registers in the root table;
