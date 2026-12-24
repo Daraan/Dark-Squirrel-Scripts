@@ -1013,9 +1013,8 @@ Help 		= "Handles Parameter analysis. No ingame use."
 Help2		= "More detail"
 SubVersion 	= 0.72
 />
-//----------------------------------
-_dDebugFlags = null		// DPrint memo: effective script name -> [Script]Debug value. Created per instance on first use.
-
+//---------------------------------- 
+	
 	/*function _get(key){						// could be used to delegate to DScript without prefixing it, but performance wise nahh.
 		if (key == "self"){
 			return __getTable.self.call(this)	// used for self
@@ -1590,6 +1589,8 @@ _dDebugFlags = null		// DPrint memo: effective script name -> [Script]Debug valu
 	}
 
 	#  |--  §Conditional_Debug_Print 	--|
+	_dDebugFlags = null		// DPrint memo: effective script name -> [Script]Debug value. Created per instance on first use.
+
 	function DPrint(dbgMessage = null, DoPrint = null, mode = 3) 	// default mode = ePrintTo.kMonolog | ePrintTo.kUI)
 	{
 		if (!DoPrint){

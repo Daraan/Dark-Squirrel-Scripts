@@ -13,7 +13,9 @@ Branch `lane/core-followups`, from integration tip `b00c449`. All code changes a
 | `0d969c7` | — | `test_dscript_dprint.nut`: 11 characterization tests, committed green against the **unchanged** `DPrint` |
 | `cd34c6f` | T-142 | `DPrint` memoises `[Script]Debug` per instance and effective name |
 | `325f943` | T-142 | Same-line `if (DPrint())` guard on the Stage 1 / 2 (On, Off) / 4A / 5 prints |
-| (this) | — | Docs: `OPEN_TASKS.md` (T-124/155/163 rows, new Group L2 with T-140..T-142), `KNOWN_ISSUES.md`, `CHANGES_AND_VERIFICATION.md` §3.16, §7.10, §13.2, §16, `ROADMAP.md`, `HUD_ROTATION.md`, `BENCH.md` |
+| `edcfec9` | — | Docs: `OPEN_TASKS.md` (T-124/155/163 rows, new Group L2 with T-140..T-142), `KNOWN_ISSUES.md`, `CHANGES_AND_VERIFICATION.md` §3.16, §7.10, §13.2, §16, `ROADMAP.md`, `HUD_ROTATION.md`, `BENCH.md` |
+
+| (this) | — | Moves the `_dDebugFlags` declaration from under `DBasics`' `</ … />` attribute block to just above `DPrint`. An attribute block binds to the next member, so the earlier position took the attributes away from `DCheckString`. Nothing reads them (`getattributes` has no callers), so this is cosmetic. Plus these report corrections |
 
 ## Decisions
 
@@ -32,8 +34,9 @@ Branch `lane/core-followups`, from integration tip `b00c449`. All code changes a
 - The cache is keyed on `divide[2]` after the `$` QVar substitution, so a difficulty-dependent
   file name gets one entry per resolved name.
 - The patch from `lanes/string-io.md` used a lazy `"_fileLoc" in ::DScript` plus `<-`. I declared
-  a real slot instead, because the DScript delegate has `_get`/`_newslot` metamethods (the latter
-  routes QVar-looking names to `SetQVar`).
+  a real slot instead. The DScript delegate has a stack-walking `_get`, and its own delegate is
+  `_tempstore`'s (`DScript Core.nut:992`), whose `_newslot` routes QVar-looking names to
+  `SetQVar`. A literal slot avoids both.
 
 ### T-140 / T-141
 
@@ -53,8 +56,10 @@ Branch `lane/core-followups`, from integration tip `b00c449`. All code changes a
   - Why that is safe: the API reference says `userparams()` is parsed once and cached, and later
     DN changes are not reflected. A per-instance memo is therefore no staler than the engine.
   - Instances are rebuilt on save/load and reload, and the memo goes with them.
-  - The only code that mutates the `userparams()` table (DHub's constructor, `DScript SFX.nut`
-    1697–1809) never touches `…Debug` keys.
+  - Two places mutate the `userparams()` table. `DScript SFX.nut` 1697–1809 never writes a
+    `…Debug` key. DHub's constructor does: a sub-Design-Note `Debug=1` becomes
+    `DHub<Msg>Debug`. That merge finishes inside the constructor, and the key is first looked up
+    at dispatch, so the memo still reads the merged value.
 - **Foreign `this`.** The `DScript.DPrint` delegate can call `DPrint` on a non-`DBasics`
   instance, and the `_` operator calls it on an environment table. Those have no memo slot, so
   they keep the old uncached path.
