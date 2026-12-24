@@ -26,3 +26,36 @@ DTest("DDrunkPlayerTrap: Thief still uses DrkInv speed control (T-170)", functio
 	AssertEq(World.TraceCalls("DrkInv", "RemoveSpeedControl").len(), 1)
 	AssertEq(World.TraceCalls("ShockGame", "AddSpeedControl").len(), 0)
 })
+
+// ---------------------------------------------------------------- DDumpModels
+
+::gMockFileDir <- "/tmp/dstest_defects_"
+
+local function DumpRig(dn) {
+	local f = ::file(::gMockFileDir + "dm.txt", "wb+")
+	foreach (ch in "ModelA\nModelB\nModelC\n") f.writen(ch, 'c')
+	f.close()
+	local trap = World.NewObj("Marker")
+	Property.Set(::_ObjID("Marker"), "PhysDims", "Size", vector(2, 2, 2))	// mock has no model sizes
+	World.SetDN(trap, dn)
+	World.AddScript(trap, "DDumpModels")
+	World.Send(0, trap, "TurnOn")
+	local made = ""
+	foreach (m in ["ModelA", "ModelB", "ModelC"]) made += Object.Named(m) != 0 ? "1" : "0"
+	return made	// one char per model, "1" = created
+}
+
+DTest("DDumpModels reads _script-prefixed keys (T-171)", function () {
+	local made = DumpRig("DDumpModelsFilename=dm.txt;DDumpModelsMaxModels=2;DDumpModelsFirst=ModelB")
+	AssertEq(made, "011", "First=ModelB skips ModelA")
+})
+
+DTest("DDumpModels still reads the bare 0.71 keys (T-171)", function () {
+	local made = DumpRig("Filename=dm.txt;MaxModels=1")
+	AssertEq(made, "100")
+})
+
+DTest("DDumpModels: prefixed key wins over the bare one (T-171)", function () {
+	local made = DumpRig("Filename=nope.txt;MaxModels=3;DDumpModelsFilename=dm.txt;DDumpModelsMaxModels=1")
+	AssertEq(made, "100")
+})
