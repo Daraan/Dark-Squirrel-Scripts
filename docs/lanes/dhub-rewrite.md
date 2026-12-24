@@ -240,7 +240,7 @@ then `check_files.py --base HEAD~1`. DromEd recipes go to `CHANGES_AND_VERIFICAT
 
 ## Status
 
-Implemented: `c9ce8a0` (DHub), `8a67ddd` (T-194), plus docs. dstest: `tests/test_dhub.nut` has 32
+Implemented: `c9ce8a0` (DHub), `8a67ddd` (T-194), plus docs. dstest: `tests/test_dhub.nut` has 33
 tests, and the whole suite and `--load-only` pass. DromEd: not run; recipe in
 `CHANGES_AND_VERIFICATION.md` §15. Deviation from 3.5: `ConstructParameters` is overridden
 instead of the constructor, so `DBaseTrap.constructor` builds the registry and the slots
