@@ -388,3 +388,23 @@ DTest("review F-7: $name resolves a string QVar again; _name_ returns it raw", f
 	AssertEq(Eval("$jf7"), "9", "the string value goes through DCheckString, like the \xA7 lookup")
 	AssertEq(Eval("_jf7_"), "'$jf7target'", "an expression operand is the raw value")
 })
+
+DTest("T-187 C (author 2026-12-24): true/false onto an engine integer QVar are stored as 1/0", function () {
+	::Quest.Set("jbool", 7)
+	local p = Prints(function () { Run(@() ::DScript.SetQVar("jbool", true)) })
+	AssertEq(::Quest.Get("jbool"), 1)
+	AssertEq(typeof ::Quest.Get("jbool"), "integer")
+	AssertEq(p.find("ERROR"), null, p)
+	Run(@() ::DScript.SetQVar("jbool", false))
+	AssertEq(::Quest.Get("jbool"), 0)
+	AssertFalse(::DHandler.IsDataSet("qvar_jbool"), "no second copy")
+	local trap = PRig("DTrapSetQVar", "Name=jbool;Operation=VAL < 3")	// a comparison result is a bool
+	PFire(trap, "TurnOn")
+	AssertEq(::Quest.Get("jbool"), 1)
+})
+
+DTest("T-187 C: a bool for a name that is not an engine QVar keeps the old tier", function () {
+	Run(@() ::DScript.SetQVar("jbool2", true))
+	AssertFalse(::Quest.Exists("jbool2"))
+	AssertEq(::QShow(Run(@() ::DScript.GetQVar("jbool2"))), "true")
+})
