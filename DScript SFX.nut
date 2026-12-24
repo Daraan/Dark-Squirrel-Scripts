@@ -1761,7 +1761,7 @@ class DDirector extends DObjectPanTo
 				::DHandler.PerFrame_ReRegister(this, 1)
 		}
 		DN[_script + "AutoOff"] <- false
-		if (::DBaseTrap.RepeatForCopies.call(this,::callee())){			// Don't want to call DTrigger repeat here.
+		if (RepeatForCopies(::callee())){
 			base.OnBeginScript() 										// Active is integer so base should ignore this.
 		}
 	}
