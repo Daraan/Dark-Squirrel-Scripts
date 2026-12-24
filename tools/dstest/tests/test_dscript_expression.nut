@@ -157,3 +157,12 @@ DTest("T-201 (F-G1): a nested evaluation on another object keeps the outer expre
 	AssertEq(::DScript._exprDepth, 0)
 	foreach (k, v in ::DScript._tempstore) AssertFalse(::startswith(k, "_Ref"), "left behind: " + k)
 })
+
+DTest("T-203: Operation=0 resets the QVar (the manual's corrected example)", function () {
+	Quest.Set("dstest_reset", 5)
+	local t = World.NewObj("Marker")
+	World.SetDN(t, "DTrapSetQVarName=dstest_reset;DTrapSetQVarOperation=0")
+	World.AddScript(t, "DTrapSetQVar")
+	World.Send(0, t, "TurnOn")
+	AssertEq(Quest.Get("dstest_reset"), 0, "integer 0 is an Operation, not a missing one")
+})
