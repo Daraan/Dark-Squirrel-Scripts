@@ -942,6 +942,8 @@ DScript <- {
 		# |-- Test if the given type can be used
 		if (::Quest.Exists(name) && (type == eDQVarType.kTypeAuto || type == null || type >= eDQVarType.kScalarCampaign)){
 			// T-187 C (auto and scalar types; an explicit table/blob type -3..-5 keeps the old path): an engine integer QVar never gets a second copy in another tier; $name and _name_ read the engine first.
+			if (::type(value) == "bool")						// author 2026-12-24: true/false are 1/0, e.g. the result of VAL > 3
+				value = value ? 1 : 0
 			local fits = ::type(value) == "float" && value > -2147483649.0 && value < 2147483648.0	// review F-3: false for NaN, inf, out of int range
 			if (fits){
 				local rounded = (value < 0 ? value - 0.5 : value + 0.5).tointeger()	// half away from zero: 2.5 -> 3, -2.5 -> -3
