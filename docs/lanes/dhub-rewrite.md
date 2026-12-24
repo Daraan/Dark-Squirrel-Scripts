@@ -216,6 +216,15 @@ then `check_files.py --base HEAD~1`. DromEd recipes go to `CHANGES_AND_VERIFICAT
 
 ## 5. Open questions for the user
 
+**Decided by the user, 2026-12-24:**
+- Q2: accept `DHubRelay` as the `TOn` default.
+- Q3: numbered entries are independent.
+- Q4: per-frame entries are re-registered after a load ("try to preserve").
+- Q5: `DHubCopies` is invalid. It gets an editor-only error, like `ReportEmptyParams`.
+- Q7: reserved names are accepted.
+
+Q1, Q6, Q8 and Q9 are still open.
+
 Each has a recommendation; Phase 2 follows the recommendation unless told otherwise.
 
 - **Q1 — same message on `Repeat=-1`.** The class docstring says "-1 until the message is
