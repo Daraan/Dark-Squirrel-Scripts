@@ -1658,6 +1658,7 @@ SubVersion 	= 0.77
 
 _script 	  = null	//  Used as artificial ClassName for Copies
 SourceObj 	  = null	//	The actual source of a message.
+_dSlots		  = null	//	P-2, effective name -> Count/Capacitor slot bits (DSlots). Created per instance by ConstructSlots.
 _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Created per instance on first use.
 
 	# |-- Constructor --| #
@@ -1687,6 +1688,19 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 		if (DGetParam(_script+"Capacitor",	 1,DN) > 1)	{if (!keepExisting || !IsDataSet(_script+"Capacitor"))	SetData(_script+"Capacitor",	0)}	else {ClearData(_script+"Capacitor")}
 		if (DGetParam(_script+"OnCapacitor", 1,DN) > 1)	{if (!keepExisting || !IsDataSet(_script+"OnCapacitor"))	SetData(_script+"OnCapacitor",	0)}	else {ClearData(_script+"OnCapacitor")}
 		if (DGetParam(_script+"OffCapacitor",1,DN) > 1)	{if (!keepExisting || !IsDataSet(_script+"OffCapacitor"))	SetData(_script+"OffCapacitor",0)}	else {ClearData(_script+"OffCapacitor")}
+		if (!_dSlots)
+			_dSlots = {}								// per instance: a class-level table default would be shared
+		_dSlots[_script] <- DSlots(true)				// P-2: the slots exist exactly as set above, until the next construction
+	}
+
+	function DSlots(ask = false){
+	/* P-2: bit mask of _script's Count/Capacitor data slots - 1 Capacitor, 2 OnCapacitor, 4 OffCapacitor, 8 Counter.
+		Recorded by ConstructSlots for every name it set up (base, copies, DTrigger T names); a name it never
+		saw (DHub entries, SFX "On"+msg) asks the engine, as before. */
+		if (!ask && _dSlots && (_script in _dSlots))
+			return _dSlots[_script]
+		return (IsDataSet(_script+"Capacitor")? 1 : 0) | (IsDataSet(_script+"OnCapacitor")? 2 : 0)
+			| (IsDataSet(_script+"OffCapacitor")? 4 : 0) | (IsDataSet(_script+"Counter")? 8 : 0)
 	}
 
 	function DIsKeyless(DN, name = null){
@@ -2041,7 +2055,8 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 		Abuses (null==null)==true, Once abort is false it can't be true anymore.
 		As a little reminder Capacitors should abort until they are full.
 	*/	
-		if (DIsKeyless(DN) && !IsDataSet(_script+"Capacitor") && !IsDataSet(_script+"OnCapacitor") && !IsDataSet(_script+"OffCapacitor") && !IsDataSet(_script+"Counter")){
+		local slots = DSlots()			// P-2: Count/Capacitor slot bits, no engine call
+		if (!slots && DIsKeyless(DN)){
 			// P-3: no FailChance, Count, Delay or Capacitor key and no slot - nothing below can abort or delay.
 			if (DPrint()) DPrint("Stage 5 - Script will be executed. Source Object was: ("+SourceObj+")")
 			return true
@@ -2054,9 +2069,9 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 	
 	# |-- 		Is a Capacitor set 		--|
 		local abort = null																		
-		if (IsDataSet(_script+"Capacitor"))								{if(DCapacitorCheck(DN,""))				{abort = true}		 else {abort=false}}
-		if (IsDataSet(_script+"OnCapacitor")  && ScriptAction == kScriptTurnOn ){if(DCapacitorCheck(DN,"On")) {if (abort==null){abort = true}} else {if (abort==null){abort=false}}}
-		if (IsDataSet(_script+"OffCapacitor") && ScriptAction == kScriptTurnOff){if(DCapacitorCheck(DN,"Off")){if (abort==null){abort = true}} else {if (abort==null){abort=false}}}
+		if (slots & 1)													{if(DCapacitorCheck(DN,""))				{abort = true}		 else {abort=false}}
+		if ((slots & 2) && ScriptAction == kScriptTurnOn ){if(DCapacitorCheck(DN,"On")) {if (abort==null){abort = true}} else {if (abort==null){abort=false}}}
+		if ((slots & 4) && ScriptAction == kScriptTurnOff){if(DCapacitorCheck(DN,"Off")){if (abort==null){abort = true}} else {if (abort==null){abort=false}}}
 		if (abort){ //If abort changed to true.
 			#DEBUG POINT
 			DPrint("Stage 3X - Not activated as ("+ScriptAction+")Capacitor threshold is not yet reached.")
@@ -2064,7 +2079,7 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 		}
 		
 	# |-- 		  Is a Count set 		--|
-		if (IsDataSet(_script+"Counter")){
+		if (slots & 8){
 			local CountOnly = DGetParam(_script + "CountOnly", FALSE, DN)	//Count only ONs or OFFs
 			if (CountOnly == FALSE || CountOnly + ScriptAction == 2)				//Disabled or On(param1+1)==On(func1+2), Off(param2+1)==Off(func0+2); 
 			{

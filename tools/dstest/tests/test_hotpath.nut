@@ -189,3 +189,26 @@ DTest("P-3: a keyed script still reads its parameters", function () {
 	local l = LookupsPerMessage(PRig("CountingProbe", "On=TurnOn"))
 	AssertTrue(l[0] > 2, "keyed: the full path")
 })
+
+// ---- P-2 pin: fails when DCheckParameters asks the engine for the slots again.
+::gIsDataSet <- 0
+class SlotProbe extends ProbeTrap {
+	function IsDataSet(name) { ::gIsDataSet++; return base.IsDataSet(name) }
+}
+
+DTest("P-2: no IsDataSet per message for Count/Capacitor checks", function () {
+	local trap = PRig("SlotProbe", "Count=100;OnCapacitor=1;Condition=1")
+	PFire(trap)
+	::gIsDataSet = 0
+	PFire(trap); PFire(trap); PFire(trap)
+	AssertEq(::gIsDataSet, 0, "was 4 per message")
+	AssertEq(Seq(), "TurnOn,TurnOn,TurnOn,TurnOn")
+})
+
+DTest("P-2: a name ConstructSlots never saw still asks the engine", function () {
+	local trap = PRig("SlotProbe", "Count=1")
+	local s = World.GetScript(trap, "SlotProbe")
+	s._dSlots = null								// as for a subclass that skips base.constructor
+	PFire(trap); PFire(trap)
+	AssertEq(Seq(), "TurnOn", "Count=1 still holds")
+})
