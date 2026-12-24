@@ -337,3 +337,14 @@ DTest("DHub: Debug in one entry prints for that entry only", function () {
 	AssertFalse(hub.DPrint())
 	hub._script = "DHub"
 })
+
+// T-194: DGetStringParamRaw looked at the first hit only and did not check for '=' after it.
+DTest("T-194: DGetStringParamRaw finds the key, not a key it is part of", function () {
+	AssertEq(::DScript.DGetStringParamRaw("On", "def", "TOn=a;On=b"), "b")
+	AssertEq(::DScript.DGetStringParamRaw("On", "def", "OnTarget=x;On=b"), "b")
+	AssertEq(::DScript.DGetStringParamRaw("On", "def", "TOn=a"), "def")
+	AssertEq(::DScript.DGetStringParamRaw("On", "def", "On"), "def", "key without value")
+	AssertEq(::DScript.DGetStringParamRaw("TOn", "def", "TOn=a;On=b"), "a")
+	AssertEq(::DScript.DGetStringParamRaw("On", "def", "TOn=a;On=b;X=c"), "b")
+	AssertEq(::DScript.DGetStringParamRaw("A", "def", "B=1,A=2", ",="), "2", "custom separators")
+})

@@ -530,21 +530,20 @@ DScript <- {
 	}
 	
 	function DGetStringParamRaw(param, defaultValue, str, separators = eSeparator.kStringData){
-	/* Like the class DGetParam function but works with strings instead of a table/class. */
+	/* Like the class DGetParam function but works with strings instead of a table/class.
+		T-194: a hit counts only at the start or right after the key separator ;, and right before the value separator =
+		- "On" is neither the tail of "TOn" nor the head of "OnTarget". */
 		str 		= str.tostring()
 		local key 	= str.find(param)
-		if (key != null){
-			// Problem are substrings like TOn and On
-			// So make sure it is ;TOn and On or start of string.
-			// Could be done easier but less efficient with split, array find.
-			if (key != 0 && str[key - 1] != separators[0])
-				return defaultValue
-		
-			local start = str.find(separators[1].tochar(), key)		// find next = separator
-			local end   = str.find(separators[0].tochar(), start)	// slice until next ;
-			if (end)
-				return str.slice(start + 1, end)
-			return str.slice(start + 1)	// end = null; slice until end of string.
+		while (key != null){
+			local start = key + param.len()						// where the = must be
+			if ((key == 0 || str[key - 1] == separators[0]) && start < str.len() && str[start] == separators[1]){
+				local end = str.find(separators[0].tochar(), start)	// slice until next ;
+				if (end != null)
+					return str.slice(start + 1, end)
+				return str.slice(start + 1)						// slice until end of string.
+			}
+			key = str.find(param, key + 1)
 		}
 		return defaultValue
 	}
