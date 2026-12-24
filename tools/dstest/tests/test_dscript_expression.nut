@@ -1,0 +1,102 @@
+// The `_` operator / DScript.CheckAndCompileExpression - Core review 2026-12-24,
+// T-180, T-181, T-185, T-188 (and harness gap H-1: Squirrel 3.2's array.apply passes the
+// index as a second argument, so the old tokenizer could not even run here).
+
+local function Rig(dn = "", name = "") {
+	local o = World.NewObj("Marker", name)
+	World.SetDN(o, dn)
+	return { obj = o, s = World.AddScript(o, "DRelayTrap") }
+}
+
+local function Expr(s, str) { return ::DScript.CheckAndCompileExpression(s, str) }
+
+DTest("T-180: a _ parameter value is compiled, not a wrong-arity throw", function () {
+	Quest.Set("dstest_qa", 5)
+	local r = Rig("DRelayTrapA=\"_1+1\";DRelayTrapB=\"__$dstest_qa_+1\";DRelayTrapC=\"_$dstest_qa_ > 3\"")
+	AssertEq(r.s.DGetParam("DRelayTrapA"), 2)
+	AssertEq(r.s.DGetParam("DRelayTrapB"), 6, "leading __ = operator + operand opener")
+	AssertEq(r.s.DGetParam("DRelayTrapC"), true, "the operator _ also opens an operand")
+})
+
+DTest("T-180: the manual's examples evaluate", function () {
+	Quest.Set("dstest_q1", 3); Quest.Set("dstest_q2", 4)
+	local r = Rig("DRelayTrapA=\"_(_$dstest_q1_) * (_$dstest_q2_)\";DRelayTrapB=\"_(_[random]4,4_)+(_[random]1,1_)\"")
+	AssertEq(r.s.DGetParam("DRelayTrapA"), 12)
+	AssertEq(r.s.DGetParam("DRelayTrapB"), 5)
+	AssertEq(Expr(r.s, "_(_$dstest_q1_) >= 2?(_[me]_) : (_[player]_)"), r.obj)
+	AssertEq(Expr(r.s, "_(_$dstest_q1_) >= 2_"), true, "DTrigQVar doc form, trailing _ is a wrapper")
+	// CHANGES_AND_VERIFICATION 12.1 recipes: a _( … )_ wrapper in the middle
+	local VAL = 10
+	AssertEq(::DScript.CheckAndCompileExpression(r.s, "VAL + _(_[random]2,2_)_"), 12)
+	AssertEq(Expr(r.s, "_(_[random]3,3_) > 2_"), true)
+	AssertEq(Expr(r.s, "(_$dstest_q1_)_ * 2"), 6)
+})
+
+DTest("T-181: an operand followed by an operator character", function () {
+	Quest.Set("dstest_qa", 5)
+	local s = Rig().s
+	AssertEq(Expr(s, "_$dstest_qa_+1"), 6)
+	AssertEq(Expr(s, "_$dstest_qa_*2"), 10)
+	AssertEq(Expr(s, "_$dstest_qa_>3"), true)
+	AssertEq(Expr(s, "_$dstest_qa_/2"), 2)
+	AssertEq(Expr(s, "2*_$dstest_qa_"), 10)
+	AssertEq(Expr(s, "_1 < 2"), true, "a leading _ before a non-operator is only the marker")
+})
+
+DTest("T-181: [|set|] operand followed by .len()", function () {
+	local arch = World.NewArchetype("DstExprArch")
+	World.NewObj(arch); World.NewObj(arch); World.NewObj(arch)
+	local s = Rig().s
+	AssertEq(Expr(s, "_[|@DstExprArch|]_.len()"), 3)
+	AssertEq(Expr(s, "_(_[|@DstExprArch|]_).len() > 0_"), true, "CHANGES_AND_VERIFICATION 1.x recipe")
+})
+
+DTest("T-181: underscores in identifiers, strings and QVar names are kept", function () {
+	Quest.Set("goal_state_0", 3)
+	local s = Rig().s
+	local probe_under_score = 4		// read from the frame above CheckAndCompileExpression: call it directly
+	AssertEq(::DScript.CheckAndCompileExpression(s, "probe_under_score + 1"), 5)
+	AssertEq(Expr(s, "\"a_b\""), "a_b")
+	AssertEq(Expr(s, "goal_state_0 + 1"), 4)
+	AssertEq(Expr(s, "_$goal_state_0_ + 1"), 4, "underscores inside an operand")
+})
+
+DTest("T-181: non-string input", function () {
+	AssertEq(Expr(Rig().s, 5), 5)
+	local trap = World.NewObj("Marker")
+	World.SetDN(trap, "DTrapSetQVarName=dstest_int;DTrapSetQVarOperation=7")
+	World.AddScript(trap, "DTrapSetQVar")
+	World.Send(0, trap, "TurnOn")
+	AssertEq(Quest.Get("dstest_int"), 7)
+})
+
+DTest("T-185: QVAR() reads a quest variable", function () {
+	Quest.Set("dstest_qv", 2); Quest.Set("goal_state_0", 3)
+	local s = Rig().s
+	AssertEq(Expr(s, "QVAR(\"dstest_qv\") * 2"), 4)
+	AssertEq(Expr(s, "QVAR(\"goal_state_0\") * 2"), 6)
+})
+
+DTest("T-181: plain Squirrel without a closing _ passes through untouched", function () {
+	local s = Rig().s
+	AssertEq(Expr(s, "-3 + 1"), -2)
+	AssertEq(Expr(s, "[1,2].len()"), 2)
+	AssertEq(Expr(s, "{a_b = 1}.a_b"), 1, "underscore before a letter")
+	AssertEq(Expr(s, "\"x_\" + \"_y\""), "x__y", "_ before a quote is not an opener")
+	// Known limit: an _ directly before an operator character opens an operand even inside a
+	// string literal ("a_<b"). Write a space or "\x5F" there.
+})
+
+DTest("T-188: the _tempstore clear removes every user variable", function () {
+	local ts = ::DScript._tempstore
+	for (local i = 0; i < 12; i++) ts.rawset("dstest_v" + i, i)
+	Expr(Rig().s, "1")
+	foreach (k, v in ts) AssertEq(k, "THIS", "left behind: " + k)
+})
+
+DTest("T-188: [|set|] reference slots do not accumulate", function () {
+	World.NewObj(World.NewArchetype("DstExprRef"))
+	local s = Rig().s
+	for (local i = 0; i < 5; i++) AssertEq(Expr(s, "_[|@DstExprRef|]_.len()"), 1)
+	foreach (k, v in ::DScript._tempstore) AssertFalse(::startswith(k, "_Ref"), "left behind: " + k)
+})
