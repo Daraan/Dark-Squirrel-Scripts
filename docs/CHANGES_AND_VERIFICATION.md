@@ -1144,6 +1144,19 @@ error (`the index 'foo' does not exist`) — the trap still reads its own parame
 the first logged it; afterwards the trap was stuck in T mode, read `DHitScanTrapTOn` as its On list
 and ignored `Test` until reload.
 
+**Remaining hand-juggled sites (`lane/script-throw-paths`):** `DBaseTrap.FrameUpdate`,
+`DTrigger.FrameUpdate`, `DTrigger.OnBeginScript`, `DTrigger.ConstructParameters` and
+`DHitScanTrap.DoOff`. dstest: `tests/test_script_throw_paths.nut` (5 cases, all fail on the old
+code). The `DHub` sites are left to the T-40 rewrite (section 15).
+
+- **Per-frame copy:** on a `DRelayTrap` set `DRelayTrapCopies=2;DRelayTrap2On=Foo;DRelayTrap2Delay=1F;DRelayTrap2Target=->NoSuchProperty`,
+  send `Foo` in game mode, then `TurnOn`. **Pass:** the per-frame error repeats in the log, and `TurnOn`
+  still relays to the base `ControlDevice` targets. **Old:** after the first frame the instance read
+  `DRelayTrap2…` for everything, so `TurnOn` went nowhere.
+- **`DTrigger` load:** start a copy's per-frame T repeat (`DHitScanTrap2TDelay=1F`), save, remove
+  `DHitScanTrap2TDelay` from the Design Note, load. **Pass:** one error at load, and the trap still
+  answers `Test` under its own parameters. **Old:** it stayed on `DHitScanTrap2T`.
+
 **Design rule that still stands:** any new code that mutates `_script` by hand must restore it on
 every exit path, including error paths. T-91 was hardened at the known sites, not eliminated as a
 class of bug.
