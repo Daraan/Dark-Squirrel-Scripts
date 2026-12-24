@@ -1,16 +1,19 @@
 # Lane A — `_script` restore family (`lane/copies-script`)
 
-Branch `lane/copies-script`, based on `b00c449`. Fixes T-122 (P1), T-121 and T-102 at the root;
-sharpens T-91 and T-112; logs T-130..T-133. Tracked docs are updated directly
-(`OPEN_TASKS.md`, `KNOWN_ISSUES.md`, `CHANGES_AND_VERIFICATION.md` §12.4/§15/§17.2, `ROADMAP.md`
-1.3, `CLAUDE.md` status list).
+Branch `lane/copies-script`, based on `b00c449`. Round 1 fixes T-122 (P1), T-121 and T-102 at the
+root, sharpens T-91 and T-112 and logs T-130..T-133. Round 2 (follow-up) fixes T-131 and T-133,
+removes the dead code of T-130, half-fixes T-112 and logs T-134. Tracked docs are updated directly
+(`OPEN_TASKS.md`, `KNOWN_ISSUES.md`, `CHANGES_AND_VERIFICATION.md` §5.4/§12.4/§12.5/§15/§17.2,
+`ROADMAP.md` 1.3, `CLAUDE.md` status list).
 
 ## Commits
 
 | Commit | What |
 |---|---|
 | `010a7a1` | Code + tests: `RepeatForCopies` restores `_script` after the callee returns; `DHub.OnMessage` restores before returning; `test_copies_stale_script.nut` moved to `tests/` and extended |
-| this commit | Docs, T-131 failing test in `known_bugs/`, this report |
+| `40af989`, `a1105c8` | Docs, T-131 failing test in `known_bugs/`, this report |
+| `d1145a1` | Round 2 code + tests: DTrigger T handlers serve copies (T-131), `DeRegisterAll` sweeps by instance (T-133), `DTrigger.RepeatForCopies` removed (T-130); T-134 pinned in `known_bugs/` |
+| next commit | Round 2 docs |
 
 ## What changed and why
 
@@ -48,7 +51,46 @@ practice, so `RepeatForCopies` returns before touching `_script`). dstest confir
   one-liner; adding the re-register is the behaviour change that wants DromEd.
 - `DPrint`, `SetQVar`, the `>` branch of `DCheckString`: lane B's area, untouched.
 
-## New tickets
+## Round 2 — T-131, T-133, T-130 (`d1145a1`)
+
+**T-131, `DTrigger` (`DScript Core.nut:2233-2318`).** DTrigger's T handlers matched only the base
+name, and the copy pass of `DBaseTrap.OnTimer` / `OnBeginScript` re-enters the DBaseTrap function
+(its own `::callee()`), never the DTrigger override. Rather than change how `RepeatForCopies`
+dispatches (that would re-run every subclass's whole `OnTimer` per copy), the T handlers now work
+out the owner from the name itself:
+
+- `TOwner(name, suffix)` maps `X2TDelayed` → `X2`, `XT` → `X`. It only accepts the class name or the
+  class name + an integer > 1, so another script's timer, or a class whose own name ends in `T`, is
+  not mistaken for a T name.
+- `OnTimer` (TDelayed, TFalloff) and `FrameUpdate` run under that owner and set `_script` back to the
+  class name afterwards. The relay reads the owner's own `TOn` / `Target`.
+- `OnBeginScript` re-registers `TInfRepeat` for the base and every copy, with the payload test
+  pinned to index 0/1 like DBaseTrap's (the T-112 half). Per-mid-frame T repeats are still not
+  re-registered; that is the T-112 behaviour change that wants DromEd.
+
+**T-133, `DScriptHandler.DeRegisterAll` (`:2611`).** It returned at the first registered key and
+looked up by `_script`, so copies' and all DTrigger T-side registrations survived `EndScript`. It
+now removes every entry of both databases whose instance slot is this instance; no copy pass,
+nil databases skipped. It still deletes raw and does not clear `PerFrame_Active` or the overlay
+updater, as before. `EndScript` may also arrive on unload, and clearing the flags there could stop
+the loop after a reload.
+
+**T-130.** `DTrigger.RepeatForCopies` removed; its T pass could never call anything. The one
+observable difference: `DBaseFunction` on a DTrigger returns the copy-pass result instead of `true`,
+and no caller reads it. `DScript SFX.nut:1764` still calls `DBaseTrap.RepeatForCopies` explicitly;
+that is now the same function.
+
+**Found: T-134 (P2).** While writing the `TCapacitorFalloff` test: DTrigger's `TCount` /
+`TCapacitor` are never initialised (`ConstructParameters` makes no `<Script>TCounter` /
+`<Script>TCapacitor` slot), so they are silently ignored, for the base too. That is presumably what
+the dead T pass was for. `TCapacitorFalloff` for copies is routed by the T-131 fix but cannot run
+until T-134 is fixed, and §5.4's falloff check is marked blocked. Pinned:
+`tools/dstest/known_bugs/test_trigger_tcounters.nut` (2/2 fail).
+
+**Not done:** T-132. It does not fall out of these fixes, and both sites (`DPersistentSave.OnSim`,
+`DTweqDevice` constructor) need their own rig. The row stands.
+
+## New tickets (round 1)
 
 - **T-130 (P3)** — `DTrigger.RepeatForCopies`'s second "T parameters" pass is dead: in T mode
   `GetClassName()` is `<Script>T`, so it reads `<Script>TCopies` (unset, returns `true`). If a user
@@ -77,9 +119,21 @@ practice, so `RepeatForCopies` returns before touching `_script`). dstest confir
 - `DTrigger` T-122 and T-121: it overrides `RepeatForCopies`.
 - `DHub` T-102: `_script == "DHub"` after `OnMessage` and after a delayed entry's `OnTimer`.
 
-`tools/dstest/known_bugs/test_trigger_copy_timer.nut`: T-131, 1 of 3 fails as expected.
+Round 2: `tools/dstest/tests/test_trigger_copy_timer.nut`, 10 tests. Run against the old Core,
+7 fail and 3 pass (two controls, plus the "no registration" EndScript case):
 
-Runs on `010a7a1` (WSL Ubuntu-24.04):
+- T-131: copy `TDelay`; copy `TDelay` + `TRepeat=2`; a copy's per-frame T repeat relays the copy's
+  `TOn` (old: `TurnOn` from `DoOn`); and it is re-registered for the new instance after a reload.
+- T-133: base + copy 2 per-frame (`DRelayTrap`, bare `DBaseTrap`), DTrigger T names, no
+  registration at all.
+
+Per-frame tests send without pumping and clear `PerFrame_Active`, because the mock's `Pump` aborts the
+self-reposting `DoUpdates` loop as a storm. They then drive frames by hand, the way `OnDoUpdates` does.
+
+Runs on `d1145a1` (WSL Ubuntu-24.04): dstest `files: 16 run, 16 ok, 0 failed`; sqtest
+`ALL TESTS PASSED`; Python `OK`; `check_files.py --base HEAD~1` all ok.
+
+Round 1 runs on `010a7a1`:
 
 - dstest: `files: 15 run, 15 ok, 0 failed`
 - sqtest: `ALL TESTS PASSED`
@@ -88,7 +142,9 @@ Runs on `010a7a1` (WSL Ubuntu-24.04):
 
 ## Unverified
 
-Nothing has run in DromEd. The recipes are in `CHANGES_AND_VERIFICATION.md` §12.4 (T-121, T-122)
-and §15 (T-102, regression check only: the `DGetParamRaw` fallback masks the stale name). dstest
-uses a mock `squirrel.osm`. The fix depends only on Squirrel semantics, not on engine calls, so a
-mock artefact is unlikely.
+Nothing has run in DromEd. The recipes are in `CHANGES_AND_VERIFICATION.md` §12.4 (T-121, T-122),
+§12.5 (T-131, T-133) and §15 (T-102, regression check only: the `DGetParamRaw` fallback masks the stale name). dstest
+uses a mock `squirrel.osm`. The fixes depend only on Squirrel semantics, not on engine calls, so a
+mock artefact is unlikely. The exception is the per-frame loop: the mock cannot run `DoUpdates`, so
+frames are driven by hand, and whether the engine sends `EndScript` on save/load (see T-133) is
+unverified.

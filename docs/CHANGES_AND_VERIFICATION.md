@@ -525,7 +525,9 @@ DHitScanTrapTOn=TurnOn;DHitScanTrapTarget=<objB>
 ```
 
 **Pass:** on a hit, the TurnOn arrives at B after 3 seconds and repeats twice more. Add
-`DHitScanTrapTCapacitorFalloff=2` and confirm the falloff timer fires under the `T` name.
+`DHitScanTrapTCapacitorFalloff=2` and confirm the falloff timer fires under the `T` name —
+**blocked by T-134**: no T capacitor is ever charged, so no falloff timer starts. Skip this check
+until T-134 is fixed.
 **Old:** nothing arrived at all — the delayed branch was scheduled under a name no handler matched.
 
 **Save/load during a pending `TDelay`:** the delayed chain must survive (the new `OnBeginScript`
@@ -1115,6 +1117,35 @@ on at that first frob. **Old:** the first `TurnOn` after the copy's timer was sw
 second one worked. Repeat with `DRelayTrap2Capacitor=3;DRelayTrap2CapacitorFalloff=1` instead of
 the `Delay` (press E once, wait for the falloff tick, frob C): same pass criterion.
 
+### 12.5 `DTrigger` copies keep their T-side timing; script end clears every per-frame entry (T-131, T-133 — `d1145a1`)
+
+*Was:* a copy's T timers (`<Script>2TDelayed`) were matched by nobody, a copy's per-frame T repeat
+ran the script's own action and relayed the default `TurnOn`, and neither was re-registered after a
+load (T-131). At `EndScript` only the first per-frame registration was removed, and a `DTrigger`'s
+T-side ones never (T-133). dstest: `tools/dstest/tests/test_trigger_copy_timer.nut`.
+
+On a `DHitScanTrap` that hits the player (as in §5.4), light B as target:
+
+```
+DHitScanTrapOn=Test;DHitScanTrapFrom=[me];DHitScanTrapTo=player
+DHitScanTrapCopies=2;DHitScanTrap2On=Test2;DHitScanTrap2From=[me];DHitScanTrap2To=player
+DHitScanTrap2TDelay=2;DHitScanTrap2TRepeat=1;DHitScanTrap2TOn=TurnOn;DHitScanTrap2Target=<objB>
+```
+
+**T-131 delay — run:** send `Test2` (e.g. a button with `DRelayTrapTOn=Test2`). **Pass:** B turns
+on after 2 s, and gets a second `TurnOn` 2 s later (`TRepeat=1`). **Old:** nothing arrived.
+
+**T-131 per frame — run:** change `DHitScanTrap2TDelay=2` to `DHitScanTrap2TDelay=10F` and drop
+`TRepeat`; set `DHitScanTrap2TOn=TurnOff` and switch B on by hand first. Send `Test2`. **Pass:** B
+goes off (the copy's own `TOn`), and with `DHitScanTrapDebug=1` no `DoOn` stage lines repeat every
+10 frames. Save and reload while it runs: the relay keeps coming. **Old:** every 10 frames the
+script re-ran its hit scan under the name `DHitScanTrap2T` and relayed `TurnOn`; after a load the
+repeat stopped.
+
+**T-133 — run:** with the per-frame copy running, destroy the trap object in game mode (e.g. via the
+MCP bridge: `eval` `Object.Destroy(<trap id>)`). **Pass:** no monolog errors in the following frames. **Old:** the copy's
+(and any T-side) entry stayed in the handler and kept calling `FrameUpdate` on the ended script.
+
 ---
 
 ## 13. `DScript File&Blob.nut` — `dfile` / `dblob` / `dCSV`
@@ -1285,8 +1316,8 @@ came out even. Verify against the `{` recipes rather than the census.
 - **T-91 as a design property** — hardened at the known sites, but any new code mutating `_script`
   must still restore it on every exit path. `RepeatForCopies` and `DHub.OnMessage` now restore on
   every exit (section 12.4); the hand-juggled `DTrigger` sites still restore on normal paths only.
-- **T-131** — a `DTrigger` copy's T-side timing (`TDelay`, `TCapacitorFalloff`, per-frame T
-  repeat) is lost; failing test in `tools/dstest/known_bugs/test_trigger_copy_timer.nut`.
+- **T-134** — a `DTrigger`'s T-side `Count` / `Capacitor` are never initialised, so they (and
+  `TCapacitorFalloff`) are ignored; failing test in `tools/dstest/known_bugs/test_trigger_tcounters.nut`.
 - `DScript_ModdingTools.nut` has never had a line-by-line review (skipped mid-run in wave 2).
 - The undercover suite's *tracked* bugs are fixed, but the suite has no line-by-line review either.
 
