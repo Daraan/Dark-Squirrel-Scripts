@@ -906,6 +906,7 @@ DScript <- {
 				break
 			case eDQVarType.kCampaignBlob :
 				::Quest.BinSet(name, value)
+				break										// T-124: fell into Quest.Set and skipped the QuestChange notify
 			default:
             	return ::Quest.Set(name, value, type)
 		}
