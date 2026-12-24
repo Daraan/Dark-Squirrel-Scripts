@@ -30,6 +30,10 @@ yet, or the review found smaller problems than the ones below.
   test.
 - Keep an eye on `monolog.txt` / `Thief2.log`. Set `[ScriptName]Debug=1` in a Design Note to see the
   framework's own stage-by-stage trace for that object.
+- **`script_reload` after editing a Design Note.** The engine parses a Design Note once per script
+  instance, and the framework now also remembers per object whether a script has any parameters
+  of its own and whether `Debug` is on (T-142, T-145). Edits made in DromEd without a reload may
+  not be seen. *(Unverified in DromEd.)*
 - Report anything that throws. On this branch a stack trace is data, not a surprise.
 
 ---
