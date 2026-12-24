@@ -1076,7 +1076,7 @@ under the base name. **Old:** the object stayed poisoned until reload.
 every exit path, including error paths. T-91 was hardened at the known sites, not eliminated as a
 class of bug.
 
-### 12.4 Expression path — `_` operator (T-180, T-181, T-185, T-188; `2973513`, `lane/expression-path`)
+### 12.4 Expression path — `_` operator (T-180, T-181, T-185, T-188; `2973513`, `4fab4f9`, `lane/expression-path`)
 
 Setup for all four: QVars `qa = 5` and `goal_state_0 = 3` (e.g. `DTrapSetQVar` on a button, or
 `quest_create_mis qa 5`). A marker with `DRelayTrap`, `[ScriptName]Debug=1`, a `ControlDevice` link
@@ -1105,10 +1105,10 @@ Then `DTrapSetQVarName=qa;DTrapSetQVarOperation=7` (an integer) — **Pass:** `q
 check the binding from the MCP bridge instead: `eval DScript._tempstore.getdelegate().QVAR("goal_state_0")`
 returns 3.
 
-**T-188 `_tempstore`.** `DRelayTrapCondition=_[\|@Marker\|]_.len() > 0` on a trap driven every frame
-for a minute (a `DRelayTrapDelay=1F` repeat, or a fast `TweqBlink`). **Pass:** frame time stays
-flat; with `DSpy` or a `DCompileTrap` printing `DScript._tempstore.len()` the count stays at 1
-(`THIS`). **Old:** one `_Ref…` slot more per evaluation, growing without bound.
+**T-188 `_tempstore`.** `DRelayTrapOn=Test;DRelayTrapCondition=_[\|@Marker\|]_.len() > 0` — fire
+it 20 times, then print `DScript._tempstore.len()` (MCP bridge `eval`, or a `DCompileTrap`).
+**Pass:** 1 (only `THIS`). **Old:** 21 — one `_Ref…` slot more per evaluation, so a per-frame
+`Condition` with `[\|…\|]` grew without bound.
 
 ---
 

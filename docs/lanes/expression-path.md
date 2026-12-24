@@ -7,8 +7,9 @@ Branch `lane/expression-path`, based on `b00c449`. Source: the whole-file Core r
 
 | Commit | What |
 |---|---|
-| `2973513` | Core fix for all four rows + `tools/dstest/tests/test_dscript_expression.nut` (10 tests) |
-| docs commit | `OPEN_TASKS.md` Group Q, `KNOWN_ISSUES.md` row, `CHANGES_AND_VERIFICATION.md` §12.4, manual paragraph via `tools/odt_docgen.py` + regenerated `DScript0.81.odt`, this file |
+| `2973513` | Core fix for all four rows + `tools/dstest/tests/test_dscript_expression.nut` |
+| `6c0024d` | `OPEN_TASKS.md` Group Q, `KNOWN_ISSUES.md` row, `CHANGES_AND_VERIFICATION.md` §12.4, manual paragraph via `tools/odt_docgen.py` + regenerated `DScript0.81.odt`, this file |
+| `4fab4f9` | `_call` no longer needs `self` (it broke `DScript.CompileExpressions` from `File&Blob.nut`, which runs with the DScript table as `this`, a regression of `2973513`); a `)_` wrapper never opens an operand (`_(_$q_)_+1`); a throwing operand frees its `_Ref` slots too; 2 more tests (12) |
 
 Test-first: all 9 initial tests failed on `b00c449` (wrong arity, "expression expected",
 "cannot convert the string", 4 of 12 variables left behind). After the fix the full suite passes.
@@ -24,7 +25,7 @@ expression and the documented forms. In order:
    (with a warning). Only operands go through `DCheckString`. Digits, `.`, `_` and a bare `-` do
    not open: `_1 < 2` and `__…` stay as before.
 2. An `_` that opens nothing is a wrapper mark and is dropped when it is the first or last
-   character, or written `_(` / `)_`.
+   character, or written `_(` / `)_`. An `_` right after `)` never opens, so `(_$q_)_*2` works.
 3. Every other `_` is kept.
 
 Rule 2's paren case was not in the review. It is needed because existing docs use a wrapper in the
@@ -38,6 +39,14 @@ leading `_` opens the operand.
 
 Known limit, documented in the test file: an `_` directly before an operator character inside a
 string literal (`"a_<b"`) still opens an operand. Write a space or `\x5F` there.
+
+Behaviour changes against `b00c449`, untested in the field (none is used in any repo doc):
+
+- An enclosed token that does not start with an operator character, in the middle of an
+  expression (`(_NEW_)`, `POS(_name_)`, `(_5_)`), is no longer unwrapped. Its underscores stay,
+  and the identifier becomes a string through `_get`'s fallback. Write `NEW`, `5` instead.
+- A Squirrel literal right after the marker now opens an operand: `_[1,2].len()` warns and
+  `_{a=1}.a` hits the `{` operator. Before, the marker was simply removed. Write `_ [1,2].len()`.
 
 ## Other decisions
 
@@ -56,7 +65,7 @@ string literal (`"a_<b"`) still opens an operand. Write a space or `\x5F` there.
 
 | Layer | Result |
 |---|---|
-| dstest (WSL Ubuntu-24.04) | 15 files, all ok — 201 tests, incl. the 10 new |
+| dstest (WSL Ubuntu-24.04) | 15 files, all ok — 203 tests, incl. the 12 new |
 | dstest `bench.nut` | passes; the bench does not exercise `_` expressions, no numbers to compare |
 | sqtest | 0 failures (File&Blob untouched) |
 | Python `unittest` | 47 tests OK |
