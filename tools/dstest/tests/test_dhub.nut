@@ -424,3 +424,40 @@ DTest("DHub: a throwing entry parameter at construction restores _script", funct
 	AssertTrue(hub != null, "mock keeps the instance")
 	AssertEq(hub._script, "DHub")
 })
+
+// Review F-5: editor diagnostics. Captures what DPrint hands to print() while the rig is built.
+local function EditorLines(dn) {
+	local out = []
+	local old = ::print
+	::print = function (s) { out.append(s) }
+	try HubRig(dn) catch (e) { ::print = old; throw e }
+	::print = old
+	local all = ""
+	foreach (s in out) all += s + "\n"
+	return all
+}
+
+local function AssertPrinted(lines, text) {
+	AssertTrue(lines.find(text) != null, "missing editor line: " + text)
+}
+
+DTest("DHub: editor ERROR for DHubCopies", function () {
+	AssertPrinted(EditorLines("DHubCopies=2;DHubBar=\"TOn=A\""), "DHubCopies is invalid")
+})
+
+DTest("DHub: editor ERROR for an empty value in an entry", function () {
+	AssertPrinted(EditorLines("DHubBar=\"TOn=A;Condition=\""), "DHubBar: Condition is empty")
+})
+
+DTest("DHub: editor ERROR for a key an entry does not read", function () {
+	local lines = EditorLines("DHubBar=\"TOn=A;To=player;Off=TurnOff;DelayMax=3\"")
+	AssertPrinted(lines, "DHubBar: To is not a DHub entry parameter")
+	AssertPrinted(lines, "DHubBar: Off is not a DHub entry parameter")
+	AssertPrinted(lines, "DHubBar: DelayMax is not a DHub entry parameter")
+})
+
+DTest("DHub: no editor message for a clean entry", function () {
+	local lines = EditorLines("DHubBar=\"Relay=A;Target=player;Delay=1;Repeat=2;Count=3;OnCapacitor=2;Condition=1==1;Debug=0\"")
+	AssertEq(lines.find("ERROR"), null, lines)
+	AssertEq(lines.find("WARNING"), null, lines)
+})

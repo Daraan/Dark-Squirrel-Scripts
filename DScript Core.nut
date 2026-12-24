@@ -2962,7 +2962,8 @@ class DHub extends DRelayTrap
 										in the value it is an entry for <Msg><Param>, except Condition and ExclusiveMessage.
 										Relay is the TOn name only inside the string and as DHubRelay.
 	Parameters: TOn (old name Relay), Target, TDest, Delay, ExclusiveDelay, Repeat, Count, CountOnly, Capacitor,
-	CapacitorFalloff, FailChance, Condition, ExclusiveMessage, Debug, PostMessage, ToQVar.
+	CapacitorFalloff, FailChance, Condition, ExclusiveMessage, Debug, PostMessage, ToQVar. Any other key inside
+	an entry string (To=, On=, a typo) is ignored with an editor ERROR.
 	An entry has no On/Off: it reacts to its message and relays TOn. A message named like a parameter
 	(Delay, Count, ...) cannot have an entry. DelayMax is not implemented. DHubCopies is invalid - use numbered entries.
 	ResetCount / <Msg>[n]ResetCount reset Counts. StopRepeat stops every infinite repeat,
@@ -2977,6 +2978,9 @@ static DHubParams = ["On", "Off", "TOn", "TOff", "Relay", "Target", "TDest", "On
 	"Count", "CountOnly", "Capacitor", "OnCapacitor", "OffCapacitor", "CapacitorFalloff", "OnCapacitorFalloff", "OffCapacitorFalloff",
 	"FailChance", "Delay", "DelayMax", "Repeat", "ExclusiveDelay", "ExclusiveMessage", "Condition", "OnCondition", "OffCondition",
 	"Debug", "PostMessage", "ToQVar", "Copies"]
+// Reserved, but an entry never reads them: inside an entry string they get an editor ERROR.
+static DHubNotRead = ["On", "Off", "TOff", "OffTarget", "OffTDest", "OffCapacitor", "OffCapacitorFalloff",
+	"OnCondition", "OffCondition", "DelayMax", "Copies"]
 
 	function DGetParamRaw(par, defaultValue = null, DN = null){
 	/* An entry's parameter <entry><Param> resolves: top-level key, entry string, DHub<Param> default, defaultValue.
@@ -3072,6 +3076,11 @@ static DHubParams = ["On", "Off", "TOn", "TOff", "Relay", "Target", "TDest", "On
 				continue
 			if (key == "Relay")							// old name
 				key = "TOn"
+			if (DHubParams.find(key) == null || DHubNotRead.find(key) != null){	// To=, a typo, On/Off: never read
+				if (editor)
+					DPrint("ERROR: " + entry + ": " + key + " is not a DHub entry parameter, ignored.", kDoPrint, ePrintTo.kMonolog | ePrintTo.kUI | ePrintTo.kLog)
+				continue
+			}
 			local val = ::strip(field.slice(eq + 1))
 			if (val == ""){								// T-196: kept as "", an empty condition blocks
 				if (editor)
