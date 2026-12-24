@@ -121,7 +121,7 @@ flow through here.
 
 | ID | Priority | Script | Location | Problem | Fix | Status |
 |---|---|---|---|---|---|---|
-| T-40 | P1 | `DHub` | `DScript Core.nut:2538+` | Declared non-functional in the file header; confirmed by T-13/T-14 plus `DGetParamRaw` name-mangling that assumes `_script` is always a prefix of `par` | fix T-13/T-14 first, then re-review the whole class | ☐ |
+| T-40 | P1 | `DHub` | `DScript Core.nut:2538+` | Declared non-functional in the file header; confirmed by T-13/T-14 plus `DGetParamRaw` name-mangling that assumes `_script` is always a prefix of `par` | fix T-13/T-14 first, then re-review the whole class. For the rewrite: `StopRepeat` (`OnMessage`, `…StopRepeat` branch) clears `<entry>InfRepeat` without deregistering a per-frame repeat — pre-existing; before T-147 the next frame then ran On, since T-147 an Off repeat keeps running Off. Deregister there (or call `DStopInfRepeat`) | ☐ |
 | T-41 | P1 | `DImUndercover` | `DScript General.nut:569, 593, 598, 616, 622, 638, 650-658` | `if (modes | N)` — bitwise OR, non-zero for any `modes`. **Every mode always applies**; `DImUndercoverMode` has no effect | `|` → `&` throughout | ☑ fixed `58d8028` — pending DromEd |
 | T-42 | P1 | `DImUndercover` | `DScript General.nut:588 / 647` | The `else // Use Custom Metas only` is attached to `if (alertness < 2)`, not to the `UseMetas` check → metas only apply to *already-alerted* AIs, the opposite of intent | re-nest against `DGetParam(_script+"UseMetas")` | ☑ fixed `58d8028` — pending DromEd |
 | T-43 | P1 | `DTeleportPlayerTrap` | `DScript SFX.nut:1300-1303` | `if (!dest)` branches inverted → computes `Object.Position(victim) + null` when no offset is set | swap the branches | ☑ fixed `58d8028` — pending DromEd |
