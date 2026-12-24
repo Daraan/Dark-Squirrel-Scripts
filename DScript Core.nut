@@ -2034,7 +2034,7 @@ SourceObj 	  = null	//	The actual source of a message.
 	# |-- 		Fail Chance before		--|
 		if (DGetParam(_script+"FailChance", FALSE, DN) > 0){
 			// yah I call this twice, but as it used vary rarely saves variable for all others.
-			if (DGetParam(_script+"FailChance", FALSE,DN) >= Data.RandInt(0,100)){return}
+			if (DGetParam(_script+"FailChance", FALSE,DN) >= Data.RandInt(1,100)){return}	// T-193: 1..100, so FailChance=N fails N %.
 		}
 	
 	# |-- 		Is a Capacitor set 		--|
@@ -2067,7 +2067,7 @@ SourceObj 	  = null	//	The actual source of a message.
 	# |-- 	 	Fail Chance after		--|
 		//Use a Negative Fail chance to increase Counter and Capacitor even if it could fail later.
 		if (DGetParam(_script+"FailChance", FALSE, DN) < 0) {
-			if (DGetParam(_script+"FailChance", FALSE, DN) <= Data.RandInt(-100,0) )
+			if (DGetParam(_script+"FailChance", FALSE, DN) <= Data.RandInt(-100,-1) )	// T-193
 				return
 		}
 	// All Checks green! Then Go or Delay it?
