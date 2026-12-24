@@ -313,3 +313,16 @@ DTest("P-5: a plain value returns before the operator switch (no _FormatForRetur
 	::DScript._FormatForReturn = orig
 	AssertEq(n, 0, "was 2")
 })
+
+// A subclass that skips base.constructor has _script = null: it must still reach DoOn (and the
+// "_script NOT SET!" warning) as on 1deb189, not throw in the P-3/P-2 helpers.
+class NoCtorProbe extends DBaseTrap {
+	constructor() {}
+	function DoOn(DN) { ::gCaught.append("TurnOn") }
+}
+
+DTest("a script without base.constructor still acts (no throw in DIsKeyless)", function () {
+	local trap = PRig("NoCtorProbe", "")
+	PFire(trap)
+	AssertEq(Seq(), "TurnOn")
+})

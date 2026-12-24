@@ -1716,6 +1716,8 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 			return false
 		if (name == null)
 			name = _script
+		if (name == null)									// base.constructor missing: keep the old path and its "_script NOT SET!" warning
+			return false
 		if (!_dKeyless)
 			_dKeyless = {}									// per instance: a class-level table default would be shared
 		local e = (name in _dKeyless)? _dKeyless[name] : null
