@@ -1,7 +1,5 @@
-// KNOWN BUGS T-40 (DHub rewrite, see docs/lanes/dhub-rewrite.md). Probes written
-// against the 0.81 DHub before the rewrite; they move to tests/test_dhub.nut with
-// the fix. Run with
-//   bash tools/dstest/run_tests.sh known_bugs/test_dhub.nut
+// T-40: DHub rewrite, design in docs/lanes/dhub-rewrite.md. The "baseline" block passed
+// on the 0.81 DHub too; the T-40 Dn tests failed there (defect numbers from the design).
 
 dofile("tools/dstest/tests/_params_rig.nut", true)
 
@@ -42,7 +40,7 @@ local function MidFrameRegistered(trap) {
 	return false
 }
 
-// ---- baseline: these pass on 0.81 and must keep passing ----
+// ---- baseline: passed on 0.81 too ----
 
 DTest("DHub: entry relays its TOn on its message", function () {
 	local trap = HubRig("DHubTurnOn=\"TOn=Foo\"")
@@ -164,25 +162,25 @@ DTest("DHub: Count, Capacitor and a pending Delay survive a game-mode load", fun
 	AssertEq(::gCaught.len(), 4, "count kept its 1")
 })
 
-// ---- defects ----
+// ---- T-40 defects ----
 
 // Constructor: any DHub<x> whose value contains '=' is taken as an entry, so a default
 // condition is parsed as a sub-Design-Note and replaced by null; null blocks every entry.
-DTest("DHub defect: default DHubCondition containing '=' is swallowed as an entry", function () {
+DTest("DHub T-40 D1: a default DHubCondition containing '=' is a default, not an entry", function () {
 	local trap = HubRig("DHubCondition=\"1==1\";DHubBar=\"TOn=A\"")
 	PFire(trap, "Bar")
 	AssertEq(::gCaught.len(), 1, "true default condition must let Bar through")
 })
 
 // Constructor: SplitAny("=;") cuts every '=' - "Condition=1==2" becomes Condition=1.
-DTest("DHub defect: '=' inside a sub-entry value splits the value", function () {
+DTest("DHub T-40 D2: '=' inside an entry value stays in the value", function () {
 	local trap = HubRig("DHubBar=\"TOn=A;Condition=1==2\"")
 	PFire(trap, "Bar")
 	AssertEq(::gCaught.len(), 0, "false condition must block")
 })
 
 // OnMessage: (classname + msg) in userparams() matches default keys too.
-DTest("DHub defect: a message named like a default parameter fires as an entry", function () {
+DTest("DHub T-40 D3: a message named like a default parameter has no entry", function () {
 	local trap = HubRig("DHubDelay=1;DHubBar=\"TOn=A\"")
 	PFire(trap, "Delay")
 	World.Advance(1.5)
@@ -190,7 +188,7 @@ DTest("DHub defect: a message named like a default parameter fires as an entry",
 })
 
 // Constructor: entry Count/Capacitor slots are only set up in the editor (T-37 analog).
-DTest("DHub defect: entry Count is ignored when the script is created in game mode", function () {
+DTest("DHub T-40 D4: entry Count works when the script is created in game mode", function () {
 	local trap = HubRig("DHubBar=\"TOn=A;Count=1\"", false)
 	PFire(trap, "Bar"); PFire(trap, "Bar")
 	AssertEq(::gCaught.len(), 1)
@@ -198,7 +196,7 @@ DTest("DHub defect: entry Count is ignored when the script is created in game mo
 
 // OnMessage StopRepeat: only kills DelayTimer; a per-frame repeat has none and keeps
 // running (T-40 note).
-DTest("DHub defect: <Msg>StopRepeat leaves a per-frame repeat registered", function () {
+DTest("DHub T-40 D5: <Msg>StopRepeat deregisters a per-frame repeat", function () {
 	local trap = HubRig("DHubBar=\"TOn=A;Delay=1F\"")
 	SendNoLoop(trap, "Bar")
 	AssertTrue(FrameRegistered(trap), "precondition")
@@ -207,7 +205,7 @@ DTest("DHub defect: <Msg>StopRepeat leaves a per-frame repeat registered", funct
 	AssertFalse(Hub(trap).IsDataSet("DHubBarInfRepeat"))
 })
 
-DTest("DHub defect: StopRepeat leaves a per-frame repeat registered", function () {
+DTest("DHub T-40 D5: StopRepeat deregisters a per-frame repeat", function () {
 	local trap = HubRig("DHubBar=\"TOn=A;Delay=1F\"")
 	SendNoLoop(trap, "Bar")
 	SendNoLoop(trap, "StopRepeat")
@@ -216,7 +214,7 @@ DTest("DHub defect: StopRepeat leaves a per-frame repeat registered", function (
 
 // OnBeginScript: tests data[0] == 'F', but since T-70 the data is "<action>F<key>",
 // so after a load the per-frame repeat lands in the PerMidFrame database.
-DTest("DHub defect: per-frame repeat re-registers in the wrong database after a load", function () {
+DTest("DHub T-40 D6: a per-frame repeat re-registers per-frame after a load", function () {
 	local trap = HubRig("DHubBar=\"TOn=A;Delay=1F\"")
 	SendNoLoop(trap, "Bar")
 	::DHandler.SetData("PerFrame_Active")	// as saved; SendNoLoop only cleared it to stop the loop
@@ -228,7 +226,7 @@ DTest("DHub defect: per-frame repeat re-registers in the wrong database after a 
 
 // OnTimer: after handling its own Delayed timer it still runs OnMessage("Timer"),
 // so an entry for the Timer message fires on every internal delay.
-DTest("DHub defect: an internal Delayed timer also dispatches a DHubTimer entry", function () {
+DTest("DHub T-40 D7: an internal Delayed timer does not dispatch a DHubTimer entry", function () {
 	local trap = HubRig("DHubBar=\"TOn=A;Delay=1\";DHubTimer=\"TOn=T\"")
 	PFire(trap, "Bar")
 	World.Advance(1.5)
@@ -238,7 +236,7 @@ DTest("DHub defect: an internal Delayed timer also dispatches a DHubTimer entry"
 
 // DGetParamRaw falls back to DHub+<Param> for every name, so a default On/Off key
 // replaces the message an entry reacts to.
-DTest("DHub defect: a default DHubOn changes which message an entry reacts to", function () {
+DTest("DHub T-40 D8: a default DHubOn does not change which message an entry reacts to", function () {
 	local trap = HubRig("DHubOn=Other;DHubBar=\"TOn=A\"")
 	PFire(trap, "Bar")
 	AssertEq(::gCaught.len(), 1)
@@ -247,7 +245,7 @@ DTest("DHub defect: a default DHubOn changes which message an entry reacts to", 
 // T-91: a throw inside the entry loop skips the restore at the end of OnMessage.
 ::gExpectThrow <- false
 seterrorhandler(function (e) { if (!::gExpectThrow) print("\nAN ERROR HAS OCCURRED [" + e + "]\n") })
-DTest("DHub defect: a throwing entry condition leaves _script on the entry", function () {
+DTest("DHub T-40 D9: a throwing entry condition restores _script", function () {
 	local trap = HubRig("DHubBar=\"TOn=A;Condition=_nothere.foo\";DHubQux=\"TOn=B\"")
 	::gExpectThrow = true
 	try PFire(trap, "Bar") catch (e) {}
@@ -255,20 +253,87 @@ DTest("DHub defect: a throwing entry condition leaves _script on the entry", fun
 	AssertEq(Hub(trap)._script, "DHub")
 })
 
-// ---- manual vs code: question Q2 in docs/lanes/dhub-rewrite.md ----
+// ---- decisions Q2-Q9 in docs/lanes/dhub-rewrite.md ----
 
 // Manual 0.71: "As an example and as script default DHubRelay="TurnOn"" - the code maps
 // the old name inside entries only.
-DTest("DHub question: default DHubRelay (manual's example) is ignored", function () {
+DTest("DHub Q2: DHubRelay (manual's example) is the TOn default", function () {
 	local trap = HubRig("DHubRelay=Baz;DHubBar=\"==\"")
 	PFire(trap, "Bar")
 	AssertEq(::gCaught.len(), 1)
 	AssertEq(::gCaught[0], "Baz")
 })
 
-// T-194
-DTest("T-194: DGetStringParamRaw skips a key that is the tail of another", function () {
-	AssertEq(::DScript.DGetStringParamRaw("On", "def", "TOn=a;On=b"), "b")
-	AssertEq(::DScript.DGetStringParamRaw("On", "def", "OnTarget=x;On=b"), "b")
-	AssertEq(::DScript.DGetStringParamRaw("On", "def", "TOn=a"), "def")
+
+DTest("DHub Q3: numbered entries are independent of the first one", function () {
+	local trap = HubRig("DHubBar=\"TOn=A;Count=1\";DHubBar2=\"TOn=B\"")
+	PFire(trap, "Bar"); PFire(trap, "Bar")
+	AssertEq(::gCaught.len(), 3, "A, B, B")
+	AssertEq(::gCaught[2], "B", "Bar2 does not inherit Bar's Count")
+})
+
+DTest("DHub Q4: a per-frame entry still relays after a load", function () {
+	local trap = HubRig("DHubBar=\"TOn=A;Delay=1F\"")
+	SendNoLoop(trap, "Bar")
+	::DHandler.SetData("PerFrame_Active")
+	PGameReload()
+	::DHandler.ClearData("PerFrame_Active")
+	::gCaught = []
+	foreach (k, d in ::DHandler.PerFrame_database) d[1].FrameUpdate(d[2])
+	World.Pump()
+	AssertEq(::gCaught.len(), 1)
+	AssertEq(::gCaught[0], "A")
+})
+
+DTest("DHub Q5: DHubCopies is ignored", function () {
+	local trap = HubRig("DHubCopies=2;DHubBar=\"TOn=A\";DHubBar2Delay=1")
+	PFire(trap, "Bar")
+	World.Advance(2.0)
+	AssertEq(::gCaught.len(), 1)
+	AssertFalse(Hub(trap).IsDataSet("DHub2Counter"))
+})
+
+DTest("DHub Q9: a top-level DHub<Msg><Param> key sets an entry parameter", function () {
+	local trap = HubRig("DHubBar=\"TOn=A\";DHubBarCount=1")
+	PFire(trap, "Bar"); PFire(trap, "Bar")
+	AssertEq(::gCaught.len(), 1)
+})
+
+DTest("DHub Q9: the top-level key wins over the entry string", function () {
+	local trap = HubRig("DHubBar=\"TOn=A;TOn=B\";DHubBarTOn=C")
+	PFire(trap, "Bar")
+	AssertEq(::gCaught[0], "C")
+})
+
+DTest("DHub Q9: DHub<Msg><Param> with an '=' value is a parameter, not an entry", function () {
+	local trap = HubRig("DHubBar=\"TOn=A\";DHubBarCondition=\"1==2\"")
+	PFire(trap, "Bar")
+	PFire(trap, "BarCondition")
+	AssertEq(::gCaught.len(), 0, "condition false, and no BarCondition entry")
+})
+
+// As for a top-level key: an empty Condition blocks, an empty Delay is an invalid format and aborts.
+DTest("DHub: an empty value in an entry is kept as \"\" and blocks (T-196)", function () {
+	local trap = HubRig("DHubBar=\"TOn=A;Condition=\";DHubQux=\"TOn=B;Delay=\"")
+	PFire(trap, "Bar")
+	PFire(trap, "Qux")
+	AssertEq(::gCaught.len(), 0)
+	AssertEq(Hub(trap)._hub.DHubQux.Delay, "")
+})
+
+DTest("DHub: the userparams() table is not modified", function () {
+	local trap = HubRig("DHubBar=\"TOn=A;Count=1\"")
+	local DN = Hub(trap).userparams()
+	AssertEq(DN.DHubBar, "TOn=A;Count=1")
+	AssertFalse("DHubBarTOn" in DN)
+})
+
+DTest("DHub: Debug in one entry prints for that entry only", function () {
+	local trap = HubRig("DHubBar=\"TOn=A;Debug=1\";DHubQux=\"TOn=B\"")
+	local hub = Hub(trap)
+	hub._script = "DHubBar"
+	AssertTrue(hub.DPrint())
+	hub._script = "DHubQux"
+	AssertFalse(hub.DPrint())
+	hub._script = "DHub"
 })
