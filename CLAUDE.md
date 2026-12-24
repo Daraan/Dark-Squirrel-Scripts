@@ -16,7 +16,7 @@ engine behaviour only in DromEd.
 
 | File | Contents |
 |---|---|
-| `DScript Core.nut` | **The framework.** `DScript` library table, `DBasics`, `DBaseTrap`, `DRelayTrap`, `DTrigger`, `DScriptHandler`, `DHub`, QVar system (`DTrapSetQVar`, `DTrigQVar`, `DTrapDeleteQVar`). **Latin-1 — see [Encodings](#encodings-are-mixed-and-load-bearing) before touching it** |
+| `DScript Core.nut` | **The framework.** `DScript` library table, `DBasics`, `DBaseTrap`, `DRelayTrap`, `DTrigger`, `DScriptHandler`, `DHub`, QVar system (`DTrapSetQVar`, `DTrigQVar`, `DTrapDeleteQVar`) |
 | `DScript General.nut` | Gameplay traps: `DStdButton`, `DHitScanTrap`, `DWatchMe`, `DCopyPropertyTrap`, `DAddScript`, `DCompileTrap`, `DStackToQVar`, undercover scripts (`DImUndercover`, `DNotSuspAI*`, `DGoMissing`) |
 | `DScript SFX.nut` | Visual/inventory/camera: `DRay`, `DArmAttachment`, `DObjectFaceTarget`, `DObjectPanTo`, `DDirector`, `DHudObject`, `DHudCompass`, `DInventoryMaster`/`DSubInventory`/`DUseInventoryMaster`, `LootSounds`, `DRenameItem`, `DTweqDevice`, `DDrunkPlayerTrap`, teleporters (`DTPBase`, `DPortal`, …) |
 | `DScript File&Blob.nut` | `dfile` / `dblob` / `dCSV` — read params out of files and `.str` resources (backs the `>` operator) — plus the persistence classes |
@@ -62,7 +62,7 @@ but model new scripts on the V2 classes above.
 - `docs/DScript Documentation.pdf` — the old v0.28a manual, superseded by the ODT.
 - `docs/userDefineLang_Squirrel DScript.xml` — Notepad++ syntax + fold definition.
 - `backup/`, `obj/`, `strings/` — snapshots and DromEd assets, not build inputs. `backup/` holds
-  CP1252 copies — the fallback if an encoding accident happens again.
+  old CP1252 copies.
 
 ---
 
@@ -165,6 +165,9 @@ classes must sort after the core files. `tools/dstest/runner.nut` mirrors this o
 - **A specific handler suppresses `OnMessage()`.** A subclass that adds `OnTimer` /
   `OnBeginScript` must call `base.OnTimer()` / `base.OnBeginScript()` or the framework goes deaf.
 - **Mutating an array inside its own `foreach` skips an element** — collect, then remove after.
+- **A line starting with `(` continues the previous expression** when that line ended without `;`:
+  `local l = f()` then `(a ? b : c).len()` parses as `f()(a ? b : c)` — "attempt to call 'float'"
+  at runtime. End the previous line with `;` or use a local. (A leading `[` is a compile error.)
 - `blob[i]` and `readn('b')` are **unsigned** 0..255; `readn('c')` and `string[i]` are **signed**.
   Native `string.find` is NUL-truncating and ignores a negative start.
 - `GetDarkGame()` → `0` = Thief 1/G, `1` = SS2, `2` = Thief 2. `IsEditor()` gates editor-only
@@ -174,24 +177,17 @@ classes must sort after the core files. `tools/dstest/runner.nut` mirrors this o
 
 ## Working in this repo
 
-### Encodings are mixed and load-bearing
+### Encoding: UTF-8 source, CP1252 engine data
 
-`DScript Core.nut` is **Latin-1** (45× `§` = `0xA7`, 37× `°` = `0xB0`); everything else decodes as
-UTF-8. `DCheckString` uses a literal `§` as a `case` label, and `§`/`»` appear in fold markers.
-Line endings differ too: the code is stored LF, the `DOC/squirrel_script/` references CRLF.
-Keep every byte you are not deliberately changing: no bulk re-save, re-encode, or line-ending
-normalization (`.gitattributes` only pins `*.sh` to LF).
+Every `.nut` file is UTF-8 (`DScript Core.nut` was Latin-1 until 2026-12-24); edit them with any
+tool. Line endings: the code is stored LF, the `DOC/squirrel_script/` references CRLF — keep
+them (`.gitattributes` only pins `*.sh` to LF).
 
-**Edit `DScript Core.nut` only with the byte-safe tools.** The Edit/Write tools decode as UTF-8,
-turn every `0xA7`/`0xB0` into U+FFFD and break the `case '§'` label — the whole parameter parser.
-`.claude/settings.json` denies them on that file. Use:
-
-- [`tools/dsedit.py`](tools/dsedit.py) — marker-based line editor, atomic (usage in its header).
-- [`tools/latin1_patch.py`](tools/latin1_patch.py) — pattern patcher; each pattern must match
-  exactly once, and it refuses to write if the high-byte census changes. It also refuses a CRLF
-  working tree, i.e. any Windows checkout with `core.autocrlf=true` — use `dsedit.py` there.
-
-The UTF-8 files are safe for Edit as long as the inserted text is ASCII.
+The engine hands scripts **CP1252 bytes** (Design Notes, `.str` files, monolog). A non-ASCII
+character that code compares against that data must be a byte escape, never a literal: the `§`
+operator in `DCheckString` is `case '\xA7'` and `"\xA7"`. A literal `'§'` in UTF-8 is two bytes
+and fails to compile (`constant too long`); a literal `"§"` compiles and never matches. Literal
+`§`/`°` are fine in comments and fold markers.
 
 ### Check every `.nut` edit
 
@@ -200,19 +196,12 @@ python tools/check_files.py --base HEAD     # uncommitted edits vs the last comm
 python tools/check_files.py --base HEAD~1   # the commit you just made
 ```
 
-Flags encoding damage (U+FFFD, changed high-byte census) and structural damage (bracket balance
+Flags encoding damage (not UTF-8, U+FFFD) and structural damage (bracket balance
 drifting from the base — what deleting the sole `print()` body of an `if` looks like). Compare
 against the commit right before your edit: bracket counts include brackets in strings and
 comments, so a distant base reports drift from legitimate fixes. It is not a syntax check.
 
 ### Searching
-
-The Grep tool (ripgrep) searches `DScript Core.nut` fine. Shell `grep` classes Core and
-`File&Blob` as binary and returns nothing, silently — pass `-a`:
-
-```bash
-grep -an "pattern" "DScript Core.nut"
-```
 
 Filenames contain spaces and `&` — always quote: `"DScript File&Blob.nut"`.
 

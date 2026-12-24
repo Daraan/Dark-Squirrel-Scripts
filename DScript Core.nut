@@ -1,4 +1,4 @@
-##		--/					 §HEADER					--/
+##		--/					 Â§HEADER					--/
 
 #include DSConfigDefault.nut
 // This file IS NECESSARY for DScript Core.nut to compile.
@@ -12,7 +12,7 @@
 // --------------------------------------------------------------------------
 
 
-##		/--		§#		§_INTRODUCTION__§		§#		--\
+##		/--		Â§#		Â§_INTRODUCTION__Â§		Â§#		--\
 //////////////////////////////////////////////////////////////////// 
 //					 	
 const DScriptVersion = 0.81 	// This is not a stable release!
@@ -31,7 +31,7 @@ const DScriptVersion = 0.81 	// This is not a stable release!
 //  To highlight code, special functions and constants and especially the use of custom fold points.
 //  An advanced text editor like notepad++ is recommended and necessary to use them. Like DromEd this file uses ANSI characters.
 //
-//		/--		§#		§_DEMO_CATEGORY_§		§#		--\
+//		/--		Â§#		Â§_DEMO_CATEGORY_Â§		Â§#		--\
 //			<-- fold it on the left
 //		|--			#		Paragraph		#			--|
 //			To fold the code into meaningful paragraphs.
@@ -64,7 +64,7 @@ There are three categories of output prints in this file, labeled as these at th
 /////////////////////////////////////////////////////////////////
 
 // ----------------------------------------------------------------
-##		/--		§#		§___CONSTANTS___§		§#		--\
+##		/--		Â§#		Â§___CONSTANTS___Â§		Â§#		--\
 // Adjustable Constants are in the DConfig*.nut files.
 // ----------------------------------------------------------------
 
@@ -122,7 +122,7 @@ const kScriptTurnOff	= 0
 // -----------------------------------------------------------------
 // -----------------------------------------------------------------
 
-##		/--		§#	  	  §_VERSION_CHECK_§		§#		--\
+##		/--		Â§#	  	  Â§_VERSION_CHECK_Â§		Â§#		--\
 /* First will check if the users NewDark API version is sufficient - some script might not work.
 	Then also if a FanMission author defines a dRequiredVersion in a separate DConfig file this test will check if the 
 	current DScriptVersion of this file is sufficient or outdated and will display a ingame and monolog message to them. */
@@ -146,7 +146,7 @@ if (dRequiredVersion > DScriptVersion){
 		print(warning)
 }
 
-##		/--		§#	  §HELLO_&_HELP_DISPLAY§	§#		--\
+##		/--		Â§#	  Â§HELLO_&_HELP_DISPLAYÂ§	Â§#		--\
 ##		|--			#	   General_Help		#			--|
 
 if (!::Engine.ConfigIsDefined("dsnohello") && dHelloMessage && IsEditor() && DScriptVersion > 0.90)	// will be enabled in Version 0.7 onward.
@@ -178,7 +178,7 @@ if (::Engine.ConfigIsDefined("dhelp")) 		//TODO: Setup attributes.
 
 
 ##	|-- ------------------------------------------- --|
-##	/--		§# §_____DSCRIPT_LIBRARY_____§  §#		--\
+##	/--		Â§# Â§_____DSCRIPT_LIBRARY_____Â§  Â§#		--\
 ##	|-- ------------------------------------------- --|
 // 
 // The table DScript acts as library, it contains various universal functions which don't need access to script or instance specific methods like self, message, userparams, ... and can so be used by different script classes.
@@ -348,54 +348,54 @@ DScript <- {
 			::Property.Set(obj,"PhysState", "Facing", newface)	
 	}
 	
-#	/--	 	§Geometry		--\
+#	/--	 	Â§Geometry		--\
 	/* How to interpret your return values in DromEd:
 		First in DromEd there are the Position:HPB values you see in your normal editor view and the Model->State:Facing XYZ Values.
 		The return functions are always based on the Facing XYZ Values, misleading is the reversed order H=Z, P=Y and B=X of the axes.
 
 		PolarCoordinates
 		<distance, theta, phi>
-		theta: 	below  pi/2 (90°) means below the object, above above
+		theta: 	below  pi/2 (90Â°) means below the object, above above
 
 		phi: Negative Values mean east, positive west.
-		Absolute values above 90° mean south, below north:
+		Absolute values above 90Â° mean south, below north:
 	
 	Object.Facing and Camera.GetFacing()
 		Y							Z
-	Above270°						N180°			
+	Above270Â°						N180Â°			
 	/							 	|	
-	X---0°/360° 			W--270°-X--90°--E
+	X---0Â°/360Â° 			W--270Â°-X--90Â°--E
 	\								| 	
-	Below90°						S0°
+	Below90Â°						S0Â°
 
 	DScript.PolarCoordinates(from, to)	
 	Theta							Phi
-	Above180°						N0°			
+	Above180Â°						N0Â°			
 	/					(0,90)	 	| 	(  0, -90)	
-	X---90° 				W++++90°X-- -90°--E
+	X---90Â° 				W++++90Â°X-- -90Â°--E
 	\					(90,180)	| 	(-90, -180)
-	Below0°						180°S-180°	
+	Below0Â°						180Â°S-180Â°	
 
 	DScript.RelativeAngles(from, to)
 	Corrected Values:
 	Theta							Phi
-	Above90°						N0°			
+	Above90Â°						N0Â°			
 	/								|	
-	X---0° 				  W- +90°---X-- -90°--E
+	X---0Â° 				  W- +90Â°---X-- -90Â°--E
 	\								|	
-	Below-90°					180°S-180°
+	Below-90Â°					180Â°S-180Â°
 	
 	#NOTE these might now look different, but if you take a closer look, these are mirrored.
 		Swapping the order: RelativeAngles(to,from) will result in the expected:
 		
 	DScript.RelativeAngles(to, from)
-	Inverse Corrected Values matches Object.Facing() only with negative values above 180°.
+	Inverse Corrected Values matches Object.Facing() only with negative values above 180Â°.
 	Theta							Phi
-	Above -90°				   -180°N 180°			
+	Above -90Â°				   -180Â°N 180Â°			
 	/							 	|	
-	X---0° 					W- -90° -X-- 90°--E
+	X---0Â° 					W- -90Â° -X-- 90Â°--E
 	\								| 	
-	Below 90°						S0°
+	Below 90Â°						S0Â°
 	*/	
 
 	function VectorBetween(from, to, UseCamera = true){
@@ -424,7 +424,7 @@ DScript <- {
 
 	function RelativeAngles(from, to, UseCamera = true){
 	/* Uses the standard PolarCoordinates, and transforms the values to be more DromEd like, we want 
-		Z(Heading)=0° to be south and Y(Pitch)=0° horizontal.
+		Z(Heading)=0Â° to be south and Y(Pitch)=0Â° horizontal.
 		Returns the relative XYZ facing values with B=X = 0. */
 		local v = PolarCoordinates(from, to, UseCamera)
 		v.x  = 0
@@ -719,7 +719,7 @@ DScript <- {
 		return ::compilestring(s, typeof this).call(::DScript._tempstore(this))
 	}
 	
-# |-- §(non_Integer)_Quest_Variables --|
+# |-- Â§(non_Integer)_Quest_Variables --|
 	function _GetQVarType(name){
 		// from -4 to 2	
 		name = name.tolower()
@@ -990,7 +990,7 @@ DScript <- {
 ::DScript.getdelegate().setdelegate(::DScript._tempstore.getdelegate())	// So _tempstore functions can be used directly via DScript.func
 
 ##		|-- ------------------------------------------- --|
-##		/--		§# §______DSCRIPT_BASICS_____§  §#		--\
+##		/--		Â§# Â§______DSCRIPT_BASICS_____Â§  Â§#		--\
 ##		|-- ------------------------------------------- --|
 // 				String and Parameter analysis
 //
@@ -1022,7 +1022,7 @@ SubVersion 	= 0.72
 		throw null								// will now look in root table
 	}*/
 	
-	## |-- 	§Main_Analysis_Function		--|
+	## |-- 	Â§Main_Analysis_Function		--|
 	function DCheckString(str, returnInArray = false){		
 	/* 
 	Analysis of a given string parameter depending on its prefixed parameter.
@@ -1196,12 +1196,12 @@ SubVersion 	= 0.72
 					return ::DScript._FormatForReturn(DCheckString(value, returnInArray), returnInArray)
 				}
 				// yes no break.
-			case '§': // Paragraph sign. #NOTE IMPORTANT this file needs to be saved with ANSI encoding!
+			case '\xA7': // Paragraph sign Â§. Written as the byte escape: Design Notes arrive as CP1252, where Â§ is the single byte 0xA7.
 				// replace with difficulty?
-				local another = str.find("§",1)
+				local another = str.find("\xA7",1)
 				str = str.slice(kRemoveFirstChar)
 				if (another){
-					local ar = ::DScript.DivideAtNext(str,"§")
+					local ar = ::DScript.DivideAtNext(str,"\xA7")
 					str = ar[0] + (::Quest.Exists(kReplaceQVarOperatorWith) ? ::Quest.Get(kReplaceQVarOperatorWith) : ::Quest.Get("difficulty")) + ar[1]
 				}
 				local customtable = ::split(str,".")
@@ -1575,7 +1575,7 @@ SubVersion 	= 0.72
 		return ::split(data, separator)
 	}
 
-	#  |--  §Conditional_Debug_Print 	--|
+	#  |--  Â§Conditional_Debug_Print 	--|
 	function DPrint(dbgMessage = null, DoPrint = null, mode = 3) 	// default mode = ePrintTo.kMonolog | ePrintTo.kUI)
 	{
 		if (!DoPrint){
@@ -1613,7 +1613,7 @@ SubVersion 	= 0.72
 }
 
 // ----------------------------------------------------------------
-##		/--		§# §____FRAME_WORK_SCRIPT____§	§#		--\
+##		/--		Â§# Â§____FRAME_WORK_SCRIPT____Â§	Â§#		--\
 //
 // The DBaseTrap is the framework for nearly all other scripts in this file.
 // It handles incoming messages and interprets the general parameters like Count, Delay, Repeat.
@@ -1839,7 +1839,7 @@ SourceObj 	  = null	//	The actual source of a message.
 		RepeatForCopies(::callee())
 	}
 
-### |-- §_Main_Message_Handler_§ --| ###
+### |-- Â§_Main_Message_Handler_Â§ --| ###
 	function DBaseFunction(DN){
 	/* Handles and interprets all incoming messages. 
 		- Are they a valid Activating or Deactivating message? 
@@ -1890,7 +1890,7 @@ SourceObj 	  = null	//	The actual source of a message.
 		return RepeatForCopies(::callee(), DN)
 	}
 
-	# |-- 		§Pre_Activation_Checks 		--|
+	# |-- 		Â§Pre_Activation_Checks 		--|
 	/*Script activation Count and Capacitors are handled via Object Data, in this section they are set and controlled.*/
 	# |--	Custom Condition Parameter 	--|
 	function DCheckCondition(Condition){
@@ -2328,7 +2328,7 @@ class DTrigger extends DRelayTrap
 }
 
 
-// |-- §Handler_Object§ --|
+// |-- Â§Handler_ObjectÂ§ --|
 /* This creates one object named DScriptHandler, see the class below.
 	That script initializes some data at game time, like the PlayerID and handles the perFrame updates. */
 if (IsEditor()){

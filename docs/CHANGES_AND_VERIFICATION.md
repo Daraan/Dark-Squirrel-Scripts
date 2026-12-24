@@ -116,7 +116,7 @@ highest risk of having broken something that used to work.
 | 4 | Per-frame delay `[Script]Delay="3F"` On **and** Off | 4.6 |
 | 5 | Per-frame registrations still tick after a save/load | 6.1 |
 | 6 | `Copies=2` on any trap, and `Copies=12` | 12.2 |
-| 7 | `DHudObject` / `DHudCompass` rotation (behaviour deliberately changed) | 10.2 |
+| 7 | `DHudObject` / `DHudCompass` / `DObjectFaceTarget` / `DObjectPanTo` basic and `ExactRotation` rotation modes | 10.2 |
 | 8 | Persistent save chain end-to-end | 14 |
 | 9 | Vector parameters `<x,y,z>` anywhere | 3.11 |
 | 10 | `{` distance filter with radius and box | 3.10 |
@@ -778,8 +778,8 @@ DHitScanTrapHitMsg=TurnOn;DHitScanTrapTarget=<objB>;DHitScanTrapDebug=1
 | `AutoOff` uses `DStopInfRepeat()` | `DHitScanTrapAutoOff=1;DHitScanTrapCount=3;DHitScanTrapFailChance=50` | Auto-off does not consume Count or re-roll FailChance | It burned both |
 | `Triggers` resolves names | `DHitScanTrapTriggers=+Guard+Crate` (names, not IDs) | Only those objects trigger the TurnOn | Name strings never matched |
 
-Note the parameter spelling `DHitScanTrapignore_set` — lowercase with an underscore, unlike every
-other parameter. It cannot be renamed without breaking existing Design Notes.
+`DHitScanTrapIgnoreSet` is the 0.81 spelling; the old `DHitScanTrapignore_set` still works, and
+`IgnoreSet` wins when both are set (T-172).
 
 ### 9.4 Utility traps (T-47, T-48)
 
@@ -843,6 +843,39 @@ Stackable item (e.g. broadhead arrows) with `DModelByCount` and `CfgTweqModels` 
 **Pass:** picking up more of the item changes the model per stack count. **Old:** exception on the
 root-table lookup.
 
+### 9.5 Script defects outside the core (T-170..T-172, 2026-12-24)
+
+**T-170 `DDrunkPlayerTrap` on SS2.** In SS2 DromEd, give a marker `DDrunkPlayerTrap` with the
+Design Note `DDrunkPlayerTrapLength=5`. Link a button to it with `ControlDevice` and frob the
+button in game mode. Expect: the player moves slower and sways for 5 s, then recovers, with no
+errors in `Shock2.log`. Old: a script error is expected on TurnOn (not observed; `DrkInv` is the
+Thief service). Repeat in Thief 2:
+same behaviour, using DrkInv.
+
+| Fix | What to do | Pass | Old |
+|---|---|---|---|
+| SS2 speed control | SS2: TurnOn, wait, TurnOff | Slower while drunk, normal speed after TurnOff | Script error expected on TurnOn and TurnOff |
+| Thief unchanged | T2: same | Same as before | — |
+
+**T-171 `DDumpModels` keys.** In DromEd, put `DumpModels.txt` (one model name per line, e.g.
+from `dir /b obj\*.bin`) in the FM or game folder. Give a marker `DDumpModels`.
+
+| Fix | What to do | Pass | Old |
+|---|---|---|---|
+| Prefixed keys | `DDumpModelsFirst=2;DDumpModelsMaxModels=5`, then `script_test <id>` (`OnTest` calls `DoOn`) | 5 models, starting from the 3rd line | Prefixed keys ignored: every model in the file |
+| Bare keys still work | `First=2;MaxModels=5` | Same 5 models | Same |
+| Prefixed wins | `MaxModels=50;DDumpModelsMaxModels=5` | 5 models | 50 |
+
+Do not test `Screenshots=1` until T-173 is fixed.
+
+**T-172 `DHitScanTrap` IgnoreSet.** Use the §9.3 setup (`DHitScanTrapFrom=[me];DHitScanTrapTo=player`,
+a TurnOn to `<objB>` on a hit) and put a crate between the trap and the player.
+
+| Fix | What to do | Pass | Old |
+|---|---|---|---|
+| `IgnoreSet` | `DHitScanTrapIgnoreSet=<crate>` and fire | The beam passes the crate; the crate keeps its render type afterwards | The crate blocks the beam |
+| `ignore_set` unchanged | `DHitScanTrapignore_set=<crate>` | Same pass | Same |
+
 ---
 
 ## 10. `DScript SFX.nut`
@@ -893,30 +926,12 @@ DObjectPanToOn=TurnOn;DObjectPanToTarget=player;DObjectPanToSpeed=3;DObjectPanTo
 | `DoOff` before any `DoOn` | Send TurnOff first | No throw |
 | T-66 `FixedTime` reachable | `DDirectorFixedTime=0` | The per-frame path runs; default (unset) behaves exactly as shipped | 
 
-### 10.2 ⚠ `DHudObject` / `DHudCompass` — rotation is now matrix-composed
+### 10.2 ⚠ `DHudObject` / `DHudCompass` / `DObjectFaceTarget` / `DObjectPanTo` — basic and `ExactRotation` modes (T-160..T-166)
 
-**This is a deliberate behaviour change, not only a bug fix.** Euler triples were previously added
-and subtracted component-wise, which only composes correctly while a single axis is non-zero.
-Rotations are now composed as matrices (`R = Rz(heading)·Ry(pitch)·Rx(bank)`), with per-class
-cancel angles: `DHudObject` cancels heading only, `DHudCompass` cancels heading and bank.
-
-Item in inventory:
-
-```
-DHudObjectOn=FrobInvEnd;DHudObjectOff=FrobInvEnd;DHudObjectPosition=<0.75,0,-0.4>;DHudObjectMaxSize=0.25
-DHudObjectRotation=<0,0,90>
-```
-
-| Test | Pass |
-|---|---|
-| Single-axis rotation (`<0,0,90>`) | Byte-identical to the old behaviour — this is the regression guard |
-| Two-axis rotation (`<45,0,90>`) | Actually rotates correctly; previously wrong |
-| Look up/down and turn while the object is displayed | Camera pitch + heading compose correctly, no wobble |
-| `DHudObjectSpin=30` | Spins about the intended axis |
-| `DHudCompassRotation=<0,0,180>` | A plain Z 180° now works — the class's old advice to fake it with X,Y 180 is obsolete |
-
-**⚠ Known direction flip:** spin direction on `DHudCompass` reverses versus the old broken code. If
-an existing mission relied on it, negate the `Spin` parameter. Verify this explicitly.
+`[Script]ExactRotation=0` (default) is basic mode: the original Euler sums, exact only for single-axis offsets.
+`ExactRotation=1` composes rotation matrices, so multi-axis `Rotation`, `Spin` and `Offset` come out right.
+This replaces the `866bf63` behaviour, which made `DHudObject` stop following the view.
+Nothing has run in DromEd; the full A/B recipe (probes P1-P3, steps A-F) is in [`HUD_ROTATION.md`](HUD_ROTATION.md#dromed-ab-recipe).
 
 ### 10.3 `DHudObject` / `DHudCompass` — other fixes
 
@@ -1101,6 +1116,31 @@ a;b;c
 
 `typeof` on these objects reports the **wrapped stream type** on purpose — use `instanceof`.
 
+### 13.1 `>` file cache and string-IO fixes (2026-12-24, `lane/string-io`)
+
+**T-150 `>` file cache.** Put `strings/test.txt` in the FM with the line `Key "v"`. Give a
+marker `DRelayTrap` and a Design Note parameter read through `>`, e.g.
+`DRelayTrapOnTarget=>strings/>test.txt>Key` (any parameter that reads `>` works). Fire it 100
+times (`script_test` or a button). Expect the same value every time and no errors in
+`monolog.txt`. Then, without `script_reload`, edit the file so its length changes: the new value
+shows on the next fire. Edit it again keeping the length: the old value shows until
+`script_reload` or the next return to the editor. Truncate the file to 0 bytes, fire (absent),
+then refill it at the original cached length: the refill shows at once.
+
+**Out-of-range `#offset`.** Read `>strings/>test.txt>Key>#9999` three times in a row. Expect the
+parameter absent every time; before `34cf543` the first evaluation returned the value.
+
+**T-151 CRLF line form.** Save `strings/test.txt` with Windows line endings containing
+`Num: 7`. Read it with `>strings/>test.txt>Num:>#0>1,0` (e.g. as a `Count` or `Delay` value) and
+print it with `[ScriptName]Debug=1`. Expect the integer `7`, not the string `"7\r"`.
+
+**T-157 empty file.** Make `strings/empty.txt` with zero bytes and read
+`>strings/>empty.txt>Key`. Expect the parameter to resolve as absent (`null`) and no script error
+in `monolog.txt`.
+
+**T-103.** Not reachable through `>` in normal use: it needs a key that starts with the
+separator. Covered by sqtest only.
+
 ---
 
 ## 14. ⚠ Persistence chain (`DPersistentSave*`, `cDSaveHandler`)
@@ -1181,7 +1221,7 @@ Verify by inspection / absence of regressions only.
 | Config layers deduped | `2ca17b2` | `enum eDAutoTxtRepl` is declared once (was twice in the const table); `gDModTable`/`gDTexTable` are built once per load. `kReplyMessage` lives only in `DSConfigFix.nut`. Texture replacement still works |
 | `.gitignore` fixed | `2ca17b2` | `backup/` and `obj/` are ignored (they used backslashes and were not) |
 | Comment corrections | `0d5e540` | No code touched. Notably: `DBaseTrapBlockMessage=` never existed — the real parameter is `ExclusiveMessage`; and `DHitScanTrap`'s raycast comment now documents the API-11 integer flags the code actually depends on |
-| `tools/latin1_patch.py`, `tools/dsedit.py`, `tools/check_files.py` | `4853709`, `7fe0007` | Run `python3 tools/check_files.py --base <ref>` after any `.nut` edit |
+| `tools/latin1_patch.py`, `tools/dsedit.py`, `tools/check_files.py` | `4853709`, `7fe0007` | Run `python3 tools/check_files.py --base <ref>` after any `.nut` edit. The two byte-safe editors were removed on 2026-12-24 when Core became UTF-8 (T-93) |
 | Lost characters restored in `DScript File&Blob.nut` | `4853709` | 6× U+FFFD repaired from `backup/` (a fold-marker banner and one comment). Comments only, no code |
 
 ---

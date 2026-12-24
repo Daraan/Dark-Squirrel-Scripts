@@ -50,6 +50,8 @@ yet, or the review found smaller problems than the ones below.
 | Vector components | `split()` drops empty fields, so an omitted middle component shifts the rest onto the wrong axis — `<1,,3>` parses as `(1,3,0)`. Write all three. |
 | `>` operator | Interior empty fields (`>>`) are collapsed the same way, and the file path is used without checking the lookup succeeded. No path caching, no FM-relative resolution. |
 | `Copies` above 9 | Now parses, but nothing has confirmed the higher suffixes behave. `DTeleportStatic` is still read under a hard-coded name (T-100). |
+| `DHudCompass` while leaning (T-162) | In the default mode the compass may tilt the wrong way while you lean; `ExactRotation=1` keeps it level instead. Which one is right is unknown until tested in DromEd. |
+| `DObjectPanTo` with a large `Offset` (T-165) | In the default (basic) mode an `Offset` beyond ±180 pans the long way round. Use `ExactRotation=1` or keep offsets within ±180. |
 
 ## Fixed on this branch — unverified, please test
 
@@ -84,7 +86,12 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | `DAutoTxtRepl` CSV import | Its cell parser never split at all (the separator was matched as one literal substring), and repairing that woke a latent out-of-range bug in the same loop. Editor-only path, entirely unexercised. |
 | `&%anchor%LinkKind` re-anchor syntax | Threw a type error — the branch passed a char literal where `DivideAtNext` needs a string, so the whole `&%…%` form was dead (T-28). |
 | `+` combine operator | Lost its **first** element: the code removed index 0 expecting a leading empty split token that NewDark's `split()` never produces, so `"+A+B"` applied only `B`. Affected every `+` list, e.g. `DCopyPropertyTrapProperty` and `DStackToQVar`'s `Contained` trigger (T-29). |
+| `>` file operator — speed and edge cases (T-150, T-151, T-157) | Every evaluation re-opened and re-scanned its file (up to ~9 ms on a 32 KB file; now ~10–25 µs). The `#0>1,0` line form kept a Windows `\r`, so numbers did not parse. An empty file caused a script error. |
+| `DDrunkPlayerTrap` on SS2 (T-170) | Called Thief's `DrkInv` speed functions on SS2, where that service does not exist; now uses `ShockGame`. |
+| `DDumpModels` parameters (T-171) | Read without the script-name prefix. `DDumpModelsFirst` etc. now work; the bare names still do. Its `Screenshots` mode is still broken (T-173). |
+| `DHitScanTrap` ignore set (T-172) | `DHitScanTrapIgnoreSet` is now accepted next to the old `DHitScanTrapignore_set`. |
 | `DTrapDeleteQVar` / `DScript.DeleteQVar` | Every call threw: the QVar trigger registry (`DScript.Quest`) shadows the engine's `Quest` service inside the library, and `DeleteQVar` called it unqualified (T-120). |
+| `DHudObject` / `DHudCompass` rotation | An earlier rewrite (`866bf63`) made `DHudObject` stop following the view. The original behaviour is the default again. `ExactRotation=1` (also for the `Offset` of `DObjectFaceTarget` / `DObjectPanTo`) combines rotations on several axes correctly. DromEd test: [`HUD_ROTATION.md`](HUD_ROTATION.md). |
 
 ## System Shock 2
 
@@ -105,6 +112,18 @@ can catch them before shipping.
 The undercover suite still has no line-by-line review — only its tracked bugs were fixed.
 `DScript_ModdingTools.nut` had none until the 2026-08-18 pass, which covered its CSV-import path
 only; the rest of the file is still unreviewed.
+
+## `>` file operator — caching (2026-12-24)
+
+- **A same-length edit shows only after the scripts reload.** Files read by `>` are cached until
+  the OSM reloads its scripts: on `script_reload`, on every return from game mode to the editor,
+  and on every mission load (`DOC/squirrel_script/ReadMe.txt`). Inside one game-mode session, an
+  edit that changes the file's length is picked up on the next evaluation; an edit that keeps the
+  length (for example `5` → `7`) is only seen after the next reload. *(Unverified in DromEd.)*
+- **An `#offset` past the end of the file now resolves as absent**, every time. Before, it
+  silently behaved like `#0`. No warning is printed yet.
+- Still open: `print()` / `toblob()` on a `dfile` closes its stream (T-156); `dCSV` never
+  normalises smart quotes (T-153).
 
 ## `dfile` / `dblob` search — behaviour changes (2026-08-18)
 
