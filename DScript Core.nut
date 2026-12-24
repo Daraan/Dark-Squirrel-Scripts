@@ -2284,34 +2284,41 @@ class DTrigger extends DRelayTrap
 		A delayed T action relays the trigger messages; it must not call the trap's DoOn/DoOff. */
 		local TimerName = message().name
 		local owner 	 = TOwner(TimerName, "TDelayed")
-		if (owner != null){
-			local ar 	 = DGetTimerData(message().data)
-			local action = ar[0].tointeger()
-			SourceObj 	 = ar[1].tointeger()
-			ar[2] 		 = ar[2].tointeger()
-			_script  = owner + "T"
-			_TModus  = true
-			if (ar[2] != 0){							// Repeats left? Reschedule under the T namespace.
-				ar[3] = ar[3].tofloat()
-				SetData(_script+"DelayTimer", DSetTimerData(_script+"Delayed", ar[3], action, SourceObj, (ar[2] != kInfiteRepeat? ar[2] - 1 : kInfiteRepeat), ar[3]))
+		try {
+			if (owner != null){
+				local ar 	 = DGetTimerData(message().data)
+				local action = ar[0].tointeger()
+				SourceObj 	 = ar[1].tointeger()
+				ar[2] 		 = ar[2].tointeger()
+				_script  = owner + "T"
+				_TModus  = true
+				if (ar[2] != 0){							// Repeats left? Reschedule under the T namespace.
+					ar[3] = ar[3].tofloat()
+					SetData(_script+"DelayTimer", DSetTimerData(_script+"Delayed", ar[3], action, SourceObj, (ar[2] != kInfiteRepeat? ar[2] - 1 : kInfiteRepeat), ar[3]))
+				}
+				else
+					ClearData(_script+"DelayTimer")
+				_script  = owner							// relay under the owner's own TOn/Target parameters.
+				_TModus  = false
+				BlockMessage()
+				local result = DRelayMessages(action? "On" : "Off", userparams())
+				_script  = typeof this
+				return result
 			}
-			else
-				ClearData(_script+"DelayTimer")
-			_script  = owner							// relay under the owner's own TOn/Target parameters.
-			_TModus  = false
-			BlockMessage()
-			local result = DRelayMessages(action? "On" : "Off", userparams())
-			_script  = typeof this
-			return result
+			owner = TOwner(TimerName, "TFalloff")
+			if (owner != null){
+				_script  = owner + "T"
+				_TModus  = true
+				base.OnTimer()								// The base Falloff branch matches the T-suffixed name now.
+				_script  = typeof this
+				_TModus  = false
+				return
+			}
 		}
-		owner = TOwner(TimerName, "TFalloff")
-		if (owner != null){
-			_script  = owner + "T"
-			_TModus  = true
-			base.OnTimer()								// The base Falloff branch matches the T-suffixed name now.
-			_script  = typeof this
+		catch (err){
+			_script  = typeof this							// T-91: a throw in a T branch must not leave a copy or T name behind.
 			_TModus  = false
-			return
+			throw err
 		}
 		base.OnTimer()
 	}
@@ -2355,20 +2362,28 @@ class DTrigger extends DRelayTrap
 			else
 				ScriptAction = kScriptTurnOn
 		}
+		local entry = _script
 		_TModus = true
 		local OnOff = ScriptAction? "On" : "Off"						// String form for parameter names and DRelayMessages.
 		_script = _script + "T"
-		if (DCheckCondition(DGetParamRaw(_script + OnOff + "Condition", DGetParamRaw(_script+"Condition", true, DN), DN))){
-			local dotrigger = DCheckParameters(DN, ScriptAction)		// #NOTE Delays are triggered within
-			if (dotrigger){
-				_script = _script.slice(0,-1)							// Need to remove the T before going back to DRelayTrap
+		try {
+			if (DCheckCondition(DGetParamRaw(_script + OnOff + "Condition", DGetParamRaw(_script+"Condition", true, DN), DN))){
+				local dotrigger = DCheckParameters(DN, ScriptAction)		// #NOTE Delays are triggered within
+				if (dotrigger){
+					_script = _script.slice(0,-1)							// Need to remove the T before going back to DRelayTrap
+					_TModus = false
+					DRelayMessages(OnOff, DN, data, data2, data3)
+				}
+				else
+					_script = _script.slice(0,-1)
 				_TModus = false
-				DRelayMessages(OnOff, DN, data, data2, data3)
+				return dotrigger
 			}
-			else
-				_script = _script.slice(0,-1)
+		}
+		catch (err){
+			_script = entry											// T-91: a throw (e.g. a bad TCondition) must not leave the instance in T mode.
 			_TModus = false
-			return dotrigger
+			throw err
 		}
 		_script = _script.slice(0,-1)
 		_TModus = false
