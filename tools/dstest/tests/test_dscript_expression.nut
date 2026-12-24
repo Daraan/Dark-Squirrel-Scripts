@@ -96,8 +96,8 @@ DTest("T-181: plain Squirrel without a closing _ passes through untouched", func
 	AssertEq(Expr(s, "[1,2].len()"), 2)
 	AssertEq(Expr(s, "{a_b = 1}.a_b"), 1, "underscore before a letter")
 	AssertEq(Expr(s, "\"x_\" + \"_y\""), "x__y", "_ before a quote is not an opener")
-	// Known limit: an _ directly before an operator character opens an operand even inside a
-	// string literal ("a_<b"). Write a space or "\x5F" there.
+	// Known limit: a name ending in _ directly before an operator character (x_<3, {a=x_}) opens
+	// an operand. Strings are skipped (F-G3 test below).
 })
 
 DTest("T-188: the _tempstore clear removes every user variable", function () {

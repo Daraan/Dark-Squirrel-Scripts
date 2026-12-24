@@ -166,9 +166,11 @@ REPLACEMENTS = [
          '0.81: an _ opens an enclosed operand only when a DScript operator character '
          'follows it ($ [ ] @ & * + > < / ^ ? { } # § or ->). The operand ends at the next _ '
          'that is not followed by a letter or digit, so _$goal_state_0_ works. A _ at the very '
-         'start or end and the wrappers _( and )_ are dropped. Every other underscore is kept: '
-         'identifiers, strings and QVar names such as goal_state_0 are written as they are. '
-         '(Before 0.81 every _ was removed.)') + '</text:p>', 1),
+         'start or end, and one that touches a parenthesis (_( )_ (_ _)), are dropped, so (_5_) '
+         'is 5. Text inside "…" strings is left alone. Every other underscore is kept: '
+         'identifiers and QVar names such as goal_state_0 are written as they are. One limit: a '
+         'name ending in _ directly before an operator character (x_<3, {a=x_}) opens an '
+         'operand; put a space after the _. (Before 0.81 every _ was removed.)') + '</text:p>', 1),
 ]
 
 
@@ -289,7 +291,7 @@ def sec_qvar() -> str:
               'A different variable for the On and for the Off action.'),
         param('DTrapSetQVar[On/Off]Operation', '',
               'The expression to store. |VAL| is the current value, so '
-              '|{OnOperation}=VAL+1| is a counter and |{OffOperation}=#0| resets it. '
+              '|{OnOperation}=VAL+1| is a counter and |{OffOperation}=0| resets it. '
               'Without an Operation nothing is written.'),
         param('DTrapSetQVar[On/Off]InitValue', '0',
               'Used as |VAL| when the variable does not exist yet.'),
