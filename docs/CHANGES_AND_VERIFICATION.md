@@ -1099,7 +1099,8 @@ DRelayTrapCopies=2;DRelayTrap2On=Foo;DRelayTrap2TOn=TurnOff;DRelayTrap2Exclusive
 (copy 2), on again. **Old:** B never reacted to C at all — the copy's
 `ExclusiveMessage` ran on `BeginScript` and left the base script dead from script start.
 
-With `DRelayTrapCopies=3;DRelayTrap3On=Foo;DRelayTrap3TOn=TurnOn` added, E still only turns B off:
+Change `DRelayTrapCopies=2` to `DRelayTrapCopies=3` and add `DRelayTrap3On=Foo;DRelayTrap3TOn=TurnOn`:
+E still only turns B off —
 an exclusive copy stops the later copies, the same way a base `ExclusiveMessage` stops all copies.
 That is kept on purpose.
 
