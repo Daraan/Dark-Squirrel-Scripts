@@ -3,7 +3,7 @@
 Branch `lane/qvar-consistency`, from `kepler/explore-current-project-state` @ `3b188aa`.
 Source: [`review/wave3/core-2026-12-24.md`](../review/wave3/core-2026-12-24.md), T-182, T-183,
 T-184, T-187, T-192, T-200. Code commits `719677f` and `2b4f7c8` (follow-up after review); test file
-`tools/dstest/tests/test_qvar_consistency.nut` (31 tests after the review round; the first 25 all red before the fix except the four
+`tools/dstest/tests/test_qvar_consistency.nut` (33 tests; the first 25 all red before the fix except the four
 that guard unchanged behaviour).
 
 ## T-187 — author decision 2026-12-24: A + C
@@ -30,7 +30,8 @@ does.
 - integer: stored in the engine, as before;
 - float: rounded half away from zero (`(v < 0 ? v - 0.5 : v + 0.5).tointeger()`: 2.5 → 3,
   −2.5 → −3, −0.4 → 0), stored in the engine, one `WARNING` line;
-- string, vector, table, array, blob, bool, null: **refused**, one `ERROR` line (monolog, log, UI),
+- `true`/`false`: stored as 1/0, silently (author decision 2026-12-24, after the review round);
+- string, vector, table, array, blob, null: **refused**, one `ERROR` line (monolog, log, UI),
   nothing written, no `QuestChange`. Rationale: under A a copy in another tier is never read by
   `$name`, so writing it would silently lose the value; deleting the engine QVar to retype it would
   break `DTrigQVar` subscriptions and the engine's own QVar users. The author deletes the QVar first
@@ -93,9 +94,8 @@ only reached when no engine QVar exists.
 - **F-5 → T-206** (open, DromEd question): `$tbl` on a bin table without a `tbl` key reaches
   `GetQVar`'s `catch(wasblob)` and returns `Quest.BinGet(tbl)`.
 - **F-6** behaviour changes documented in KNOWN_ISSUES and the manual changelog: QVar tiers beat
-  config vars / MissionConstants in `$name`; bare words in `_…_` read non-engine QVars; bools and
-  null are refused onto engine QVars (converting `true/false` to 1/0 would be friendlier — author's
-  call); a float slot is dropped silently after a raw `Quest.Set`; a `$` miss costs up to four
+  config vars / MissionConstants in `$name`; bare words in `_…_` read non-engine QVars; null is
+  refused onto engine QVars; bools were too, until the author chose 1/0 (2026-12-24); a float slot is dropped silently after a raw `Quest.Set`; a `$` miss costs up to four
   engine calls.
 - **F-7** test pins that `$name` resolves a string QVar through `DCheckString` (like `§`) and
   `_name_` returns the raw string. Intended: `_…_` operands are values, not parameters.
