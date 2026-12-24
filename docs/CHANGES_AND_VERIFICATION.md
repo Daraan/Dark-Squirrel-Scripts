@@ -375,6 +375,26 @@ silently skipped. The fix strips index 0 only when it is an empty token, so this
 whether or not the engine's `split()` keeps empties — that premise is still settled only by T-20's
 check (3.4). The leading `+` is required: `#3+#5` is not a list and resolves to `3`.
 
+### 3.16 Debug flag memo and guarded stage prints (T-142, `cd34c6f` + `325f943`)
+
+*Was:* with Debug off, every activation still looked the flag up through `userparams()` 4–5
+times and built the Stage 1/2/4A/5 strings before `DPrint` dropped them. The flag is now looked
+up once per instance and script name. Re-run 3.13 unchanged, then on the same object:
+
+```
+DRelayTrapCopies=2;DRelayTrapDebug=1;DRelayTrapOn=Test
+```
+
+**Pass:** each `script_test` prints Stage 1, 2 and 5 for the base pass only, the same lines as
+before the change; with `DRelayTrapDebug` removed (plus `script_reload`) nothing prints. A
+`DTrigger` subclass with `<Script>TDebug=1` prints only its T-side Stage 5. Then
+`DPerformanceTest` (ROADMAP 2.3) on a Debug-off `DRelayTrap`: expect it no slower than before.
+**Old:** the same output — this is a speed change; a difference in the trace is the regression to
+look for. *Assumes* `userparams()` is cached per instance as the API reference says. If a DN edit
+in DromEd showed up without `script_reload` before this change, it no longer does for `Debug`.
+The same goes for writing `userparams()["<Script>Debug"] <- 1` from the MCP bridge: after the
+first stage print it has no effect unless you also run `inst._dDebugFlags = null`.
+
 ---
 
 ## 4. `DBaseTrap` — staging and parameters
@@ -720,6 +740,27 @@ Two objects, one Design Note each. **Run:** `script_test` the setter twice (Test
 deleter once, the setter once more.
 **Pass:** no exception, and the last set starts from an unset QVar (TestVar = 1, not 3).
 **Old:** the throw above, QVar untouched.
+
+### 7.10 Campaign-blob QVars notify and are stored once (T-124, `3daabfa`)
+
+*Was:* `SetQVar`'s `kCampaignBlob` case had no `break`. It also wrote the blob via
+`Quest.Set`, and its `return` skipped `DScript.Quest.QuestChange`.
+
+```
+DTrigQVarName=blobvar;DTrigQVarTOn=TurnOn;DTrigQVarTarget=<objB>;DTrigQVarDebug=1
+```
+
+Write the blob from the MCP bridge (`d.call("eval", 'DScript.SetQVar("blobvar", blob(4), -5)')`)
+or from any test script.
+**Pass:** B receives a TurnOn; `Quest.BinExists("blobvar")` is true and `Quest.Exists("blobvar")`
+is false. **Old:** no TurnOn, and a plain QVar `blobvar` existed next to the bin.
+
+**First write of a new blob.** Run the write once more under a name that has never been set
+(`"blobnew"`, after checking `Quest.BinExists("blobnew")` is false). `SetQVar` first reads the
+old value through `GetQVar` → `Quest.BinGet`, without a `BinExists` check. The API reference
+says `BinGet` returns null when no data exists. **Pass:** no script error in `monolog.txt`, and
+the bin exists afterwards. A script error here means the reference is wrong: guard that
+`BinGet` with `BinExists`.
 
 ---
 
@@ -1248,6 +1289,28 @@ in `monolog.txt`.
 **T-103.** Not reachable through `>` in normal use: it needs a key that starts with the
 separator. Covered by sqtest only.
 
+### 13.2 `>` path cache, read guard, offset warning (T-155, T-141, T-140 — `42a6eb8`)
+
+Same `strings/test.txt` (`Key "v"`) and `DRelayTrap` as 13.1.
+
+**T-155 path cache.**
+1. Fire twice: value `v` both times.
+2. Delete `strings/test.txt` and fire: the parameter is absent and `monolog.txt` shows "test.txt
+   not found" from `dblob.open`, but no script error (T-141).
+3. Restore the file and fire: `v` again, without `script_reload`.
+4. Start with a missing `strings/late.txt` read through `>`: absent. Create it: the next fire
+   finds it.
+
+**Old:** the same values — this is a speed change (one engine path search per evaluation saved).
+Step 2 would not reach the guard before, because the path was searched every time.
+
+**T-140 offset warning** (`42a6eb8`, monolog-only and `>=` since `0927344`).
+`>strings/>test.txt>Key>#9999`: absent as in 13.1, plus a "Warning: Offset #9999 is at or past
+the end of file test.txt" line in `monolog.txt` for every evaluation, and **no** text on screen.
+`#<file length in bytes>` warns too; `#0` must not warn. `>strings/>test.txt>Key>NoSuchKey`
+reads from 0 and prints "Offset NoSuchKey not found …" to the monolog only (it used to be on
+screen as well).
+
 ---
 
 ## 14. ⚠ Persistence chain (`DPersistentSave*`, `cDSaveHandler`)
@@ -1330,6 +1393,7 @@ Verify by inspection / absence of regressions only.
 | `.gitignore` fixed | `2ca17b2` | `backup/` and `obj/` are ignored (they used backslashes and were not) |
 | Comment corrections | `0d5e540` | No code touched. Notably: `DBaseTrapBlockMessage=` never existed — the real parameter is `ExclusiveMessage`; and `DHitScanTrap`'s raycast comment now documents the API-11 integer flags the code actually depends on |
 | `tools/latin1_patch.py`, `tools/dsedit.py`, `tools/check_files.py` | `4853709`, `7fe0007` | Run `python3 tools/check_files.py --base <ref>` after any `.nut` edit. The two byte-safe editors were removed on 2026-12-24 when Core became UTF-8 (T-93) |
+| `kDegToRad = 0.0174532925` (T-163) | `08c9311` | Was 0.01745: "90" was 89.983° inside the matrix maths. Invisible in play; HUD recipes in [`HUD_ROTATION.md`](HUD_ROTATION.md) cover it |
 | Lost characters restored in `DScript File&Blob.nut` | `4853709` | 6× U+FFFD repaired from `backup/` (a fold-marker banner and one comment). Comments only, no code |
 
 ---

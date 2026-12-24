@@ -40,14 +40,13 @@ yet, or the review found smaller problems than the ones below.
 |---|---|
 | `DHub` | Non-functional, as the file header itself says. The undefined variables in its message loop and the `_script` it left mutated after its copy loop (T-102) were fixed, but the class has no `RepeatForCopies` support, and its `DGetParamRaw` name-mangling assumes `_script` always prefixes the parameter. It needs a rewrite (T-40), not point fixes. Don't use it. |
 | Stopping `Repeat=-1` (T-123) | The stopping message passes through `Count`, `Capacitor`, `FailChance` and `OffCondition` first; if one of them swallows it, the repeat runs forever. Keep those parameters off the stop side of an infinite repeat. |
-| Campaign-blob QVars (T-124) | `kCampaignBlob` writes fall through into `Quest.Set`, and `DTrigQVar` subscribers are not notified. |
 | `set dhelp` | Empty stub. So is the hello banner — it is gated behind a version higher than this one. |
 | `DRayAttach`, `DArmAttachmentUseObject` modes 2 and 3 | Documented but not implemented / labelled experimental by the author. |
 | `DSubInventory` auto-remove-when-empty | Implemented, then deliberately discontinued. |
 | `DRay` particle-count scaling | The scaling maths is self-cancelling, so the particle count never changes. The lifetime-scaling path (`Scaling=1`) was repaired separately and is in the unverified list below. |
 | `DAutoTxtRepl` subtables | Always overwritten; the `#` → 0 range is not handled, and a cell with two `[`…`]` groups only removes the tokens of the last one. |
 | Vector components | `split()` drops empty fields, so an omitted middle component shifts the rest onto the wrong axis — `<1,,3>` parses as `(1,3,0)`. Write all three. |
-| `>` operator | Interior empty fields (`>>`) are collapsed the same way, and the file path is used without checking the lookup succeeded. No path caching, no FM-relative resolution. |
+| `>` operator | Interior empty fields (`>>`) are collapsed the same way. No FM-relative resolution. |
 | `Copies` above 9 | Now parses, but nothing has confirmed the higher suffixes behave. `DTeleportStatic` is still read under a hard-coded name (T-100). |
 | `DHudCompass` while leaning (T-162) | In the default mode the compass may tilt the wrong way while you lean; `ExactRotation=1` keeps it level instead. Which one is right is unknown until tested in DromEd. |
 | `DObjectPanTo` with a large `Offset` (T-165) | In the default (basic) mode an `Offset` beyond ±180 pans the long way round. Use `ExactRotation=1` or keep offsets within ±180. |
@@ -94,6 +93,8 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | `Copies` of `DTrigger`-based scripts with T-side timing (T-131) | A copy's `TDelay` never fired, and its per-frame T repeat relayed the wrong message and was lost after a save/load. |
 | `DTrigger` T-side `Count` / `Capacitor` (T-134) | `TCount`, `TCapacitor`, `TOnCapacitor`, `TOffCapacitor` and `TCapacitorFalloff` on any `DTrigger`-based script (`DHitScanTrap`, `DObjectPanTo`, `DRenameItem`, …) were silently ignored, for the base script and its copies. **Behaviour change:** they gate now, so a mission whose Design Notes carry one of these keys (by accident or from copy-paste) behaves differently after the update — check such Design Notes. |
 | Per-frame registrations at script end (T-133) | When an object with a per-frame repeat was destroyed, only the first registration was removed; copies' and `DTrigger` T-side repeats kept running against the dead script. |
+| Campaign-blob QVars (T-124) | `kCampaignBlob` writes fell through into `Quest.Set` as well, and `DTrigQVar` subscribers were never notified. |
+| `>` file operator — a failed read (T-141) | A file that was found but could not be read made the offset-key form and `getParam` throw; it now resolves as absent. |
 | `DHudObject` / `DHudCompass` rotation | An earlier rewrite (`866bf63`) made `DHudObject` stop following the view. The original behaviour is the default again. `ExactRotation=1` (also for the `Offset` of `DObjectFaceTarget` / `DObjectPanTo`) combines rotations on several axes correctly. DromEd test: [`HUD_ROTATION.md`](HUD_ROTATION.md). |
 
 ## System Shock 2
@@ -123,8 +124,14 @@ only; the rest of the file is still unreviewed.
   and on every mission load (`DOC/squirrel_script/ReadMe.txt`). Inside one game-mode session, an
   edit that changes the file's length is picked up on the next evaluation; an edit that keeps the
   length (for example `5` → `7`) is only seen after the next reload. *(Unverified in DromEd.)*
-- **An `#offset` past the end of the file now resolves as absent**, every time. Before, it
-  silently behaved like `#0`. No warning is printed yet.
+- **An `#offset` at or past the end of the file now resolves as absent**, every time. Before,
+  it silently behaved like `#0`. Each such evaluation writes a warning to the editor monolog, not
+  to the screen (T-140).
+- **The file's location is remembered per file name** (T-155) until the scripts reload. A file
+  that is not found is searched for again next time, so adding it later works. If a found file is
+  deleted, that evaluation is absent and the next one searches again. A copy placed in a
+  higher-priority search folder while the old one still exists is only picked up after a reload.
+  *(Unverified in DromEd.)*
 - Still open: `print()` / `toblob()` on a `dfile` closes its stream (T-156); `dCSV` never
   normalises smart quotes (T-153).
 
