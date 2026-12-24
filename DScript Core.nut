@@ -666,6 +666,9 @@ DScript <- {
 			}
 			if (key in ::getroottable())
 				return ::getroottable()[key]
+			local qtype = ::DScript._GetQVarType(key)				// T-187 A: float/string/vector/table QVars. After locals and globals:
+			if (qtype)												// this runs for every unresolved name, and costs several engine calls.
+				return ::DScript.GetQVar(key, qtype)
 			return key.tostring()
 			// throw null												// not found.
 		}
@@ -812,6 +815,8 @@ DScript <- {
 	function _GetQVarType(name){
 		// from -4 to 2	
 		name = name.tolower()
+		if (::Quest.Exists(name))										// T-187: engine QVar first, like $name. An old save may also hold a
+			return eQuestDataType.kQuestDataUnknown						// stale qvar_<name> slot; the next SetQVar deletes it. 2 so if(_GetQVarType) works.
 		if (::Quest.BinExists(name)){
 			try
 			{
@@ -824,21 +829,21 @@ DScript <- {
 		}
 		if (::Quest.BinExists(kSharedBinTable) && name in ::Quest.BinGetTable(kSharedBinTable))
 			return eDQVarType.kScalarCampaign
-		if (::DHandler.IsDataSet("qvar_" + name))
+		if (::DHandler && ::DHandler.IsDataSet("qvar_" + name))	// $name can run before the handler exists (::DHandler is null until then)
 			return eDQVarType.kScalarMission
-		if (::Quest.Exists(name))
-			return eQuestDataType.kQuestDataUnknown		// 2 so if(_GetQVarType) works	
 		return eDQVarType.kDoesNotExist									// and < 0 < can be used to see the type.
 	}
 
     function GetQVar(name, type = eDQVarType.kTypeAuto, bin_key_name = null){
-		// if type is not given determine it in the order: kScalarMission > kScalarCampaign > kNonScalar > kIntegerUnknown
+		// if type is not given determine it in the order: engine QVar > kNonScalar > kScalarCampaign > kScalarMission (T-187)
 		if (type == eDQVarType.kTypeAuto || type == null){				// so eQuestDataType.kQuestDataMission will work.
 			type = ::DScript._GetQVarType(name)						// T-185: explicit, this may be _tempstore
 			if(!type)
 				return null
 		}
 		name = name.tolower()											// just to be save
+		if ((type == eDQVarType.kScalarMission || type == eDQVarType.kScalarCampaign) && ::Quest.Exists(name))
+			return ::Quest.Get(name)									// T-187 C: SetQVar writes a scalar for an engine QVar there, so read it there
 		switch(type)
 		{
 			case eDQVarType.kScalarMission : 
@@ -910,7 +915,7 @@ DScript <- {
 			else if (max_allowed == eDQVarType.kNonScalarCampaign)
 				_DQVarType = eDQVarType.kNonScalarCampaign
 			if (_DQVarType < 0)
-				DPrint("INFO: Campaign storage type got adjusted to " + _DQVarType, kDoPrint, kMonolog)
+				DPrint("INFO: Campaign storage type got adjusted to " + _DQVarType, kDoPrint, ePrintTo.kMonolog)	// T-182: was a bare kMonolog
 		}
 		else if (currenttype < eDQVarType.kDoesNotExist && currenttype != _DQVarType)
 		{
@@ -935,7 +940,22 @@ DScript <- {
 		if (old_value == null)								// needed for quest check. types < 0
 			old_value = ::DScript.GetQVar(name, type, bin_key_name)		// Getting the old value already here if type gets changed.
 		# |-- Test if the given type can be used
-		type = ::DScript._DoQVarChecks(name, type, value)
+		if (::Quest.Exists(name) && (type == eDQVarType.kTypeAuto || type == null || type >= eDQVarType.kScalarCampaign)){
+			// T-187 C (auto and scalar types; an explicit table/blob type -3..-5 keeps the old path): an engine integer QVar never gets a second copy in another tier; $name and _name_ read the engine first.
+			local fits = ::type(value) == "float" && value > -2147483649.0 && value < 2147483648.0	// review F-3: false for NaN, inf, out of int range
+			if (fits){
+				local rounded = (value < 0 ? value - 0.5 : value + 0.5).tointeger()	// half away from zero: 2.5 -> 3, -2.5 -> -3
+				DPrint("WARNING: QVar '" + name + "' is an engine integer QVar. " + value + " is stored rounded as " + rounded + ".", kDoPrint, ePrintTo.kMonolog | ePrintTo.kLog)
+				value = rounded
+			}
+			else if (::type(value) != "integer"){
+				DPrint("ERROR: QVar '" + name + "' is an engine integer QVar and cannot hold " + (::type(value) == "float" ? "the float " + value + " (NaN, infinite or out of the integer range)" : "a " + typeof value) + ". Not stored. Delete it first (DTrapDeleteQVar) or use another name.", kDoPrint, ePrintTo.kMonolog | ePrintTo.kLog | ePrintTo.kUI)
+				return null										// not `return DPrint(...)`: a tail call drops this frame and DPrint finds no instance
+			}
+			if (type == eDQVarType.kTypeAuto || type == null || type < eDQVarType.kIntegerMission)
+				type = eQuestDataType.kQuestDataUnknown
+		}
+		else type = ::DScript._DoQVarChecks(name, type, value)
 		
 		# DEBUG POINT - QVar write hot path, keep quiet. Uncomment while debugging QVar storage:
 		//DPrint("\nINFO: Saving '" + name + "' with value '" + value + "'("+typeof value+") with type level '" 
@@ -947,10 +967,8 @@ DScript <- {
 				::DHandler.SetData("qvar_" + name, value)			// low prio todo: check for changed type to nonscalar.
 				break
 			case(eDQVarType.kScalarCampaign):
-				local table = ::Quest.BinGetTable(kSharedBinTable)
-				if (!table)
-					table = {[name] = value}
-				else table[name] <- value
+				local table = ::Quest.BinExists(kSharedBinTable) ? ::Quest.BinGetTable(kSharedBinTable) : {}	// T-200: every other site checks first
+				table[name] <- value
 				::Quest.BinSetTable(kSharedBinTable,table)
 				break
 			case(eDQVarType.kNonScalarMission):						// Both are rather similar.
@@ -997,6 +1015,8 @@ DScript <- {
 				::Quest.BinSet(name, value)
 				break										// T-124: fell into Quest.Set and skipped the QuestChange notify
 			default:
+				if (::DHandler && ::DHandler.IsDataSet("qvar_" + name))	// T-187 C: stale copy from an older version, see _GetQVarType
+					::DHandler.ClearData("qvar_" + name)
             	return ::Quest.Set(name, value, type)
 		}
 		// < 0 types are handled externally.
@@ -1005,16 +1025,26 @@ DScript <- {
 	}
 	
 	function DeleteQVar(name, type = null){
-		if (!name)
-			return DPrint("ERROR: No QVar name given", kDoPrint)
+		if (!name){
+			DPrint("ERROR: No QVar name given", kDoPrint)
+			return null											// T-205: `return DPrint(...)` is a tail call, DPrint then finds no instance
+		}
 		local temp = "[null]"
 		name = name.tolower()
-		if (::Quest.BinExists(name) && (type == null || type < eDQVarType.kNonScalarCampaign)){
+		if (::Quest.BinExists(name) && (type == null || type <= eDQVarType.kNonScalarCampaign)){	// T-192: was <, missing -3 itself
 			try
 				temp = ::Quest.BinGetTable(name)
 			catch(wasblob)
 				temp = ::Quest.BinGet(name)
 			::Quest.BinDelete(name)
+			if (::Quest.BinExists("MissBinTables")){						// T-192: forget a kNonScalarMission table
+				local tables = ::Quest.BinGetTable("MissBinTables")
+				local idx = tables.names.find(name)
+				if (idx != null){
+					tables.names.remove(idx)
+					::Quest.BinSetTable("MissBinTables", tables)
+				}
+			}
 		}
 		if (::Quest.BinExists(kSharedBinTable) && (type == null || type == eDQVarType.kScalarCampaign)){
 			local table = ::Quest.BinGetTable(kSharedBinTable)
@@ -1278,8 +1308,15 @@ SubVersion 	= 0.72
 					local ar = ::DScript.DivideAtNext(str,"$")
 					str = ar[0] + (::Quest.Exists(kReplaceQVarOperatorWith) ? Quest.Get(kReplaceQVarOperatorWith) : Quest.Get("difficulty")) + ar[1]
 				}
-				if (Quest.Exists(str)){
-					return ::DScript._FormatForReturn(Quest.Get(str), returnInArray)
+				if (::Quest.Exists(str)){											// engine QVar first: the common case, one engine call
+					return ::DScript._FormatForReturn(::Quest.Get(str), returnInArray)
+				}
+				local qtype = ::DScript._GetQVarType(str)						// T-187 A: then float/string/vector/table QVars stored by SetQVar
+				if (qtype){
+					local value = ::DScript.GetQVar(str, qtype)
+					if (typeof value == "string")								// like the § lookup below
+						value = DCheckString(value, returnInArray)
+					return ::DScript._FormatForReturn(value, returnInArray)
 				}
 				// No QVar, check config Var
 				if (Engine.ConfigIsDefined(str)){
@@ -1294,6 +1331,7 @@ SubVersion 	= 0.72
 						value = value()
 					return ::DScript._FormatForReturn(DCheckString(value, returnInArray), returnInArray)
 				}
+				str = "\xA7" + str												// T-183: the § case slices its operator off, so give it one back.
 				// yes no break.
 			case '\xA7': // Paragraph sign §. Written as the byte escape: Design Notes arrive as CP1252, where § is the single byte 0xA7.
 				// replace with difficulty?
@@ -1395,14 +1433,12 @@ SubVersion 	= 0.72
 				for (local i = 2; i <= 3; i++){
 					local replace = divide[i].find("$")
 					if (replace != null){
-						local another = divide[i].find("$",replace)	// 0""$1Qvar$2File; 0File$1QVar$2
-						if (another != null){
-							local ar = ::split(divide[i],"$")
-							divide[i] = ar[0] + Quest.Get(ar[1]) + ar[2]
-						} else {
-							local ar = ::DScript.DivideAtNext(divide[i],"$")
-							divide[i] = ar[0] + (Quest.Exists( kReplaceQVarOperatorWith ) ? Quest.Get(kReplaceQVarOperatorWith) : Quest.Get("difficulty")) + ar[1]
-						}
+						local field   = divide[i]
+						local another = field.find("$", replace + 1)	// T-184: started at the $ it had just found, and split() dropped empty parts
+						if (another != null)							// before$QVar$after
+							divide[i] = field.slice(0, replace) + ::Quest.Get(field.slice(replace + 1, another)) + field.slice(another + 1)
+						else											// before$after: the difficulty
+							divide[i] = field.slice(0, replace) + (::Quest.Exists(kReplaceQVarOperatorWith) ? ::Quest.Get(kReplaceQVarOperatorWith) : ::Quest.Get("difficulty")) + field.slice(replace + 1)
 					}
 				}
 
@@ -3408,8 +3444,9 @@ DefOff 	= null
 			// ::DHandler.Extern.DQVarHandler.
 			::DScript.Quest.SubscribeMsg(this, var_name)  			// Instance and QVars that trigger it.
 			local _DQVarType = DGetParam(_script + "Type", eQuestDataType.kQuestDataMission)
-			if (typeof _DQVarType == "integer" && _DQVarType >= 0)
-				::Quest.SubscribeMsg(self, var_name, _DQVarType)					// For normal QVar system.
+			// Engine QVar always (review F-1): SetQVar sends numbers for an engine QVar there whatever Type says.
+			// Each write notifies through one channel only: engine writes via QuestChange, other tiers via DScript.Quest.
+			::Quest.SubscribeMsg(self, var_name, (typeof _DQVarType == "integer" && _DQVarType >= 0) ? _DQVarType : eQuestDataType.kQuestDataUnknown)
 		}
 		if (!listening)
 			DPrint("ERROR: " + _script + " has no valid QVar name. Set Name or the TrapQVar property.", kDoPrint)			#DEBUG ERROR
