@@ -1057,7 +1057,10 @@ SubVersion 	= 0.72
 		# |-- 	Operator Analysis 	--|
 		if (str == "")			// Guard: empty parameter value (e.g. 'Foo=;') - nothing to analyze.
 			return ::DScript._FormatForReturn(str, returnInArray)
-		switch (str[kGetFirstChar]){
+		local first = str[kGetFirstChar]
+		if ((first >= 'a' && first <= 'z') || (first >= 'A' && first <= 'Z'))	// P-5: a plain value like TurnOn - no operator starts with a letter
+			return returnInArray? [str] : str
+		switch (first){
 			# |-- Sugar Coded parameters --|
 			case '[' :
 				switch (str.tolower())
