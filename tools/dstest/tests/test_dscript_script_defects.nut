@@ -59,3 +59,37 @@ DTest("DDumpModels: prefixed key wins over the bare one (T-171)", function () {
 	local made = DumpRig("Filename=nope.txt;MaxModels=3;DDumpModelsFilename=dm.txt;DDumpModelsMaxModels=1")
 	AssertEq(made, "100")
 })
+
+// ---------------------------------------------------------------- DHitScanTrap
+
+// RenderType is restored after the cast, so read it from inside ObjRaycast.
+local function RenderTypeDuringCast(dn, obj) {
+	local trap = World.NewObj("Marker")
+	World.SetDN(trap, dn)
+	World.AddScript(trap, "DHitScanTrap")
+	local seen = []
+	local real = ::Engine
+	::Engine <- { ObjRaycast = function (...) { seen.append(::Property.Get(obj, "RenderType")); return 0 } }
+	local err = null
+	try { World.Send(0, trap, "TurnOn"); World.Pump() } catch (e) { err = e }
+	::Engine <- real
+	if (err != null) throw err
+	AssertEq(seen.len(), 1, "one raycast")
+	return seen[0]
+}
+
+DTest("DHitScanTrap: documented ignore_set key still works (T-172)", function () {
+	local crate = World.NewObj("Marker")
+	AssertEq(RenderTypeDuringCast("DHitScanTrapignore_set=" + crate, crate), 1)
+})
+
+DTest("DHitScanTrap: IgnoreSet (parameter convention) is accepted too (T-172)", function () {
+	local crate = World.NewObj("Marker")
+	AssertEq(RenderTypeDuringCast("DHitScanTrapIgnoreSet=" + crate, crate), 1)
+	AssertEq(Property.PossessedSimple(crate, "RenderType"), false, "restored after the cast")
+})
+
+DTest("DHitScanTrap: IgnoreSet wins over ignore_set when both are set (T-172)", function () {
+	local a = World.NewObj("Marker"), b = World.NewObj("Marker")
+	AssertEq(RenderTypeDuringCast("DHitScanTrapIgnoreSet=" + a + ";DHitScanTrapignore_set=" + b, b), 0)
+})
