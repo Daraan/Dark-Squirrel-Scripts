@@ -1,0 +1,52 @@
+# Lane H — operator guards
+
+Branch `lane/operator-guards` from integration `1deb189`. Source: `docs/review/wave3/core-2026-12-24.md`
+(line numbers there are at `b00c449`) and `docs/OPEN_TASKS.md` Group Q. Every fix is test-first: the
+new test failed on the code before the fix (counts below), then passed.
+
+## Fixes
+
+| Ticket | Commit | Change | Test (red before) |
+|---|---|---|---|
+| T-196 | `577dad4` | `DCheckCondition(Condition, ifEmpty = true)`: an empty string is no condition. The `ExclusiveMessage` check passes `false`, so an empty `ExclusiveMessage=` blocks nothing | `test_operator_guards.nut` empty-Condition part, 5 of 5 |
+| T-196 | `969c4cc` | `DCheckString`: a one-char non-digit string is returned as is. Per-operator guards for `&%x%` (empty set), `->` and `//` (as is), `#x` / `.x` (`try`, as is), `[copy]` with a missing key (null + warning), `>x` (null + error), `/x` outside a `//` chain (no `gSHARED_SET`). `DScript.IsNumber("")` is false | 21 of 21 (19 table rows, `/x` outside a chain, `IsNumber("")`); 4 control rows unchanged |
+| T-186 | `cfc2469` | `OnDPingBack` `\` reply: `DCheckString(replywith.slice(1), kReturnArray)`, only inside a chain, no `""`. **Also:** the `/` operator's `reply != false` let `Reply(FALSE)` (= 0) through, because `0 != false` is true under Squirrel 3.2 (checked with `sq`). It now skips a 0/false reply | `test_pingback_reply.nut`, 5 of 6 (plain replier is the control) |
+| T-189 | `f5f3866` | Per-frame stop compares the message with the action stored in `InfRepeat` (`"0F…"` = Off; legacy `"F…"` = On). Only that condition changed | `test_perframe_stop.nut`, the 2 Off-started tests |
+| T-193 | `ad6f95a` | `RandInt(1,100)` / `RandInt(-100,-1)`. Only the two ranges; the double parameter read stays for the hot-path lane | `test_failchance.nut`, 8 of 8 (stubbed `RandInt` walks every value once) |
+| T-195 | `5fc01ce` | `CheckQuest` builds the names like `OnBeginScript` (`DGetParam … kReturnArray`) and compares exactly, case-insensitive. **Also:** a non-matching base returned before `RepeatForCopies`, so copies never ran — it now runs the copy pass. A script with no name of its own is not filtered (as before). `OnBeginScript` skips non-string / empty names; its ERROR print is reachable | `test_trigqvar_names.nut`, 3 of 5 (the reverse substring direction and case-insensitivity already passed) |
+| T-197 | `774648f` | `DGetTimerData` KeyValue mode uses `DScript.SplitAny`; config constant unchanged | `test_timer_keyvalue.nut`, 1 of 1 |
+| T-198 | `9175974` | `ReRegisterWithKey` deleted — no call site in any `.nut`. `ALPHA_CLEANUP_PLAN.md` updated | — |
+
+Also on this branch: `b3a2499` records the author's decision (2026-12-24) that an exclusive copy keeps
+stopping the later copies (T-122).
+
+## Behaviour changes worth knowing
+
+- **Bare operators that did not throw** now also return themselves: `+` and `]` gave `0` / `[]`, `?` and
+  `{` gave `""`, `<` gave a zero vector. A bare `_` returned an error before (lane G's `case '_'`); the
+  one-char guard runs before the switch and returns `"_"`. Nothing in the repo uses these as values.
+- `FailChance=N` is exactly N % now (was (N+1)/101).
+- `DTrigQVar` names no longer match by substring.
+- `ExclusiveMessage=` with an empty value blocks nothing (before: threw on every message).
+
+## Touched near other lanes
+
+- `DCheckString`: one guard after the empty-string check, and local guards in `&`, `/`, `>`, `[copy]`,
+  `#`, `.`, `-`. `case '_'` and `CheckAndCompileExpression` untouched (lane G).
+- `DCheckParameters`: the two `RandInt` ranges (T-193) and the per-frame stop condition (T-189). Nothing
+  else (lane B).
+- `$` operator (T-187) untouched.
+
+## Not done / follow-ups
+
+- `}!` (bare negated render filter) returns an empty set rather than the string; not in the review
+  table, left alone.
+- `->` with an anchor but no property (`->%x%`) still indexes blindly; not in the table.
+- `0 != false` may hide elsewhere: any `x != false` test against a `Reply` / `SendMessage` result is
+  suspect. Only the `/` operator site was fixed.
+
+## Verification
+
+dstest `files: 26 run, 26 ok, 0 failed`; sqtest `ALL TESTS PASSED`; Python `OK`;
+`check_files.py --base 1deb189` all ok. Nothing has run in DromEd; the recipes are in
+`CHANGES_AND_VERIFICATION.md` §12.7.

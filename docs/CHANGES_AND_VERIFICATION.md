@@ -1224,6 +1224,43 @@ and every later one.
 **Falloff:** `DHitScanTrapTCapacitor=3;DHitScanTrapTCapacitorFalloff=1`: two `Test`s, wait > 1 s,
 one `Test` — B must stay off (one charge decayed); one more `Test` turns it on.
 
+### 12.7 Operator guards and ping-back (T-196, T-186, T-189, T-193, T-195, T-197, T-198 — `lane/operator-guards`)
+
+dstest: `test_operator_guards.nut`, `test_pingback_reply.nut`, `test_perframe_stop.nut`,
+`test_failchance.nut`, `test_trigqvar_names.nut`, `test_timer_keyvalue.nut`. Setup for all: trap A
+`ControlDevice`-linked to a light B; a button sends `TurnOn` / `TurnOff` to A.
+
+**Empty Condition (T-196, `577dad4`).** A: `DRelayTrap`, `DRelayTrapCondition=""`. **Run:** press the
+button. **Pass:** B turns on, no error in `monolog.txt`. **Old:** `the index '0' does not exist` on
+every message, B never changed. Then set `DRelayTrapExclusiveMessage=;DRelayTrapDebug=1` on A: **Pass:**
+no `ExclusiveMessage: Message has been blocked.` line in the monolog.
+
+**Bare operators (T-196, `969c4cc`).** A: `DRelayTrapTarget=>x` (also try `[copy]nothere`). **Run:**
+press the button. **Pass:** one `ERROR: File operator '>' wrong format` (or `WARNING: [copy] …`)
+line, no exception, no relay. **Old:** an exception on every message.
+
+**`\` ping-back reply (T-186, `cfc2469`).** Object P with `DRelayTrap` and
+`OnDPingBack=\&ControlDevice`, `ControlDevice`-linked to B. A: `DRelayTrapTarget=//<P>`. **Run:**
+press the button. **Pass:** B turns on; P itself gets no `TurnOn`. **Old:** `TurnOn` went to the
+objects 92, 38, 67, … (the characters of the reply) and to P.
+
+**Per-frame Off repeat (T-189, `f5f3866`).** A: `DRelayTrapDelay="1F"`. **Run:** send `TurnOff` —
+B is turned off every frame (turn it on with a second button: it goes off at once). Send `TurnOff`
+again: still repeating. Send `TurnOn`. **Pass:** the repeat stops (B stays on when switched on).
+**Old:** `TurnOn` was ignored and the second `TurnOff` stopped it.
+
+**`FailChance` (T-193, `ad6f95a`).** Statistical; dstest counts it exactly. In DromEd only:
+`FailChance=100` still blocks every message, `FailChance=-100` too.
+
+**`DTrigQVar` names (T-195, `5fc01ce`).** A: `DTrigQVar`, `DTrigQVarName=alarm;DTrigQVarCondition="_NEW > 0"`,
+`DTrigQVarCopies=2;DTrigQVar2Name=door;DTrigQVar2Condition="_NEW > 0";DTrigQVar2TOn=TurnOff`.
+Set QVar `door` to 1 (a `DTrapSetQVar`). **Pass:** B gets `TurnOff` (copy 2). **Old:** nothing (the
+base returned before the copy pass). Set a QVar `a` to 1: **Pass:** nothing. **Old:** B got
+`TurnOn` (substring match). Remove `Name` and the `TrapQVar` property: **Pass:** one ERROR line at
+script start, no exception.
+
+**T-197 (`774648f`), T-198 (`9175974`):** no caller; nothing to test in DromEd.
+
 ---
 
 ## 13. `DScript File&Blob.nut` — `dfile` / `dblob` / `dCSV`
