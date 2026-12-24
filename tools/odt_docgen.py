@@ -158,6 +158,19 @@ REPLACEMENTS = [
      '<text:span text:style-name="T1055">[ScriptName]10, 11 and 12</text:span>'
      '<text:span text:style-name="T1054">. A non-numeric suffix aborts the copy pass '
      'instead of corrupting the script name.</text:span>', 1),
+
+    # --- _ operator: which underscores delimit an operand (T-181) ---------------------
+    ('<text:span text:style-name="T1188"> (_Expression_)</text:span></text:p>',
+     '<text:span text:style-name="T1188"> (_Expression_)</text:span></text:p>'
+     '<text:p text:style-name="P246">' + esc(
+         '0.81: an _ opens an enclosed operand only when a DScript operator character '
+         'follows it ($ [ ] @ & * + > < / ^ ? { } # § or ->). The operand ends at the next _ '
+         'that is not followed by a letter or digit, so _$goal_state_0_ works. A _ at the very '
+         'start or end, and one that touches a parenthesis (_( )_ (_ _)), are dropped, so (_5_) '
+         'is 5. Text inside "…" strings is left alone. Every other underscore is kept: '
+         'identifiers and QVar names such as goal_state_0 are written as they are. One limit: a '
+         'name ending in _ directly before an operator character (x_<3, {a=x_}) opens an '
+         'operand; put a space after the _. (Before 0.81 every _ was removed.)') + '</text:p>', 1),
 ]
 
 
@@ -278,7 +291,7 @@ def sec_qvar() -> str:
               'A different variable for the On and for the Off action.'),
         param('DTrapSetQVar[On/Off]Operation', '',
               'The expression to store. |VAL| is the current value, so '
-              '|{OnOperation}=VAL+1| is a counter and |{OffOperation}=#0| resets it. '
+              '|{OnOperation}=VAL+1| is a counter and |{OffOperation}=0| resets it. '
               'Without an Operation nothing is written.'),
         param('DTrapSetQVar[On/Off]InitValue', '0',
               'Used as |VAL| when the variable does not exist yet.'),
@@ -744,6 +757,20 @@ def sec_known_issues() -> str:
           "`DTrigger` and of every script based on it, copies included. Before, they were "
           "silently ignored. A mission that carries one of these keys will behave "
           "differently after the update — check such Design Notes. Unverified in DromEd."),
+        p("''Ping-back chains''\n\tAn object whose DScript answers a `DPingBack` with "
+          "|OnDPingBack=[null]| or with a |\\| reply is no longer added to the result of a "
+          "|//| chain itself; a |\\| reply adds only its own object set (it used to add "
+          "character codes). Objects without scripts stay in the chain. Unverified in "
+          "DromEd."),
+        p("''DTrigQVar names''\n\tA name matches a Quest Variable exactly (case does not "
+          "matter); |alarm| no longer reacts to a variable |a|. A copy with its own "
+          "|{Name}| now fires for its variable even when the base script listens to a "
+          "different one — such copies never ran before. Unverified in DromEd."),
+        p("''FailChance''\n\t|{FailChance}=N| now fails exactly N % of the time; it used "
+          "to fail N+1 times in 101 (1 % behaved like 2 %)."),
+        p("''Empty values''\n\tAn empty |{Condition}| counts as no condition, and an empty "
+          "|{ExclusiveMessage}| blocks nothing. Both used to raise an error on every "
+          "message."),
         p("''Vectors''\n\tA closing |>| is accepted: |<0.6, 0, -70>| and |<0.6, 0, -70| "
           "both parse."),
         p("''HUD and facing rotation''\n\t`DHudObject`, `DHudCompass`, `DObjectFaceTarget` "

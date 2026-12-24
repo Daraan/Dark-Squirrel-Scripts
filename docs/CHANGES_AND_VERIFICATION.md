@@ -1174,7 +1174,7 @@ DRelayTrapCopies=2;DRelayTrap2On=Foo;DRelayTrap2TOn=TurnOff;DRelayTrap2Exclusive
 Change `DRelayTrapCopies=2` to `DRelayTrapCopies=3` and add `DRelayTrap3On=Foo;DRelayTrap3TOn=TurnOn`:
 E still only turns B off —
 an exclusive copy stops the later copies, the same way a base `ExclusiveMessage` stops all copies.
-That is kept on purpose.
+That is kept on purpose (confirmed by the author, 2026-12-24).
 
 **T-121 — copy timer.** A's Design Note:
 
@@ -1246,6 +1246,98 @@ and every later one.
 
 **Falloff:** `DHitScanTrapTCapacitor=3;DHitScanTrapTCapacitorFalloff=1`: two `Test`s, wait > 1 s,
 one `Test` — B must stay off (one charge decayed); one more `Test` turns it on.
+
+### 12.7 Expression path — `_` operator (T-180, T-181, T-185, T-188, T-201, T-203; `2973513`, `4fab4f9`, `3862cdc`, `4e13c15`, `lane/expression-path`)
+
+Setup for all four: QVars `qa = 5` and `goal_state_0 = 3` (e.g. `DTrapSetQVar` on a button, or
+`quest_create_mis qa 5`). A marker with `DRelayTrap`, `[ScriptName]Debug=1`, a `ControlDevice` link
+to a light or anything that shows TurnOn, and `script_test <id>` or a button to fire it.
+
+**T-180 `_` as a parameter value.** `DRelayTrapOn=Test;DRelayTrapCount=_1+1` — fire three times.
+**Pass:** it relays twice, then stops (Count 2), no error in `monolog.txt`. **Old:** "wrong number
+of parameters (2 passed, 3 required)" on the first fire. Also `DRelayTrapCount=__$qa_-3` (2 again).
+
+**T-181 tokenizer.** One at a time, as `DRelayTrapCondition`, with `DRelayTrapOn=Test`:
+
+| Condition | Pass | Old |
+|---|---|---|
+| `_$qa_+1 == 6` | relays | `+1` read as the `+` set operator, no relay |
+| `_$qa_>3` | relays | script error (`>` file operator) |
+| `_$goal_state_0_ == 3` | relays | looked up `goalstate0` |
+| `_goal_state_0 == 3` (the leading `_` only marks the expression) | relays | `goalstate0` |
+| `VAL + _(_[random]1,3_)_` as a `DTrapSetQVarOperation` | `qa` grows by 1–3 per fire | (worked; must still work) |
+| `_(_[\|@Marker\|]_).len() > 0_` (section 1 recipe) | relays | (worked; must still work) |
+| `_(_qa_) == 5` (a non-operator token in a wrapper) | relays | (worked before the lane; must still work) |
+
+Then `DTrapSetQVarName=qa;DTrapSetQVarOperation=7` (an integer) — **Pass:** `qa` becomes 7.
+**Old:** script error on a non-string.
+
+**T-185 `QVAR()`.** `DRelayTrapCondition=_QVAR("goal_state_0") == 3` — **Pass:** relays.
+**Old:** "attempt to call 'string'". If the engine's Design Note parser trips over the inner quotes,
+check the binding from the MCP bridge instead: `eval DScript._tempstore.getdelegate().QVAR("goal_state_0")`
+returns 3.
+
+**T-188 `_tempstore`.** `DRelayTrapOn=Test;DRelayTrapCondition=_[\|@Marker\|]_.len() > 0` — fire
+it 20 times, then print `DScript._tempstore.len()` (MCP bridge `eval`, or a `DCompileTrap`).
+**Pass:** 1 (only `THIS`) — unless some script on the map reads `[\|…\|]` outside an `_`
+expression, which still leaves one slot per read (T-202). **Old:** 21 — one `_Ref…` slot more per
+evaluation, so a per-frame `Condition` with `[\|…\|]` grew without bound.
+
+**T-201 nested evaluation on another object.** dstest only (`T-201 (F-G1)` in
+`test_dscript_expression.nut`). A Design Note reaches it only through an expression that reads
+another object's `_` parameter, e.g. via a custom script calling `other.DGetParam(…)` inside a
+`Condition`. If such a setup exists: **Pass:** the outer expression keeps its own `[\|…\|]` result
+and `self`. **Old:** the inner evaluation wiped the outer slot (read as a string) and left `self`
+on the other object.
+
+**T-203 `Operation=0`.** `DTrapSetQVarName=qa;DTrapSetQVarOperation=0`, `qa = 5`, TurnOn.
+**Pass:** `qa` is 0. **Old:** nothing written — the integer 0 counted as "no Operation".
+
+### 12.8 Operator guards and ping-back (T-196, T-186, T-189, T-193, T-195, T-197, T-198 — `lane/operator-guards`)
+
+dstest: `test_operator_guards.nut`, `test_pingback_reply.nut`, `test_perframe_stop.nut`,
+`test_failchance.nut`, `test_trigqvar_names.nut`, `test_timer_keyvalue.nut`. Setup for all: trap A
+`ControlDevice`-linked to a light B; a button sends `TurnOn` / `TurnOff` to A.
+
+**Empty Condition (T-196, `577dad4`).** A: `DRelayTrap`, `DRelayTrapCondition=""`. **Run:** press the
+button. **Pass:** B turns on, no error in `monolog.txt`. **Old:** `the index '0' does not exist` on
+every message, B never changed. Then set `DRelayTrapExclusiveMessage=;DRelayTrapDebug=1` on A: **Pass:**
+no `ExclusiveMessage: Message has been blocked.` line in the monolog.
+
+**Bare operators (T-196, `969c4cc`).** A: `DRelayTrapTarget=>x` (also try `[copy]nothere`). **Run:**
+press the button. **Pass:** one `ERROR: File operator '>' wrong format` (or `WARNING: [copy] …`)
+line, no exception, no relay. **Old:** an exception on every message.
+
+**`\` ping-back reply (T-186, `cfc2469`).** Object P with `DRelayTrap` and
+`OnDPingBack=\&ControlDevice`, `ControlDevice`-linked to B. A: `DRelayTrapTarget=//<P>`. **Run:**
+press the button. **Pass:** B turns on; P itself gets no `TurnOn`. **Old:** `TurnOn` went to the
+objects 92, 38, 67, … (the characters of the reply) and to P. **Also check (needs DromEd):** A with
+`DRelayTrapTarget=//<B>` where B has no scripts — B must still turn on. The fix assumes `SendMessage`
+returns null, not 0, when no script replies.
+
+**Release blocker — engine check for T-186 (review F-1).** With the MCP bridge (`tools/dromed.py`):
+`d.call("eval", "typeof SendMessage(<id>, \"DPingBack\")")`, once for a Marker with **no scripts**
+and once for an object whose only script is a **non-DScript script that does not reply** (e.g. a
+stock `StdButton`/`TrapRelay`). **Pass:** both print `null`. **Fail:** `integer` — then every plain
+object drops out of `//` sets: revert the `/` operator to keeping all replies and give the blocking
+reply a value that cannot be confused with "no reply".
+
+**Per-frame Off repeat (T-189, `f5f3866`).** A: `DRelayTrapDelay="1F"`. **Run:** send `TurnOff` —
+B is turned off every frame (turn it on with a second button: it goes off at once). Send `TurnOff`
+again: still repeating. Send `TurnOn`. **Pass:** the repeat stops (B stays on when switched on).
+**Old:** `TurnOn` was ignored and the second `TurnOff` stopped it.
+
+**`FailChance` (T-193, `ad6f95a`).** Statistical; dstest counts it exactly. In DromEd only:
+`FailChance=100` still blocks every message, `FailChance=-100` too.
+
+**`DTrigQVar` names (T-195, `5fc01ce`).** A: `DTrigQVar`, `DTrigQVarName=alarm;DTrigQVarCondition="_NEW > 0"`,
+`DTrigQVarCopies=2;DTrigQVar2Name=door;DTrigQVar2Condition="_NEW > 0";DTrigQVar2TOn=TurnOff`.
+Set QVar `door` to 1 (a `DTrapSetQVar`). **Pass:** B gets `TurnOff` (copy 2). **Old:** nothing (the
+base returned before the copy pass). Set a QVar `a` to 1: **Pass:** nothing. **Old:** B got
+`TurnOn` (substring match). Remove `Name` and the `TrapQVar` property: **Pass:** one ERROR line at
+script start, no exception.
+
+**T-197 (`774648f`), T-198 (`9175974`):** no caller; nothing to test in DromEd.
 
 ---
 
