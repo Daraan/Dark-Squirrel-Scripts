@@ -842,6 +842,8 @@ DScript <- {
 				return null
 		}
 		name = name.tolower()											// just to be save
+		if ((type == eDQVarType.kScalarMission || type == eDQVarType.kScalarCampaign) && ::Quest.Exists(name))
+			return ::Quest.Get(name)									// T-187 C: SetQVar writes a scalar for an engine QVar there, so read it there
 		switch(type)
 		{
 			case eDQVarType.kScalarMission : 
@@ -938,8 +940,8 @@ DScript <- {
 		if (old_value == null)								// needed for quest check. types < 0
 			old_value = ::DScript.GetQVar(name, type, bin_key_name)		// Getting the old value already here if type gets changed.
 		# |-- Test if the given type can be used
-		if (::Quest.Exists(name)){
-			// T-187 C: an engine integer QVar never gets a second copy in another tier; $name and _name_ read the engine first.
+		if (::Quest.Exists(name) && (type == eDQVarType.kTypeAuto || type == null || type >= eDQVarType.kScalarCampaign)){
+			// T-187 C (auto and scalar types; an explicit table/blob type -3..-5 keeps the old path): an engine integer QVar never gets a second copy in another tier; $name and _name_ read the engine first.
 			if (::type(value) == "float"){
 				local rounded = (value < 0 ? value - 0.5 : value + 0.5).tointeger()	// half away from zero: 2.5 -> 3, -2.5 -> -3
 				DPrint("WARNING: QVar '" + name + "' is an engine integer QVar. " + value + " is stored rounded as " + rounded + ".", kDoPrint, ePrintTo.kMonolog | ePrintTo.kLog)
@@ -1012,7 +1014,7 @@ DScript <- {
 				::Quest.BinSet(name, value)
 				break										// T-124: fell into Quest.Set and skipped the QuestChange notify
 			default:
-				if (::DHandler.IsDataSet("qvar_" + name))			// T-187 C: stale copy from an older version, see _GetQVarType
+				if ("DHandler" in ::getroottable() && ::DHandler.IsDataSet("qvar_" + name))	// T-187 C: stale copy from an older version, see _GetQVarType
 					::DHandler.ClearData("qvar_" + name)
             	return ::Quest.Set(name, value, type)
 		}

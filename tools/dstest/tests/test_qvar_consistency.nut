@@ -170,6 +170,41 @@ DTest("T-187 C: an explicit non-integer Type does not fork an engine integer QVa
 	}
 })
 
+DTest("T-187 C: VAL with an explicit scalar Type reads the engine QVar it then writes", function () {
+	foreach (t in [-1, -2]) {
+		::Quest.Set("jvalt", 5)
+		local trap = PRig("DTrapSetQVar", "Name=jvalt;Type=" + t + ";Operation=VAL + 1")
+		PFire(trap, "TurnOn")
+		AssertEq(::Quest.Get("jvalt"), 6, "Type=" + t + ": bug: VAL read the empty tier and fell back to InitValue 0")
+	}
+})
+
+DTest("T-187 C: an explicit table Type on an engine QVar name keeps the old path", function () {
+	::Quest.Set("jtblx", 5)
+	Run(@() ::DScript.SetQVar("jtblx", 3, eDQVarType.kNonScalarCampaign, "key"))
+	AssertEq(::Quest.Get("jtblx"), 5, "the engine QVar is not touched")
+	AssertEq(::Quest.BinGetTable("jtblx").key, 3)
+})
+
+DTest("T-187 C: DTrigQVar sees the rounded write, and nothing for a refused one", function () {
+	::gCaught = []
+	::Quest.Set("jtrig", 0)
+	local trig = World.NewObj("Marker")
+	local target = World.NewObj("Marker")
+	World.SetDN(trig, "DTrigQVarName=jtrig;DTrigQVarCondition=\"_NEW == 2\";DTrigQVarAllowRepeats=1")
+	World.AddScript(target, "TestCatcher")
+	Link.Create("ControlDevice", trig, target)
+	World.AddScript(trig, "DTrigQVar")
+	::gCaught = []
+	Run(@() ::DScript.SetQVar("jtrig", 1.6))
+	World.Pump()
+	AssertEq(::QShow(::gCaught), "['TurnOn']", "1.6 arrives as 2")
+	::gCaught = []
+	Run(@() ::DScript.SetQVar("jtrig", "abc"))
+	World.Pump()
+	AssertEq(::gCaught.len(), 0, "a refused write sends nothing")
+})
+
 DTest("T-187 C: a string onto an engine integer QVar is refused with an ERROR", function () {
 	::Quest.Set("jstr", 7)
 	local p = Prints(function () { Run(@() ::DScript.SetQVar("jstr", "abc")) })
