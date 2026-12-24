@@ -389,3 +389,32 @@ T-120/T-28/T-29 — now fixed, pending DromEd — then the `_script` and tokeniz
 performance). This file stays
 the tracker: every new defect gets a `T-nn` row here, and a fix updates its row with the commit
 and "pending DromEd" until verified.
+
+## Group Q — Core review 2026-12-24 (Fable, whole file)
+
+Source: [review](review/wave3/core-2026-12-24.md) — read it for cause, effect and probe per row. Line numbers are at `b00c449` (before lanes A/B/G).
+Also there: performance findings P-1..P-5 (ROADMAP 2.2), harness gaps H-1..H-3 (dstest), and notes on T-40/T-112.
+
+| ID | P | Where | Problem | Fix | Status |
+|---|---|---|---|---|---|
+| T-180 | P1 | `:1377` `DCheckString` `case '_'` | `_` operator as a parameter value always throws: `CheckAndCompileExpression.call(this, …)` passes one argument to a two-argument function | Call it directly with `(this, str.slice(1))` | ◐ lane G (`lane/expression-path`) |
+| T-181 | P2 | `:697-708` `CheckAndCompileExpression` | Tokenizer runs every token through `DCheckString`, eats every `_` (`goal_state_0`), inverted parity warning, numeric input fails; `_$qa_+1` = 51 | Hand scan keeping empty tokens; only enclosed tokens through `DCheckString`; explicit loop (also H-1) | ◐ lane G |
+| T-182 | P2 | `:824` `_DoQVarChecks` | Bare `kMonolog` throws on the first non-integer campaign write | `ePrintTo.kMonolog` | ☐ |
+| T-183 | P2 | `:1177`, `:1202` `$` operator | Fallback to the shared bin table slices twice, looks up `ame` for `$name` | Slice once | ☐ |
+| T-184 | P2 | `:1290-1301` `>` operator | `$` replacement in path/file fields throws for two of three forms | See [review](review/wave3/core-2026-12-24.md) | ☐ |
+| T-185 | P2 | `:989`, `:748` | `QVAR()` expression helper always throws (unbound `GetQVar`, `_tempstore._get` turns `_GetQVarType` into a string) | `GetQVar.bindenv(::DScript)`; `::DScript._GetQVarType` | ◐ lane G |
+| T-186 | P2 | `:1773-1778` `OnDPingBack` | `\` reply appends character codes to `gSHARED_SET`; assumes `gSHARED_SET` exists | `DCheckString(replywith.slice(1), kReturnArray)` + existence guard | ☐ |
+| T-187 | P2 | `:1182`, `:648` | `$name` / expressions read only the engine QVar table; non-integer QVars stored by `SetQVar` are invisible or stale | **Design decision (user)**: `$` reads through `GetQVar`, or a retype deletes the engine QVar | ☐ needs decision |
+| T-188 | P3 | `:686-694`, `:1112-1117` | `_tempstore` clear skips entries; `_Ref` slots accumulate. Same pattern latent in `EndOverlay` | Collect keys, then delete | ◐ lane G |
+| T-189 | P3 | `:2049-2054` | Per-frame Off repeat is stopped by the same message, not the inverse (sharpens T-70) | Compare against the stored action in `InfRepeat` | ☐ |
+| T-190 | P3 | `:2592-2599` `DeRegisterAll` | Leaks copy and T-mode registrations | Duplicate of T-133 | ☑ via T-133 (lane A), pending DromEd |
+| T-191 | P3 | `:2427-2447` handler `OnBeginScript` | Drops or doubles overlays registered before it | Needs DromEd: are all constructors run before the first `BeginScript`? | ☐ |
+| T-192 | P3 | `:922` `DeleteQVar` | Type `kNonScalarCampaign` deletes nothing | See [review](review/wave3/core-2026-12-24.md) | ☐ |
+| T-193 | P3 | `:1987`, `:2020` | `FailChance` off by one (1 % behaves as ~2 %) | See [review](review/wave3/core-2026-12-24.md) | ☐ |
+| T-194 | P3 | `:531-549` `DGetStringParamRaw` | First-hit and prefix errors (same rewrite as T-40) | See [review](review/wave3/core-2026-12-24.md) | ☐ |
+| T-195 | P3 | `:3027`, `:3072` `DTrigQVar` | Name filter is a substring test; a missing name throws | Exact match; guard | ☐ |
+| T-196 | P3 | several | Bare operator strings (`>`, `/`, one-char) and `Condition=""` throw — an empty Condition kills every message | One-char guard after the empty check; `if (Condition == "") return true`; `try` around conversions | ☐ |
+| T-197 | P3 | `:1574`, config `:140` | `kTimerKeyValue = "+="` never splits (T-94 survivor) | Single-char separator | ☐ |
+| T-198 | P3 | `:2474-2487` `ReRegisterWithKey` | Registers the handler, not the instance; dead code | Fix or delete | ☐ |
+| T-199 | P3 | `:2522-2546`, `:1728` | Per-frame bookkeeping risks (five items) | See [review](review/wave3/core-2026-12-24.md); needs DromEd | ☐ |
+| T-200 | P3 | `:861` `SetQVar` | Scalar-campaign branch calls `BinGetTable` without `BinExists` | `BinExists` first | ☐ suspicion |
