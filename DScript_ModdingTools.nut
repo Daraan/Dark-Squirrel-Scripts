@@ -853,8 +853,8 @@ class DMyScript extends DBaseTrap
 		_script = GetClassName()							// T-91: was left on the last entry even without a throw.
 	}
 	
-	function DoOn(){
-		getconsttable().MissionConstants[DGetParamRaw(_script)]()
+	function DoOn(DN){								// T-207: DBaseFunction calls DoOn(DN)
+		getconsttable().MissionConstants[DGetParamRaw(_script, null, DN)]()
 	}
 	
 }
