@@ -16,6 +16,40 @@ bash tools/dstest/run_tests.sh bench.nut
   and counts calls over 100 more messages. Counts include recursive `DCheckString` calls.
   "effects/msg" = `DoOn`/`DoOff` calls or messages that reached the relay target.
 
+## After lane I — hot path T-145..T-148 (`lane/hot-path`)
+
+2026-12-24, same machine. The bench gained `IsDataSet`/`GetData` columns and two rows (`4788d2b`):
+a `DBaseTrap` subclass with no Design Note, and a per-frame repeat (`Delay=1F`) driven through
+`FrameUpdate` the way `DScriptHandler.OnDoUpdates` does it (one call per row "message").
+
+This session's machine speed swung ~2x between runs, so the timings below are **interleaved A/B**:
+5 rounds, each running the `1deb189` core, the P-1 commit `d01cb99` and the P-5 commit `9707a8a`
+back to back; medians with min–max. A second 8-round A/B of `d01cb99` vs `9707a8a` gave the same
+picture. **Compare later optimisations against the last column, A/B in one session.**
+
+| Scenario | `1deb189` µs | `d01cb99` (P-3+P-2+P-1) µs | `9707a8a` (+P-5) µs | `userparams` | `DGetParam` | `DGetParamRaw` | `DCheckString` | `IsDataSet` | `GetData` |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|
+| `DBaseTrap` subclass, typical DN | 22.5 (21.3–27.2) | 25.2 (20.6–30.3) | 22.4 (19.0–24.4) | 2 | 10 | 3 | 13 | 4 → **0** | 1 |
+| `DRelayTrap`, typical DN | 73.7 (69.4–84.1) | 75.0 (69.6–110.9) | 85.8 (74.9–131.5) | 3 | 14 | 6 | 18 | 4 → **0** | 1 |
+| `DRelayTrap`, no Design Note | 31.0 (28.6–33.9) | 24.7 (19.7–29.6) | 24.7 (17.9–49.6) | 3 → **2** | 12 → **2** | 6 → **0** | 12 → **4** | 4 → **0** | 0 |
+| `DBaseTrap` subclass, no Design Note | 14.5 (11.6–16.8) | 10.1 (8.4–17.4) | 11.2 (10.5–18.1) | 2 | 8 → **2** | 3 → **0** | 8 → **2** | 4 → **0** | 0 |
+| per-frame repeat, `FrameUpdate` | 1.5 (1.1–1.8) | 0.4 (0.3–0.8) | 0.5 (0.4–1.7) | 1 | 0 | 0 | 0 | 1 → **0** | 1 → **0** |
+| `DCheckString` plain string (`bench_fileio.nut`) | 0.6 (0.5–1.3) | 0.5 (0.5–2.3) | 0.2 (0.2–0.4) | | | | | | |
+
+- **T-145 (P-3, keyless fast path):** the no-DN rows lose 10 of 12 `DGetParam` lookups and get
+  ~20–25 % faster. The typical-DN rows have keys, so their counts do not change; their timing stays
+  inside the noise (the `DRelayTrap` typical median of the last column is one noisy run; the
+  8-round A/B gave 86.0 vs 85.8).
+- **T-146 (P-2, slot mask):** `IsDataSet` 4 → 0 per message on every row. Under `sq` the mock's
+  `IsDataSet` is a table lookup, so the gain hides in the noise; in the engine each is a call into
+  the data service.
+- **T-147 (P-1):** the per-frame row loses its two engine calls per frame, 1.5 → 0.4 µs.
+- **T-148 (P-5):** plain `DCheckString` 0.6 → 0.2 µs. Call counts do not change (the early return
+  is inside the call); the message rows do not move beyond the noise.
+- **Not done:** P-4, the parse cache (T-149, deferred — see `docs/lanes/hot-path.md`). What is left
+  on the typical-DN rows is lookups of absent keys in a Design Note that has *some* keys, and the
+  re-evaluation of `+`/`&`/`@` strings.
+
 ## After T-142 — DPrint debug-flag memo + guarded stage prints (`lane/core-followups`)
 
 Same machine and method, 2026-12-24. This session's machine ran ~30 % faster than the table
@@ -94,7 +128,7 @@ The call sites were traced with `getstackinfos` in a throwaway variant of `bench
    (`DScript Core.nut:1583`). That is 4 of the 6 `userparams` and 4 of the 7 `DGetParamRaw`
    per message on the DBaseTrap row, and 5 of 8 / 5 of 11 on the relay row. The callers also
    build their message strings before `DPrint` decides not to print.
-2. **Absent parameters and eagerly built defaults still go through `DCheckString`.** With no
+2. **Partly done — T-145 (keyless Design Notes), see the lane I section.** **Absent parameters and eagerly built defaults still go through `DCheckString`.** With no
    Design Note at all, a `DRelayTrap` makes 12 `DGetParam` → 12 `DCheckString` calls per
    message. They resolve defaults:
    - `DBaseFunction:1858/1869` call `DGetParam` twice each. The inner

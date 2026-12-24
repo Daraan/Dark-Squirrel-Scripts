@@ -491,6 +491,29 @@ DRelayTrapOn=TurnOn;DRelayTrapDelay=2;DRelayTrapRepeat=-1;DRelayTrapExclusiveDel
 **Pass:** the running infinite repeat survives the second TurnOn. **Old:** the second activation
 cancelled the chain it was supposed to continue.
 
+### 4.8 Hot path: keyless scripts, slot mask, per-frame action, plain values (T-145..T-148, `lane/hot-path`)
+
+*Was:* every message resolved every parameter, even for a script with no Design Note keys, asked
+the engine four times whether Count/Capacitor slots existed, and every per-frame repeat read its
+`InfRepeat` slot each frame. These are speed changes: **the trace must not change.**
+
+1. **Keyless.** A `DRelayTrap` with no Design Note, `ControlDevice`-linked to a target with
+   `DRelayTrapDebug=1`: TurnOn and TurnOff arrive; another message (`script_test`) does not. A
+   second object whose Design Note holds only another script's keys (`DOtherScriptOn=Foo`) behaves
+   the same.
+2. **Added key.** Add `DRelayTrapOn=Foo` to the keyless object's Design Note, `script_reload`:
+   Foo now triggers and TurnOn no longer does. (dstest covers a key written into `userparams()`
+   at run time without a reload.)
+3. **Slots.** `DRelayTrapCount=2;DRelayTrapOnCapacitor=2;DRelayTrapCopies=2;DRelayTrap2Capacitor=2`:
+   identical to §4.5 and §4.1, before and after a save/load in the middle of a charge.
+4. **Per-frame.** §4.6 (`Delay=1F`, On and Off repeats) unchanged, including after a save/load with
+   an Off repeat running; a `DTrigger` subclass with `TDelay=1F` relays TurnOff per frame for a
+   TurnOff.
+5. **Speed.** `DPerformanceTest` (ROADMAP 2.3) on a no-Design-Note `DRelayTrap`: expect it faster
+   than at `1deb189`; a keyed one no slower.
+
+**Old:** the same traces. A difference is the regression to look for.
+
 ---
 
 ## 5. `DRelayTrap` / `DTrigger`
