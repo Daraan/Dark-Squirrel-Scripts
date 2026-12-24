@@ -223,7 +223,11 @@ then `check_files.py --base HEAD~1`. DromEd recipes go to `CHANGES_AND_VERIFICAT
 - Q5: `DHubCopies` is invalid. It gets an editor-only error, like `ReportEmptyParams`.
 - Q7: reserved names are accepted.
 
-Q1, Q6, Q8 and Q9 are still open.
+- Q1: no change. Only `StopRepeat` ends a repeat, as the manual says.
+- Q8: deferred. `DelayMax` stays reserved and is not built. The docstring marks it "not
+  implemented".
+
+Q6 and Q9 are still open.
 
 Each has a recommendation; Phase 2 follows the recommendation unless told otherwise.
 
