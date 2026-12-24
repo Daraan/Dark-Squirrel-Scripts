@@ -100,7 +100,7 @@ else {
 // ... ::dblob.open(sref) unchanged
 ```
 
-Edit with `tools/dsedit.py` (Core is Latin-1). It saves one engine path search per evaluation. A
+It saves one engine path search per evaluation. A
 file moved during a session is then found only after `script_reload`, which is the same policy as
 T-150.
 

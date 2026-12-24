@@ -1206,7 +1206,7 @@ Verify by inspection / absence of regressions only.
 | Config layers deduped | `2ca17b2` | `enum eDAutoTxtRepl` is declared once (was twice in the const table); `gDModTable`/`gDTexTable` are built once per load. `kReplyMessage` lives only in `DSConfigFix.nut`. Texture replacement still works |
 | `.gitignore` fixed | `2ca17b2` | `backup/` and `obj/` are ignored (they used backslashes and were not) |
 | Comment corrections | `0d5e540` | No code touched. Notably: `DBaseTrapBlockMessage=` never existed — the real parameter is `ExclusiveMessage`; and `DHitScanTrap`'s raycast comment now documents the API-11 integer flags the code actually depends on |
-| `tools/latin1_patch.py`, `tools/dsedit.py`, `tools/check_files.py` | `4853709`, `7fe0007` | Run `python3 tools/check_files.py --base <ref>` after any `.nut` edit |
+| `tools/latin1_patch.py`, `tools/dsedit.py`, `tools/check_files.py` | `4853709`, `7fe0007` | Run `python3 tools/check_files.py --base <ref>` after any `.nut` edit. The two byte-safe editors were removed on 2026-12-24 when Core became UTF-8 (T-93) |
 | Lost characters restored in `DScript File&Blob.nut` | `4853709` | 6× U+FFFD repaired from `backup/` (a fold-marker banner and one comment). Comments only, no code |
 
 ---
