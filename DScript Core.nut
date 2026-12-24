@@ -684,12 +684,14 @@ DScript <- {
 		}
 		
 		_call = function(instance, main){	// if called via DScript.tempstore, instance is the DScript table, so a second parameter is needed.
-			foreach (key, entry in this){
-				this.rawset("THIS",main)
-				if (key == "THIS" || ::startswith(key,"_Ref"+self+"_"))
-					continue
-				delete this[key]
-			}
+			this.rawset("THIS", main)		// first: the bare self below resolves through THIS.
+			local keep = "_Ref" + self + "_"	// the caller's [|set|] slots were stored before this clear; CheckAndCompileExpression frees them.
+			local doomed = []
+			foreach (key, entry in this)	// T-188: collect first - deleting while iterating skips entries.
+				if (key != "THIS" && !::startswith(key, keep))
+					doomed.append(key)
+			foreach (key in doomed)
+				this.rawdelete(key)
 			return this
 		}
 	})
@@ -697,14 +699,66 @@ DScript <- {
 	function CheckAndCompileExpression(environment, str){
 	/*	environment should in most cases be this but in all cases must be of type class, instance or table.
 		This function is like a interface between DScript and Squirrel operators, allowing both syntaxes in a string.
-		Whereby DScript operators have to be enclosed in underscores.*/
-		local data = ::split(str, "_")
-		if (!(data.len() % 2))
-			::DBasics.DPrint.call(environment, "WARNING: '_' operator: Missing additional _\nString was" + str, kDoPrint, ePrintTo.kMonolog)
-		if (data.len() > 1)
-			data.apply(::DBasics.DCheckString.bindenv(environment))
-		data.insert(0, environment)								// this environment is not really necessary but might be useful in complex cases.
-		return ::DScript.CompileExpressions.acall(data)
+		Whereby DScript operands have to be enclosed in underscores: _$QVar_ * 2. T-181 rules, in this order:
+		1. An _ followed by a DScript operator character ([ ] & * @ $ § / > ^ + ? { } < # or ->) opens an operand.
+		   It ends at the next _ that is not followed by a letter or digit (or at the end, with a warning).
+		   Only the operand goes through DCheckString.
+		2. An _ that opens nothing is a wrapper mark and dropped when it is the very first or last character
+		   (the _ operator itself) or touches a parenthesis as _( or )_ - as in VAL + _(_[random]1,3_)_
+		3. Every other _ is kept: identifiers, strings, QVar names like goal_state_0.*/
+		str = str.tostring()
+		local data = [environment]								// this environment is not really necessary but might be useful in complex cases.
+		local refs = []											// [|set|] slots made by our operands, freed after the run (T-188)
+		local len = str.len(), start = 0, pos = 0, at
+		while (pos < len && (at = str.find("_", pos)) != null){
+			local opens = false
+			if (at + 1 < len){
+				switch (str[at + 1]){							// signed char, like DCheckString's own switch
+					case '[': case ']': case '&': case '*': case '@': case '$': case '\xA7': case '/':
+					case '>': case '^': case '+': case '?': case '{': case '}': case '<': case '#':
+						opens = true
+						break
+					case '-':
+						opens = at + 2 < len && str[at + 2] == '>'
+				}
+			}
+			if (!opens){
+				if (at == 0 || at == len - 1 || str[at + 1] == '(' || str[at - 1] == ')'){	// rule 2
+					data.append(str.slice(start, at))
+					start = at + 1
+				}
+				pos = at + 1
+				continue
+			}
+			local end = at
+			while ((end = str.find("_", end + 1)) != null && end + 1 < len){
+				local c = str[end + 1]
+				if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')))
+					break
+			}
+			data.append(str.slice(start, at))
+			local token = ::DBasics.DCheckString.call(environment, str.slice(at + 1, end == null ? len : end))
+			if (typeof token == "string" && ::startswith(token, "_Ref") && ::DScript._tempstore.rawin(token))
+				refs.append(token)
+			data.append(token)
+			if (end == null){
+				::DBasics.DPrint.call(environment, "WARNING: '_' operator: Missing closing _\nString was " + str, kDoPrint, ePrintTo.kMonolog)
+				start = len
+				break
+			}
+			start = pos = end + 1
+		}
+		data.append(str.slice(start))
+		local result
+		try {
+			result = ::DScript.CompileExpressions.acall(data)
+		}
+		catch (err){
+			foreach (ref in refs) ::DScript._tempstore.rawdelete(ref)
+			throw err
+		}
+		foreach (ref in refs) ::DScript._tempstore.rawdelete(ref)
+		return result
 	}
 	
 	function CompileExpressions(...){
@@ -745,7 +799,7 @@ DScript <- {
     function GetQVar(name, type = eDQVarType.kTypeAuto, bin_key_name = null){
 		// if type is not given determine it in the order: kScalarMission > kScalarCampaign > kNonScalar > kIntegerUnknown
 		if (type == eDQVarType.kTypeAuto || type == null){				// so eQuestDataType.kQuestDataMission will work.
-			type = _GetQVarType(name)
+			type = ::DScript._GetQVarType(name)						// T-185: explicit, this may be _tempstore
 			if(!type)
 				return null
 		}
@@ -986,7 +1040,7 @@ DScript <- {
 )
 
 // Have to add these after the creation of DScript
-::DScript._tempstore.getdelegate().QVAR <- ::DScript.GetQVar
+::DScript._tempstore.getdelegate().QVAR <- ::DScript.GetQVar.bindenv(::DScript)	// T-185: unbound it ran with this = _tempstore
 ::DScript.getdelegate().setdelegate(::DScript._tempstore.getdelegate())	// So _tempstore functions can be used directly via DScript.func
 
 ##		|-- ------------------------------------------- --|
@@ -1374,7 +1428,7 @@ SubVersion 	= 0.72
 				return ::DScript._FormatForReturn(::DScript.FindClosestObjectInSet(anchor, DCheckString(str,kReturnArray)), returnInArray)	// I would like to str.reduce this
 			
 			case '_': // Compilestring		// _(_[random]4,5_)+(_[random]1,1_)
-				return ::DScript._FormatForReturn(::DScript.CheckAndCompileExpression.call(this, str.slice(1)), returnInArray)
+				return ::DScript._FormatForReturn(::DScript.CheckAndCompileExpression(this, str), returnInArray)	// T-180; the leading _ is handled there
 	
 			# |-- + Operator to add and remove subsets.
 			case '+': {
@@ -1900,7 +1954,7 @@ SourceObj 	  = null	//	The actual source of a message.
 		
 		// Evaluate via _ operator?
 		if (Condition[kGetFirstChar] == '_')								// _ operator will have it's own behavior.
-			return ::DScript.CheckAndCompileExpression(this, Condition.slice(1))
+			return ::DScript.CheckAndCompileExpression(this, Condition)	// the leading _ may open an operand: _$QVar_ > 2
 		
 		local negate 	 = Condition[kGetFirstChar] == '!'? TRUE : FALSE	// If the string starts with ! it will be negated.
 		# Find Any
