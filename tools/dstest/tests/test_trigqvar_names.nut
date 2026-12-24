@@ -78,3 +78,23 @@ DTest("T-195: a base without Condition does not stop its copies (review F-2)", f
 	World.Pump()
 	AssertEq(Caught(), "Copy2On", "bug: the missing Condition returned before the copy pass")
 })
+
+DTest("T-195: a number-only name is watched as that QVar (review F-6)", function () {
+	Quest.Set("5", 0)
+	Rig("DTrigQVarName=5;DTrigQVarCondition=\"_NEW > 0\"")
+	Quest.Set("5", 1)
+	World.Pump()
+	AssertEq(Caught(), "TurnOn")
+})
+
+DTest("T-196: an empty Condition does not stop the copies", function () {
+	Quest.Set("t196_empty", 0)
+	local err = null
+	try {
+		Rig("DTrigQVarCopies=2;DTrigQVarName=t196_empty;DTrigQVarCondition=\"\";DTrigQVar2Name=t196_empty;DTrigQVar2Condition=\"_NEW > 0\";DTrigQVar2TOn=Copy2On")
+		Quest.Set("t196_empty", 1)
+		World.Pump()
+	} catch (e) err = e
+	AssertEq(err, null)
+	AssertEq(Caught(), "Copy2On")
+})
