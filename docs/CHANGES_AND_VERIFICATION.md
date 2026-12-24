@@ -1477,7 +1477,7 @@ rather than printed unconditionally).
 ## 15. `DHub` — rewritten (T-40, `c9ce8a0`; T-194, `8a67ddd`)
 
 Design and decisions: [`docs/lanes/dhub-rewrite.md`](lanes/dhub-rewrite.md). dstest:
-`tests/test_dhub.nut` (33 tests). Nothing below has run in DromEd.
+`tests/test_dhub.nut` (42 tests). Nothing below has run in DromEd.
 
 Setup: a Marker `objA` with `DHub`, ControlDevice-linked to `objB`. `objB` carries a script that
 reports what it gets (a `DRelayTrap` with `Debug=1`, or watch the monolog with `set deditor`).
@@ -1500,7 +1500,9 @@ DHubFrame="TOn=F;Delay=5F";DHubCondition="1==1";DHubTOn=TurnOn;DHubCnt="==";DHub
 | 8 | Send `Frame`, save, load | `F` keeps arriving after the load; no monolog error | `OnBeginScript` threw ("indexing null") |
 | 9 | Add `DHubCopies=2`, `script_reload` | Editor ERROR line "DHubCopies is invalid"; nothing else changes | Silently ignored |
 | 10 | Change `DHubBar` to `"TOn=A;Condition=_nothere.foo"`, send `Bar`, then `Qux` | A script error for `Bar`; `Qux` still works | `_script` stayed on `DHubBar` |
-| 11 | MCP `eval`: `DHub.DGetStringParam.call(::DHandler, "On", "def", "TOn=a;On=b")` | `"b"` (T-194) | `"def"` |
+| 11 | MCP `eval`: `DHub.DGetStringParam.call(::DHandler, "On", "def", "TOn=a;On=b")` | `"b"` (T-194). Note: `"On = b"` (space before `=`) now gives `"def"`, it gave `" b"` | `"def"` |
+| 12 | Change `DHubBar` to `"TOn=A;To=player"`, `script_reload` | Editor ERROR "DHubBar: To is not a DHub entry parameter, ignored." | Silently ignored |
+| 13 | `DHubBar="TOn=Qux;Target=[me];PostMessage=0;ExclusiveMessage=1";DHubBar2="TOn=B";DHubQux="TOn=C"`, send `Bar` | `objB` gets `C` only; `Bar2` does not run (review F-1, `0121cca`) | `C`, `B` |
 
 ---
 
