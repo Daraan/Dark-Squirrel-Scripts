@@ -1598,7 +1598,8 @@ SubVersion 	= 0.72
 	function DGetTimerData(data, KeyValue = false, separator = eSeparator.kTimerSimple){
 	/* Retrieves the formerly stored data out of the Timer. the format can be
 		Data1+Data2+Data3+... or Key1=Value1+Key2+Value2+...				*/	
-		if (KeyValue){separator = eSeparator.kTimerKeyValue}
+		if (KeyValue)
+			return ::DScript.SplitAny(data, eSeparator.kTimerKeyValue)	// T-197: "+=" is a set of separators; split() takes it as one literal (T-94).
 		return ::split(data, separator)
 	}
 
