@@ -348,3 +348,14 @@ DTest("T-194: DGetStringParamRaw finds the key, not a key it is part of", functi
 	AssertEq(::DScript.DGetStringParamRaw("On", "def", "TOn=a;On=b;X=c"), "b")
 	AssertEq(::DScript.DGetStringParamRaw("A", "def", "B=1,A=2", ",="), "2", "custom separators")
 })
+
+DTest("DHub Q9: DHub<Msg><Param> with an entry value stays an entry (Gate / GateOff)", function () {
+	local trap = HubRig("DHubGate=\"TOn=A\";DHubGateOff=\"TOn=B\";DHubBar=\"TOn=C\";DHubBarCount=\"TOn=D\"")
+	PFire(trap, "GateOff")
+	PFire(trap, "BarCount")
+	PFire(trap, "Bar"); PFire(trap, "Bar")
+	AssertEq(::gCaught.len(), 4)
+	AssertEq(::gCaught[0], "B")
+	AssertEq(::gCaught[1], "D")
+	AssertEq(::gCaught[3], "C", "Bar has no Count")
+})

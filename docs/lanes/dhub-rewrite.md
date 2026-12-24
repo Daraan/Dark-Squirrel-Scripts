@@ -72,7 +72,10 @@ Classification of a Design Note key `DHub<x>`:
    OnCapacitor OffCapacitor CapacitorFalloff OnCapacitorFalloff OffCapacitorFalloff FailChance
    Delay DelayMax Repeat ExclusiveDelay ExclusiveMessage Condition OnCondition OffCondition Debug
    PostMessage ToQVar Copies`.
-2. Otherwise, a string value containing `=` makes it an entry.
+2. Otherwise, a string value containing `=` makes it an entry. Exception (Q9): `<entry>Condition`
+   and `<entry>ExclusiveMessage` are that entry's parameter even with `=` in the value
+   (`DHubBarCondition="1==2"`), with an editor warning. Any other `<entry><Param>="…=…"`
+   stays an entry for the message `<Msg><Param>` (`DHubGateOff`).
 3. Anything else is ignored, as today. An empty value is already reported by `ReportEmptyParams`.
 
 This fixes D1, D3 and D12. Every "is this an entry?" question asks `_hub`: dispatch,
@@ -112,8 +115,8 @@ Every framework site that reads a parameter for the current `_script` goes throu
 (`:1711`), `ConstructSlots`, and `OnTimer`'s falloff (`:2037`). The ones that pass `userparams()`
 fresh (`FrameUpdate :1923-1925`, `OnTimer :2025-2026`) are covered too, because the override
 routes by name, not by table. That makes it safe to leave `userparams()` untouched, which fixes
-D10 and D11. A flat `DHubBarCount=1` key is no longer read; the manual only documents the in-string
-form.
+D10 and D11. Q9: a top-level `DHub<Msg><Param>` key is read first, unless it is itself an entry.
+`Relay` is only mapped inside the string and as the `DHubRelay` default, not as `DHub<Msg>Relay`.
 
 `DIsKeyless` stays `false` (lane I opt-out).
 
@@ -149,7 +152,8 @@ entry name.
 
 ### 3.5 Count/Capacitor slots and persistence
 
-The constructor calls `base.constructor()`, builds `_hub`, then runs `ConstructSlots(!IsEditor())`
+*As built:* `ConstructParameters` is overridden. `DBaseTrap.constructor` calls it with keep-existing
+in game, and it builds `_hub`, then runs `ConstructSlots`
 once per entry with `_script` set to the entry, and restores `_script`. That is what DTrigger does
 for its T names (T-134). It replaces the editor-only block `:3040-3060`, which fixes D4, and in
 game mode it keeps the persisted values.
@@ -230,8 +234,9 @@ then `check_files.py --base HEAD~1`. DromEd recipes go to `CHANGES_AND_VERIFICAT
 - Q6: fix `DScript.DGetStringParamRaw` itself (option a). Only callers of `DGetStringParam` pay for
   it, and nothing in the framework calls it.
 - Q9: both forms. A top-level `DHub<Msg><Param>` wins over the entry string, with an editor
-  warning when both are set. A key `<entry><Param>` whose value contains `=` is read as that
-  entry's parameter, not as an entry, again with an editor warning.
+  warning when both are set. A key `<entry>Condition` or `<entry>ExclusiveMessage` whose value
+  contains `=` is read as that entry's parameter, with an editor warning. Any other
+  `<entry><Param>` with an entry value stays an entry (`DHubGateOff`, `DHubBarCount="TOn=D"`).
 
 ## Status
 
