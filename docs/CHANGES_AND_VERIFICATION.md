@@ -1299,10 +1299,13 @@ dstest: `test_operator_guards.nut`, `test_pingback_reply.nut`, `test_perframe_st
 `test_failchance.nut`, `test_trigqvar_names.nut`, `test_timer_keyvalue.nut`. Setup for all: trap A
 `ControlDevice`-linked to a light B; a button sends `TurnOn` / `TurnOff` to A.
 
-**Empty Condition (T-196, `577dad4`).** A: `DRelayTrap`, `DRelayTrapCondition=""`. **Run:** press the
-button. **Pass:** B turns on, no error in `monolog.txt`. **Old:** `the index '0' does not exist` on
-every message, B never changed. Then set `DRelayTrapExclusiveMessage=;DRelayTrapDebug=1` on A: **Pass:**
-no `ExclusiveMessage: Message has been blocked.` line in the monolog.
+**Empty values (T-196, `577dad4`, `c3cae00`).** A: `DRelayTrap`, `DRelayTrapCondition=$alarm;DRelayTrapOnCondition=`.
+**Run:** `script_reload`. **Pass:** one `ERROR: DRelayTrapOnCondition is empty. Write a value, [null], or
+remove the key.` line in `monolog.txt` (and on screen), before any message. Press the button: B stays
+off, no exception (an empty condition blocks its direction). **Old:** no report; `the index '0' does
+not exist` on every message. Then set `DRelayTrapExclusiveMessage=;DRelayTrapDebug=1` instead: **Pass:**
+the same ERROR line at reload, and no `ExclusiveMessage: Message has been blocked.` line per message.
+In the shipped game (`IsEditor()` false) nothing is reported.
 
 **Bare operators (T-196, `969c4cc`).** A: `DRelayTrapTarget=>x` (also try `[copy]nothere`). **Run:**
 press the button. **Pass:** one `ERROR: File operator '>' wrong format` (or `WARNING: [copy] …`)
