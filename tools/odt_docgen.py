@@ -768,9 +768,11 @@ def sec_known_issues() -> str:
           "different one — such copies never ran before. Unverified in DromEd."),
         p("''FailChance''\n\t|{FailChance}=N| now fails exactly N % of the time; it used "
           "to fail N+1 times in 101 (1 % behaved like 2 %)."),
-        p("''Empty values''\n\tAn empty |{Condition}| counts as no condition, and an empty "
-          "|{ExclusiveMessage}| blocks nothing. Both used to raise an error on every "
-          "message."),
+        p("''Empty values''\n\tA parameter written with an empty value (|{Condition}=| or "
+          "|{Condition}=\"\"|) is an author error. DromEd reports every such key once with an "
+          "ERROR line when the script loads. At run time an empty condition blocks its "
+          "direction and an empty |{ExclusiveMessage}| blocks nothing; both used to raise "
+          "an error on every message. To say 'nothing', write |[null]|."),
         p("''Vectors''\n\tA closing |>| is accepted: |<0.6, 0, -70>| and |<0.6, 0, -70| "
           "both parse."),
         p("''HUD and facing rotation''\n\t`DHudObject`, `DHudCompass`, `DObjectFaceTarget` "

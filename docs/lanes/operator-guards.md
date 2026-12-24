@@ -8,7 +8,7 @@ new test failed on the code before the fix (counts below), then passed.
 
 | Ticket | Commit | Change | Test (red before) |
 |---|---|---|---|
-| T-196 | `577dad4` | `DCheckCondition(Condition, ifEmpty = true)`: an empty string is no condition. The `ExclusiveMessage` check passes `false`, so an empty `ExclusiveMessage=` blocks nothing | `test_operator_guards.nut` empty-Condition part, 5 of 5 |
+| T-196 | `577dad4`, `c3cae00` | `DCheckCondition("")` no longer throws. After the author decision (review round) an empty value is an author error: the editor reports every empty key once (`ReportEmptyParams`, constructor), an empty condition fails closed, an empty `ExclusiveMessage=` is off | `test_operator_guards.nut` empty-Condition part, 5 of 5 |
 | T-196 | `969c4cc` | `DCheckString`: a one-char non-digit string is returned as is. Per-operator guards for `&%x%` (empty set), `->` and `//` (as is), `#x` / `.x` (`try`, as is), `[copy]` with a missing key (null + warning), `>x` (null + error), `/x` outside a `//` chain (no `gSHARED_SET`). `DScript.IsNumber("")` is false | 21 of 21 (19 table rows, `/x` outside a chain, `IsNumber("")`); 4 control rows unchanged |
 | T-186 | `cfc2469` | `OnDPingBack` `\` reply: `DCheckString(replywith.slice(1), kReturnArray)`, only inside a chain, no `""`. **Also:** the `/` operator's `reply != false` let `Reply(FALSE)` (= 0) through, because `0 != false` is true under Squirrel 3.2 (checked with `sq`). It now skips a 0/false reply | `test_pingback_reply.nut`, 5 of 7 (plain replier and script-less object are controls) |
 | T-189 | `f5f3866` | Per-frame stop compares the message with the action stored in `InfRepeat` (`"0F…"` = Off; legacy `"F…"` = On). Only that condition changed | `test_perframe_stop.nut`, the 2 Off-started tests |
@@ -32,7 +32,8 @@ stopping the later copies (T-122).
   `_[me]_ _-_ 1` throws `expected ')'`, and a lone `_+_` gives "expression expected" — lane G's area.
 - `FailChance=N` is exactly N % now (was (N+1)/101).
 - `DTrigQVar` names no longer match by substring.
-- `ExclusiveMessage=` with an empty value blocks nothing (before: threw on every message).
+- Empty values are author errors: reported once in DromEd; an empty condition blocks its direction, an
+  empty `ExclusiveMessage=` blocks nothing (before: both threw on every message).
 
 ## Touched near other lanes
 
@@ -68,8 +69,10 @@ stopping the later copies (T-122).
   its siblings subscribe. No code change.
 - **Manual** — changelog entries for ping-back chains, `DTrigQVar` names, `FailChance` and empty
   values in `tools/odt_docgen.py`; `DScript0.81.odt` regenerated.
-- F-5 (`OnCondition=` empty masks `Condition`) and F-6 (numeric QVar names skipped) are optional and
-  left open.
+- **F-5** `c3cae00` — author decision 2026-12-24: an empty value is an author error. Editor-only report
+  of every empty key at construction (`script_reload`), skipped in the shipped game; at run time an
+  empty condition fails closed instead of passing (which let a blank `OnCondition=` override `Condition`).
+- **F-6** `c3cae00` — a number-only `DTrigQVar` `Name` is converted back to its string (0 stays "unset").
 
 ## Verification
 

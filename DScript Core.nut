@@ -1777,8 +1777,20 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 			ConstructParameters(true)				// T-37: init missing Count/Capacitor slots for runtime-created scripts, keep persisted values.
 			return
 		}
+		ReportEmptyParams()
 		ConstructParameters()
 		base.constructor()							// Creates DHandler. Function only exists in editor!
+	}
+
+	function ReportEmptyParams(){
+	/* Editor only (T-196): a parameter of this script - base, copies, T side - written with an empty value
+		(Key= or Key="") is an author error. Reported once when the script is constructed, i.e. at script_reload,
+		long before the message that would hit it. At run time an empty condition blocks its direction. */
+		local cname = GetClassName()
+		foreach (key, val in userparams()){
+			if (typeof val == "string" && val == "" && ::startswith(key, cname))
+				DPrint("ERROR: " + key + " is empty. Write a value, [null], or remove the key.", kDoPrint, ePrintTo.kMonolog | ePrintTo.kUI | ePrintTo.kLog)
+		}
 	}
 	
 	function ConstructParameters(keepExisting = false){
@@ -2076,7 +2088,7 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 		
 //		|-- BlockMessage --|
 		// After all important actions are done: Check if this _script should block the message.
-		if (!DIsKeyless(DN) && DCheckCondition(DGetParamRaw(_script+"ExclusiveMessage", false, DN), false)){	// DoOn/DoOff may have written keys. T-196: an empty ExclusiveMessage= stays off.
+		if (!DIsKeyless(DN) && DCheckCondition(DGetParamRaw(_script+"ExclusiveMessage", false, DN))){	// DoOn/DoOff may have written keys. T-196: an empty ExclusiveMessage= stays off (empty -> false).
 			BlockMessage()
 			DPrint("ExclusiveMessage: Message has been blocked.")
 			return
@@ -2091,12 +2103,12 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 	# |-- 		§Pre_Activation_Checks 		--|
 	/*Script activation Count and Capacitors are handled via Object Data, in this section they are set and controlled.*/
 	# |--	Custom Condition Parameter 	--|
-	function DCheckCondition(Condition, ifEmpty = true){
-	/* Evaluates user defined conditions. An empty string (Condition="" or Condition=;) is no condition: ifEmpty. */
+	function DCheckCondition(Condition){
+	/* Evaluates user defined conditions. An empty string (Condition="" or Condition=;) is an author error: false. */
 		if (typeof Condition != "string")
 			return Condition
-		if (Condition == "")												// T-196: Condition[0] threw on every message.
-			return ifEmpty
+		if (Condition == "")												// T-196: an empty value is an author error (reported in the editor, see ReportEmptyParams) - fail closed instead of throwing.
+			return false
 		
 		// Evaluate via _ operator?
 		if (Condition[kGetFirstChar] == '_')								// _ operator will have it's own behavior.
@@ -3302,6 +3314,8 @@ DefOff 	= null
 			// T-195: exact names, built like OnBeginScript's registration ("alarm" must not react to "a").
 			local listen = null										// null: no name of its own - no filter, as before.
 			foreach (n in DGetParam(_script + "Name", ::Property.Get(self,"TrapQVar"), null, kReturnArray)){
+				if (typeof n == "integer" && n != 0)				// review F-6: Name=5 is QVar "5" (0 is what an unset TrapQVar gives).
+					n = n.tostring()
 				if (typeof n != "string" || n == "")
 					continue
 				if (n == "*" || n.tolower() == NAME.tolower()){
@@ -3315,7 +3329,7 @@ DefOff 	= null
 		}
 		local DN = userparams()								// Mostly here to be accessible by CheckAndCompileExpression
 		local _check = DGetParamRaw(_script + "Condition", ::Property.Get(self,"TrapQVar"), DN)
-		if (!_check){											// Check not set.
+		if (!_check || _check == ""){							// Check not set, or empty (T-196: author error, reported in the editor).
 			DPrint("ERROR: Check parameter for " + _script + " not set.")
 			return RepeatForCopies(::callee(), NAME, NEW, OLD)		// T-195 (review F-2): the copies may still have one.
 		}
@@ -3360,6 +3374,8 @@ DefOff 	= null
 		local vars = DGetParam(_script + "Name", ::Property.Get(self, "TrapQVar"), null, kReturnArray)
 		local listening = false
 		foreach (var_name in vars){
+			if (typeof var_name == "integer" && var_name != 0)		// review F-6: Name=5 is QVar "5" (0 is what an unset TrapQVar gives).
+				var_name = var_name.tostring()
 			if (typeof var_name != "string" || var_name == "")		// T-195: no Name and no TrapQVar - nothing to subscribe.
 				continue
 			listening = true
