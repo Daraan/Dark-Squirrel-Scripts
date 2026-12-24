@@ -1292,6 +1292,13 @@ objects 92, 38, 67, … (the characters of the reply) and to P. **Also check (ne
 `DRelayTrapTarget=//<B>` where B has no scripts — B must still turn on. The fix assumes `SendMessage`
 returns null, not 0, when no script replies.
 
+**Release blocker — engine check for T-186 (review F-1).** With the MCP bridge (`tools/dromed.py`):
+`d.call("eval", "typeof SendMessage(<id>, \"DPingBack\")")`, once for a Marker with **no scripts**
+and once for an object whose only script is a **non-DScript script that does not reply** (e.g. a
+stock `StdButton`/`TrapRelay`). **Pass:** both print `null`. **Fail:** `integer` — then every plain
+object drops out of `//` sets: revert the `/` operator to keeping all replies and give the blocking
+reply a value that cannot be confused with "no reply".
+
 **Per-frame Off repeat (T-189, `f5f3866`).** A: `DRelayTrapDelay="1F"`. **Run:** send `TurnOff` —
 B is turned off every frame (turn it on with a second button: it goes off at once). Send `TurnOff`
 again: still repeating. Send `TurnOn`. **Pass:** the repeat stops (B stays on when switched on).
