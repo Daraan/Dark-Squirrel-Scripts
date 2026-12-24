@@ -3016,9 +3016,15 @@ static DHubParams = ["On", "Off", "TOn", "TOff", "Relay", "Target", "TDest", "On
 	/* Replaces DBaseTrap's: builds the entry registry, then each entry's Count/Capacitor slots
 		(in game the persisted values are kept, T-37). No slots for the class name, no Copies pass. */
 		DBuildEntries()
-		foreach (entry, sub in _hub){
-			_script = entry
-			ConstructSlots(keepExisting)
+		try {
+			foreach (entry, sub in _hub){
+				_script = entry
+				ConstructSlots(keepExisting)
+			}
+		}
+		catch (err){
+			_script = GetClassName()						// T-91
+			throw err
 		}
 		_script = GetClassName()
 	}
