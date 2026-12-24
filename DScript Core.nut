@@ -1919,10 +1919,16 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 	/* As you might see this is actually no real message handler.
 		The FrameUpdate is performed by the ::DHandler by directly calling this function with the correct _script.*/
 		_script = whichscript		// set
-		if (DFrameIsOff(_script))	// T-70: leading 0 of the InfRepeat data = per-frame Off action.
-			DoOff(userparams())
-		else
-			DoOn(userparams())
+		try {
+			if (DFrameIsOff(_script))	// T-70: leading 0 of the InfRepeat data = per-frame Off action.
+				DoOff(userparams())
+			else
+				DoOn(userparams())
+		}
+		catch (err){
+			_script = GetClassName()	// T-91: a throw in a copy's frame action must not leave the copy name behind.
+			throw err
+		}
 		_script = GetClassName()	// and reset.
 	}
 	
@@ -2460,9 +2466,15 @@ class DTrigger extends DRelayTrap
 
 	function ConstructParameters(keepExisting = false){
 		local result = base.ConstructParameters(keepExisting)	// base name and copies
-		foreach (name in ScriptNames()){						// T-134: the same slots for each T namespace (XTCounter, X2TCapacitor, ...).
-			_script = name + "T"
-			ConstructSlots(keepExisting)
+		try {
+			foreach (name in ScriptNames()){					// T-134: the same slots for each T namespace (XTCounter, X2TCapacitor, ...).
+				_script = name + "T"
+				ConstructSlots(keepExisting)
+			}
+		}
+		catch (err){
+			_script = typeof this								// T-91
+			throw err
 		}
 		_script = typeof this
 		return result
@@ -2543,8 +2555,14 @@ class DTrigger extends DRelayTrap
 		local owner = TOwner(whichscript, "T")
 		if (owner != null){							// T-namespace per-frame repeat (base or copy): relay the trigger messages.
 			local action = DFrameIsOff(whichscript)? "Off" : "On"
+			local result = null
 			_script = owner
-			local result = DRelayMessages(action, userparams())
+			try
+				result = DRelayMessages(action, userparams())
+			catch (err){
+				_script = typeof this				// T-91: a throw in the relay must not leave the copy name behind.
+				throw err
+			}
 			_script = typeof this
 			return result
 		}
@@ -2553,16 +2571,23 @@ class DTrigger extends DRelayTrap
 
 	function OnBeginScript(){
 		// Re-register per-frame T repeats after load, for the base and every copy (T-131).
-		foreach (name in ScriptNames()){
-			if (!IsDataSet(name + "TInfRepeat"))
-				continue
-			local data = GetData(name + "TInfRepeat")
-			if (typeof data == "string" && (data.find("F") == 0 || data.find("F") == 1)){	// "F<key>" or "<action>F<key>" (T-70); pinned like DBaseTrap's (T-112).
-				_script = name + "T"
-				local delay = DGetParam(_script + "Delay")
-				delay = delay.slice(0, delay.find("F")).tointeger()
-				::DHandler.PerFrame_ReRegister(this, delay)
+		// Only per-frame ("F") registrations exist: DCheckParameters never registers a per-mid-frame repeat (T-112).
+		try {
+			foreach (name in ScriptNames()){
+				if (!IsDataSet(name + "TInfRepeat"))
+					continue
+				local data = GetData(name + "TInfRepeat")
+				if (typeof data == "string" && (data.find("F") == 0 || data.find("F") == 1)){	// "F<key>" or "<action>F<key>" (T-70); pinned like DBaseTrap's (T-112).
+					_script = name + "T"
+					local delay = DGetParam(_script + "Delay")
+					delay = delay.slice(0, delay.find("F")).tointeger()
+					::DHandler.PerFrame_ReRegister(this, delay)
+				}
 			}
+		}
+		catch (err){
+			_script = typeof this								// T-91: e.g. a TDelay removed from the Design Note before the load.
+			throw err
 		}
 		_script = typeof this
 		base.OnBeginScript()
@@ -3068,21 +3093,27 @@ static DHubParameters = ["DHubTOn","DHubTarget","DHubTDest","DHubCount","DHubCap
 	
 	function OnBeginScript(){
 		// Check if a PerFrame action is active and reregister it in the ::DHandler
-		foreach(entry, val in userparams()){
-			if (!val && IsDataSet(entry + "InfRepeat")){ 					// easy Precheck. DHubMessage <- null in constructor
-				local data = GetData(entry + "InfRepeat")
-				// Negative or positive LinkID was stored,
-				if (typeof data == "string"){
-					_script = entry
-					if (data[kGetFirstChar] == 'F'){
-						local delay = DGetParam(entry + "Delay")			// Delay is sent and is #Frames
-						delay = delay.slice(0, delay.find("F")).tointeger()
-						::DHandler.PerFrame_ReRegister(this, delay)
+		try {
+			foreach(entry, val in userparams()){
+				if (!val && IsDataSet(entry + "InfRepeat")){ 				// easy Precheck. DHubMessage <- null in constructor
+					local data = GetData(entry + "InfRepeat")
+					// Negative or positive LinkID was stored,
+					if (typeof data == "string"){
+						_script = entry
+						if (data[kGetFirstChar] == 'F'){
+							local delay = DGetParam(entry + "Delay")		// Delay is sent and is #Frames
+							delay = delay.slice(0, delay.find("F")).tointeger()
+							::DHandler.PerFrame_ReRegister(this, delay)
+						}
+						else
+							::DHandler.PerMidFrame_ReRegister(this)			// Is every frame.
 					}
-					else
-						::DHandler.PerMidFrame_ReRegister(this)				// Is every frame.
 				}
 			}
+		}
+		catch (err){
+			_script = GetClassName()										// T-91: OnMessage's restore is skipped on a throw.
+			throw err
 		}
 		OnMessage()
 	}
@@ -3091,8 +3122,14 @@ static DHubParameters = ["DHubTOn","DHubTarget","DHubTDest","DHubCount","DHubCap
 		local msgn = message().name
 		if (::endswith(msgn, "Falloff") || ::endswith(msgn, "Delayed")) {
 			_script = msgn.slice(0, -7)										// Both words have 7 characters.
-			if (_script in userparams()){
-				base.OnTimer()
+			try {
+				if (_script in userparams()){
+					base.OnTimer()
+				}
+			}
+			catch (err){
+				_script = GetClassName()									// T-91: OnMessage's restore is skipped on a throw.
+				throw err
 			}
 		}
 		OnMessage()	// if it should react to Timer.
@@ -3145,12 +3182,18 @@ static DHubParameters = ["DHubTOn","DHubTarget","DHubTDest","DHubCount","DHubCap
 			local baseDN	 = userparams()
 			DefOn			 = msg
 			_script			 = sub_script
-			do{
-				DBaseFunction(baseDN)
-				
-				curCopy++
-				_script = sub_script + curCopy
-			} while(_script in baseDN && ~message().flags & 2)	// if message got blocked via ExclusiveMessage stop.
+			try {
+				do{
+					DBaseFunction(baseDN)
+					
+					curCopy++
+					_script = sub_script + curCopy
+				} while(_script in baseDN && ~message().flags & 2)	// if message got blocked via ExclusiveMessage stop.
+			}
+			catch (err){
+				_script = classname									// T-91: the restore below is skipped on a throw.
+				throw err
+			}
 		}
 		_script = classname		// T-102: every branch above points _script at a sub-script; OnBeginScript and OnTimer end here too.
 	}
