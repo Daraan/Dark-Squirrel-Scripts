@@ -750,6 +750,11 @@ def sec_known_issues() -> str:
         p("''Copies beyond 9''\n\tThe copy suffix is parsed as a whole number now, so "
           "|{Copies}=12| works. It used to walk off the end of the digits into |:| and "
           "|;|."),
+        p("''T-side Count and Capacitor''\n\t|{TCount}|, |{TCapacitor}|, |{TOnCapacitor}|, "
+          "|{TOffCapacitor}| and |{TCapacitorFalloff}| now gate the outgoing messages of a "
+          "`DTrigger` and of every script based on it, copies included. Before, they were "
+          "silently ignored. A mission that carries one of these keys will behave "
+          "differently after the update — check such Design Notes. Unverified in DromEd."),
         p("''Vectors''\n\tA closing |>| is accepted: |<0.6, 0, -70>| and |<0.6, 0, -70| "
           "both parse."),
         p("''HUD and facing rotation''\n\t`DHudObject`, `DHudCompass`, `DObjectFaceTarget` "

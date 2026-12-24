@@ -16,6 +16,27 @@ bash tools/dstest/run_tests.sh bench.nut
   and counts calls over 100 more messages. Counts include recursive `DCheckString` calls.
   "effects/msg" = `DoOn`/`DoOff` calls or messages that reached the relay target.
 
+## After T-142 — DPrint debug-flag memo + guarded stage prints (`lane/core-followups`)
+
+Same machine and method, 2026-12-24. This session's machine ran ~30 % faster than the table
+below, so compare against the "before" column measured in the same session (`b00c449`, no
+DScript change yet), not against the older table. **Compare later optimisations against the
+last column.**
+
+| Scenario | before µs/msg (3 runs) | memo only `cd34c6f` (3 runs) | memo + guards `325f943` (5 runs) | `userparams` | `DGetParam` | `DGetParamRaw` | `DCheckString` | effects/msg |
+|---|---|---|---|---:|---:|---:|---:|---:|
+| `DBaseTrap` subclass, typical DN | 61.8 / 65.2 / 59.0 | 51.0 / 52.5 / 52.4 | 46.6 / 48.1 / 44.2 / 46.1 / 44.6 | 6 → **2** | 10 | 7 → **3** | 13 | 1 |
+| `DRelayTrap`, typical DN | 175.4 / 186.6 / 162.8 | 146.9 / 151.5 / 157.8 | 148.5 / 148.2 / 153.0 / 152.6 / 151.7 | 8 → **3** | 14 | 11 → **6** | 18 | 4 |
+| `DRelayTrap`, no Design Note | 70.2 / 81.2 / 71.4 | 63.7 / 67.6 / 68.3 | 57.4 / 62.0 / 61.1 / 63.5 / 63.5 | 7 → **3** | 12 | 10 → **6** | 12 | 1 |
+
+- The call counts are the firm result: `DPrint` no longer reaches `userparams()` at all after
+  its first call per instance and script name. The remaining calls are hot-path items 2 and 3.
+- Memo: ~15 % on the `DBaseTrap` row, ~10–15 % on the relay rows — beyond the noise.
+- Guards (`if (DPrint()) DPrint("Stage …" + …)` at Stage 1/2/4A/5): another ~10 % on the
+  `DBaseTrap` row. On the relay rows the gain is inside the noise.
+- The memo rests on `userparams()` being fixed for an instance's lifetime, as the API reference
+  states. Confirm in DromEd with `DPerformanceTest` (ROADMAP 2.3).
+
 ## Current baseline — after the T-29 fix (commit `39386f5`, 3 runs)
 
 Same machine and method. The relay now applies every `+` entry, so its effects and
@@ -67,7 +88,7 @@ Reading the numbers:
 
 The call sites were traced with `getstackinfos` in a throwaway variant of `bench.nut`.
 
-1. **`DPrint` looks up its debug flag on every call, even with debug off.** In the base path
+1. **Done — T-142, see the section at the top.** **`DPrint` looks up its debug flag on every call, even with debug off.** In the base path
    `DPrint` runs 4–5 times per message (Stage 1/2/4A/5 …). Each call runs
    `DGetParamRaw(_script+"Debug")` without a DN, which calls `userparams()`
    (`DScript Core.nut:1583`). That is 4 of the 6 `userparams` and 4 of the 7 `DGetParamRaw`
@@ -190,3 +211,11 @@ What changed:
 - **`_joinBytes` ~1.3x** (`8510eaf`): byte→char table, 16-byte leaves, iterative merge.
 - **Invalidation:** file length, checked on every open. A same-length edit is only seen after
   `script_reload` (pinned in `tools/sqtest/test_open.nut`).
+
+### T-155 — path cache (`42a6eb8`, `lane/core-followups`)
+
+`>` now remembers `Engine.FindFileInPath`'s answer per file name. Under `sq` the saving is the
+mock's existence check (one `fopen`), and this run was too noisy to show it: 1 KB `>` rows went
+from 11.5–12.5 µs (one run before) to a best of 8.6–10.6 µs over three runs after, but single runs
+spiked to 60–70 µs on both sides. The engine's own path search is not modelled, so the real
+saving is unmeasured — confirm with `DPerformanceTest`.

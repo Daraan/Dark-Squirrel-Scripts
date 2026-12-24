@@ -74,3 +74,75 @@ DTest("'>' on an empty file gives null, not a script error", function () {
 	AssertEq(s.DCheckString(">strings/>" + f + ">Name"), null)
 	AssertEq(s.DCheckString(">strings/>" + f + ">Name"), null, "repeat")
 })
+
+local function UICount(needle) {
+	local n = 0
+	foreach (t in World.TraceCalls("DarkUI", "TextMessage"))
+		if (t[0].find(needle) != null) n++
+	return n
+}
+
+// Runs fn; returns how many monolog lines (::print, editor only) contain needle.
+local function MonologCount(needle, fn) {
+	local n = 0, orig = ::print
+	::print <- function (s) { if (s.tostring().find(needle) != null) n++ }
+	try fn() catch (e) { ::print <- orig; throw e }
+	::print <- orig
+	return n
+}
+
+DTest("'>' an out-of-range #offset resolves as absent and warns in the monolog only", function () {
+	local s = Rig(), f = Put("off.txt", TEXT)
+	local ui = UICount("past the end")
+	AssertEq(MonologCount("past the end", function () {
+		AssertEq(s.DCheckString(">strings/>" + f + ">Name>#9999"), null)
+		AssertEq(s.DCheckString(">strings/>" + f + ">Name>#9999"), null, "repeat, from the file cache")
+	}), 2, "one warning per evaluation")
+	AssertEq(MonologCount("past the end", function () {
+		AssertEq(s.DCheckString(">strings/>" + f + ">Name>#" + TEXT.len()), null)
+	}), 1, "#offset == file length: nothing can match, warns too (F-5)")
+	AssertEq(MonologCount("past the end", function () {
+		AssertEq(s.DCheckString(">strings/>" + f + ">Name>#0"), "Daraan")
+	}), 0, "an in-range offset does not warn")
+	AssertEq(UICount("past the end"), ui, "no on-screen text in the game (F-1)")
+})
+
+DTest("'>' an offset key missing from the file warns in the monolog only and reads from 0", function () {
+	local s = Rig(), f = Put("offkey.txt", TEXT)
+	local ui = UICount("not found in file")
+	AssertEq(MonologCount("not found in file", function () {
+		AssertEq(s.DCheckString(">strings/>" + f + ">Name>NoSuchKey"), "Daraan")
+	}), 1)
+	AssertEq(UICount("not found in file"), ui, "no on-screen text")
+})
+
+DTest("'>' caches the resolved path per file name (T-155)", function () {
+	local s = Rig(), f = Put("loc.txt", TEXT)
+	AssertEq(s.DCheckString(">strings/>" + f + ">Name"), "Daraan")
+	local dir = ::gMockFileDir
+	::gMockFileDir = null                     // FindFileInPath now fails for every name
+	try {
+		AssertEq(s.DCheckString(">strings/>" + f + ">Name"), "Daraan", "served from the cached path")
+		AssertEq(s.DCheckString(">strings/>never_seen.txt>Name"), null, "an unseen name still needs the path search")
+	} catch (e) { ::gMockFileDir = dir; throw e }
+	::gMockFileDir = dir
+})
+
+DTest("'>' a missing file is not cached: it is found once it exists (T-155)", function () {
+	local s = Rig(), name = "late.txt"
+	try ::remove(::gMockFileDir + name) catch (e) {}
+	AssertEq(s.DCheckString(">strings/>" + name + ">Name"), null)
+	Put(name, TEXT)
+	AssertEq(s.DCheckString(">strings/>" + name + ">Name"), "Daraan")
+})
+
+DTest("'>' a cached path whose file vanished gives null, then heals (T-155 null guard)", function () {
+	local s = Rig(), f = Put("gone.txt", TEXT)
+	AssertEq(s.DCheckString(">strings/>" + f + ">Name"), "Daraan")
+	::remove(::gMockFileDir + f)
+	AssertEq(s.DCheckString(">strings/>" + f + ">Name"), null, "no script error on the dead path")
+	AssertEq(s.DCheckString(">strings/>" + f + ">Name>Intro"), null, "offset-key form: guard is before ofile.find")
+	AssertFalse(f in ::DScript._FileLocCache, "the dead path was evicted")
+	Put(f, TEXT)
+	AssertEq(s.DCheckString(">strings/>" + f + ">Name"), "Daraan", "found again after recreation")
+})

@@ -68,7 +68,7 @@ There are three categories of output prints in this file, labeled as these at th
 // Adjustable Constants are in the DConfig*.nut files.
 // ----------------------------------------------------------------
 
-const kDegToRad			= 0.01745	// DegToRad PI/180
+const kDegToRad			= 0.0174532925	// DegToRad PI/180 (T-163: was truncated to 0.01745)
 
 
 ##		|--			#	For Readability		#			--|	
@@ -189,7 +189,8 @@ DScript <- {
 //	|-- Data type functions --|
 	_IntExp 	= ::regexp(@" *-?\d+ *")
 	_FloatExp 	= ::regexp(@" *-?\d+\.\d+ *")
-	
+	_FileLocCache = {}		// T-155: '>' operator, file name -> path found by Engine.FindFileInPath. Hits only; lives until the VM reloads.
+
 	function IsNumber(d){
 		if (d[kGetFirstChar] <= '9'){					// precheck for performance. regexp is slow. '-' is < '9' 
 			if (::DScript._IntExp.match(d))
@@ -967,6 +968,7 @@ DScript <- {
 				break
 			case eDQVarType.kCampaignBlob :
 				::Quest.BinSet(name, value)
+				break										// T-124: fell into Quest.Set and skipped the QuestChange notify
 			default:
             	return ::Quest.Set(name, value, type)
 		}
@@ -1369,17 +1371,20 @@ SubVersion 	= 0.72
 				}
 				local key 	 = divide[3]
 				
-				local sref = ::string()
-				if (::Engine.FindFileInPath("install_path", divide[2], sref))	// TODO cache location, check FM
-					{
-					// TODO: use the resolved path in sref.
-					
-					}
-				else
-					{
-					return ::DScript._FormatForReturn(null, returnInArray)	// T-67: file not found - do not open an unvalidated path.
-					}
-				
+				// T-155: resolve each file name once. A miss is not cached, so a file added later is found;
+				// a cached path whose file vanished is evicted below when the open fails.
+				local locCache = ::DScript._FileLocCache
+				local sref = null
+				if (divide[2] in locCache)
+					sref = locCache[divide[2]]
+				else {
+					local found = ::string()
+					if (!::Engine.FindFileInPath("install_path", divide[2], found))	// TODO check FM
+						return ::DScript._FormatForReturn(null, returnInArray)	// T-67: file not found - do not open an unvalidated path.
+					sref = found.tostring()
+					locCache[divide[2]] <- sref
+				}
+
 				/*
 				divide >3 are optional
 				local offset	= divide[4]
@@ -1397,17 +1402,25 @@ SubVersion 	= 0.72
 						separator = divide[5][0]
 				}
 				local ofile  = ::dblob.open( sref )//divide[2],divide[1])
+				if (!ofile){													// read failed or the cached path vanished
+					if (divide[2] in locCache)
+						delete locCache[divide[2]]								// T-155: search the path again next time
+					return ::DScript._FormatForReturn(null, returnInArray)
+				}
 				local offset = 0
 				if (divide.len() > 4){
 					// offset, can be another string or hard integer.
 					if (divide[4] != ""){
-						if (divide[4][kGetFirstChar] == '#')
+						if (divide[4][kGetFirstChar] == '#'){
 							offset = divide[4].slice(kRemoveFirstChar).tointeger()
+							if (offset >= ofile.len())								// nothing can match from EOS on: the key resolves as absent
+								DPrint("Warning: Offset " + divide[4] + " is at or past the end of file " + divide[2] + " (" + ofile.len() + " bytes). Key " + key + " resolves as absent.", kDoPrint, ePrintTo.kMonolog)
+						}
 						else{
 							offset = ofile.find(divide[4])
 							#DEBUG WARNING
 							if (offset == null){
-								DPrint("Warning: Offset " + divide[4] + " not found in file " + divide[2] + "using 0 instead.", kDoPrint)
+								DPrint("Warning: Offset " + divide[4] + " not found in file " + divide[2] + ", using 0 instead.", kDoPrint, ePrintTo.kMonolog)
 								offset = 0
 							} else
 								offset++	// to start 1 behind it.
@@ -1637,11 +1650,24 @@ SubVersion 	= 0.72
 	}
 
 	#  |--  §Conditional_Debug_Print 	--|
+	_dDebugFlags = null		// DPrint memo: effective script name -> [Script]Debug value. Created per instance on first use.
+
 	function DPrint(dbgMessage = null, DoPrint = null, mode = 3) 	// default mode = ePrintTo.kMonolog | ePrintTo.kUI)
 	{
 		if (!DoPrint){
-			// Enabled via user parameter?
-			mode = DGetParamRaw((("_script" in this)? _script : GetClassName())+"Debug", false)
+			// Enabled via user parameter? userparams() never changes for an instance (API reference: parsed once,
+			// cached), so the flag is memoised per effective name - _script covers copies and DTrigger's T namespace.
+			// A <Script>Debug key written into userparams() at run time (MCP bridge) also needs `_dDebugFlags = null`.
+			local key = ("_script" in this)? _script : GetClassName()
+			if (key != null && "_dDebugFlags" in this){				// a foreign `this` (DScript.DPrint delegate) has no memo slot
+				if (!_dDebugFlags)
+					_dDebugFlags = {}								// per instance: a class-level table default would be shared
+				if (!(key in _dDebugFlags))
+					_dDebugFlags[key] <- DGetParamRaw(key + "Debug", false)
+				mode = _dDebugFlags[key]
+			}
+			else
+				mode = DGetParamRaw(key + "Debug", false)
 		}
 		if (mode){	//*magic trick*
 			if (dbgMessage)
@@ -1710,12 +1736,17 @@ SourceObj 	  = null	//	The actual source of a message.
 	function ConstructParameters(keepExisting = false){
 			// NOTE! possible TODO: Counter, Capacitor objects will not work when created in game!
 			// Doing this on BeginScript would need some sorta lock so it only happens once. Don't really want to create a extra data slot for every script.
+		ConstructSlots(keepExisting)
+		return RepeatForCopies(::callee(), keepExisting)				#NOTE Use callee() or worst case function on child is called.
+	}
+
+	function ConstructSlots(keepExisting){
+	/* The Count/Capacitor data slots of the current _script, without the copy pass (T-134: DTrigger reuses it for its T names). */
 		local DN 	 = userparams()
 		if (DGetParam(_script+"Count",		 0,DN)	  )	{if (!keepExisting || !IsDataSet(_script+"Counter"))	SetData(_script+"Counter",		0)}	else {ClearData(_script+"Counter")} //Automatic clean up.
 		if (DGetParam(_script+"Capacitor",	 1,DN) > 1)	{if (!keepExisting || !IsDataSet(_script+"Capacitor"))	SetData(_script+"Capacitor",	0)}	else {ClearData(_script+"Capacitor")}
 		if (DGetParam(_script+"OnCapacitor", 1,DN) > 1)	{if (!keepExisting || !IsDataSet(_script+"OnCapacitor"))	SetData(_script+"OnCapacitor",	0)}	else {ClearData(_script+"OnCapacitor")}
 		if (DGetParam(_script+"OffCapacitor",1,DN) > 1)	{if (!keepExisting || !IsDataSet(_script+"OffCapacitor"))	SetData(_script+"OffCapacitor",0)}	else {ClearData(_script+"OffCapacitor")}
-		return RepeatForCopies(::callee(), keepExisting)				#NOTE Use callee() or worst case function on child is called.
 	}
 
 #	|-- Repeat caller for Copies --|
@@ -1747,6 +1778,7 @@ SourceObj 	  = null	//	The actual source of a message.
 				_script = name					// T-91: restore the base name if the callee throws - else every later parameter lookup on this instance is corrupt.
 				throw err
 			}
+			_script = name						// T-121/T-122: the callee may return early inside its copy pass (ExclusiveMessage, OnTimer) before the innermost reset - restore here too.
 			return false						// Not last copy
 		}
 		return true								// No Copies
@@ -1910,14 +1942,14 @@ SourceObj 	  = null	//	The actual source of a message.
 		local bmsg = message()
 		local mssg = bmsg.message
 		#DEBUG POINT 1
-		DPrint("\r\nStage 1 - Received a Message:\t" + mssg + " from " + bmsg.from, false, ePrintTo.kUI | ePrintTo.kMonolog)	
+		if (DPrint()) DPrint("\r\nStage 1 - Received a Message:\t" + mssg + " from " + bmsg.from, false, ePrintTo.kUI | ePrintTo.kMonolog)	
 #		|-- Get the SourceObj --|
 		SourceObj = bmsg._dFROM			// easy.
 		
 #		|--	Is the message valid? --|
 		//React to the received message? Checks if the message is in the set of specified commands.		
 		if (DGetParam(_script+"On", DGetParam("DefOn", "TurnOn", this, kReturnArray), DN, kReturnArray).find(mssg) != null){
-			DPrint("Stage 2 - Got a valid DoOn(1) message:\t"+mssg +" from "+SourceObj)					#DEBUG POINT 2a			
+			if (DPrint()) DPrint("Stage 2 - Got a valid DoOn(1) message:\t"+mssg +" from "+SourceObj)					#DEBUG POINT 2a			
 #			|--	Is a condition set? --|
 			if (DCheckCondition(DGetParamRaw(_script+"OnCondition", DGetParamRaw(_script+"Condition", true, DN), DN))){
 #				|--	Check the parameters of the script. --|
@@ -1928,7 +1960,7 @@ SourceObj 	  = null	//	The actual source of a message.
 				DPrint("Stage 2X - [On]Condition parameter evaluated to false")
 		}
 		if (DGetParam(_script+"Off", DGetParam("DefOff", "TurnOff", this, kReturnArray), DN, kReturnArray).find(mssg) != null){
-			DPrint("Stage 2 - Got a valid DoOff(0) message:\t"+mssg +" from "+SourceObj)				#DEBUG POINT 2b
+			if (DPrint()) DPrint("Stage 2 - Got a valid DoOff(0) message:\t"+mssg +" from "+SourceObj)				#DEBUG POINT 2b
 			if (DCheckCondition(DGetParamRaw(_script+"OffCondition", DGetParamRaw(_script+"Condition", true, DN), DN))){
 				if (DCheckParameters(DN, kScriptTurnOff))
 					DoOff(DN)
@@ -2066,7 +2098,7 @@ SourceObj 	  = null	//	The actual source of a message.
 			{
 				local Count = SetData(_script+"Counter",GetData(_script+"Counter")+1)
 				#DEBUG POINT 4A
-				DPrint("Stage 4A - Current Count: "+Count)
+				if (DPrint()) DPrint("Stage 4A - Current Count: "+Count)
 				if (Count > DGetParam(_script + "Count", FALSE, DN)){
 					// Over the Max abort.
 					#DEBUG POINT 4X
@@ -2144,7 +2176,7 @@ SourceObj 	  = null	//	The actual source of a message.
 		//No Delay. Execute the scripts ON or OFF functions.
 		## |-- Normal Activation --|
 		#DEBUG POINT
-		DPrint("Stage 5 - Script will be executed. Source Object was: ("+SourceObj+")")
+		if (DPrint()) DPrint("Stage 5 - Script will be executed. Source Object was: ("+SourceObj+")")
 		return true		// #NOTE #NEW: DCheckParameters does not auto start anymore.
 	}
 	
@@ -2288,74 +2320,125 @@ class DTrigger extends DRelayTrap
 			return typeof this
 	}
 
-	function RepeatForCopies(func, ...){
-		vargv.insert(0, func)
-		vargv.insert(0, this)
-		local result = base.RepeatForCopies.acall(vargv)
-		if (func == DBaseTrap.DBaseFunction)		// Repeating the base function does not make sense.
-			return true
-		_TModus = true
-		base.RepeatForCopies.acall(vargv)			// Now repeat with TParameters
-		_TModus = false
-		return result								// Result of the normal pass: true only once all copies are done.
+	/* The base name and every copy name: [X, X2, ... Xn]. */
+	function ScriptNames(){
+		local cname = typeof this
+		local names = [cname]
+		local copies = DGetParam(cname + "Copies", 1, userparams()).tointeger()
+		for (local i = 2; i <= copies; i++)
+			names.append(cname + i)
+		return names
+	}
+
+	function ConstructParameters(keepExisting = false){
+		local result = base.ConstructParameters(keepExisting)	// base name and copies
+		foreach (name in ScriptNames()){						// T-134: the same slots for each T namespace (XTCounter, X2TCapacitor, ...).
+			_script = name + "T"
+			ConstructSlots(keepExisting)
+		}
+		_script = typeof this
+		return result
+	}
+
+	["On" + kResetCountMsg] = function(){
+		foreach (name in ScriptNames()){						// T-134: the T counters reset with the plain ones.
+			if (IsDataSet(name + "TCounter"))
+				SetData(name + "TCounter", 0)
+		}
+		base["On" + kResetCountMsg]()
+	}
+
+	/* T-131: the effective script name - base or copy - that a T-suffixed timer name or per-frame key
+		belongs to, or null. "X2TDelayed" -> "X2"; "XT" -> "X". Copies schedule under their own name. */
+	function TOwner(name, suffix){
+		if (!::endswith(name, suffix))
+			return null
+		local cname = typeof this
+		local owner = name.slice(0, -suffix.len())
+		if (owner == cname)
+			return owner
+		if (::startswith(owner, cname)){
+			local rest = owner.slice(cname.len())
+			if (::DScript._IntExp.match(rest) && rest.tointeger() > 1)	// digits only: "X2x" is another script's name, not a copy.
+				return owner
+		}
+		return null
 	}
 
 	function OnTimer(){
 	/* T-mode timers are scheduled while _script carries the "T" suffix (TriggerMessages ->
-		DCheckParameters), but fire when _script is plain again - so match them here explicitly.
+		DCheckParameters), but fire when _script is plain again - so match them here explicitly,
+		for the base and every copy (T-131: DBaseTrap's copy pass never re-enters this function).
 		A delayed T action relays the trigger messages; it must not call the trap's DoOn/DoOff. */
 		local TimerName = message().name
-		if (TimerName == _script + "TDelayed"){
-			local ar 	 = DGetTimerData(message().data)
-			local action = ar[0].tointeger()
-			SourceObj 	 = ar[1].tointeger()
-			ar[2] 		 = ar[2].tointeger()
-			_script += "T"
-			_TModus  = true
-			if (ar[2] != 0){							// Repeats left? Reschedule under the T namespace.
-				ar[3] = ar[3].tofloat()
-				SetData(_script+"DelayTimer", DSetTimerData(_script+"Delayed", ar[3], action, SourceObj, (ar[2] != kInfiteRepeat? ar[2] - 1 : kInfiteRepeat), ar[3]))
+		local owner 	 = TOwner(TimerName, "TDelayed")
+		try {
+			if (owner != null){
+				local ar 	 = DGetTimerData(message().data)
+				local action = ar[0].tointeger()
+				SourceObj 	 = ar[1].tointeger()
+				ar[2] 		 = ar[2].tointeger()
+				_script  = owner + "T"
+				_TModus  = true
+				if (ar[2] != 0){							// Repeats left? Reschedule under the T namespace.
+					ar[3] = ar[3].tofloat()
+					SetData(_script+"DelayTimer", DSetTimerData(_script+"Delayed", ar[3], action, SourceObj, (ar[2] != kInfiteRepeat? ar[2] - 1 : kInfiteRepeat), ar[3]))
+				}
+				else
+					ClearData(_script+"DelayTimer")
+				_script  = owner							// relay under the owner's own TOn/Target parameters.
+				_TModus  = false
+				BlockMessage()
+				local result = DRelayMessages(action? "On" : "Off", userparams())
+				_script  = typeof this
+				return result
 			}
-			else
-				ClearData(_script+"DelayTimer")
-			_script  = _script.slice(0,-1)
-			_TModus  = false
-			BlockMessage()
-			return DRelayMessages(action? "On" : "Off", userparams())
+			owner = TOwner(TimerName, "TFalloff")
+			if (owner != null){
+				_script  = owner + "T"
+				_TModus  = true
+				base.OnTimer()								// The base Falloff branch matches the T-suffixed name now.
+				_script  = typeof this
+				_TModus  = false
+				return
+			}
 		}
-		if (TimerName == _script + "TFalloff"){
-			_script += "T"
-			_TModus  = true
-			base.OnTimer()								// The base Falloff branch matches the T-suffixed name now.
-			_script  = _script.slice(0,-1)
+		catch (err){
+			_script  = typeof this							// T-91: a throw in a T branch must not leave a copy or T name behind.
 			_TModus  = false
-			return
+			throw err
 		}
 		base.OnTimer()
 	}
 
 	function FrameUpdate(whichscript){
-		if (whichscript == typeof this + "T"){			// T-namespace per-frame repeat: relay the trigger messages.
+		local owner = TOwner(whichscript, "T")
+		if (owner != null){							// T-namespace per-frame repeat (base or copy): relay the trigger messages.
 			_script = whichscript
 			local frdata = IsDataSet(_script + "InfRepeat")? GetData(_script + "InfRepeat") : null
 			local action = (typeof frdata == "string" && frdata[kGetFirstChar] == '0')? "Off" : "On"
+			_script = owner
+			local result = DRelayMessages(action, userparams())
 			_script = typeof this
-			return DRelayMessages(action, userparams())
+			return result
 		}
 		base.FrameUpdate(whichscript)
 	}
 
 	function OnBeginScript(){
-		if (IsDataSet(_script + "TInfRepeat")){			// Re-register a per-frame T repeat after load.
-			local data = GetData(_script + "TInfRepeat")
-			if (typeof data == "string" && data.find("F") != null){
-				_script += "T"
+		// Re-register per-frame T repeats after load, for the base and every copy (T-131).
+		foreach (name in ScriptNames()){
+			if (!IsDataSet(name + "TInfRepeat"))
+				continue
+			local data = GetData(name + "TInfRepeat")
+			if (typeof data == "string" && (data.find("F") == 0 || data.find("F") == 1)){	// "F<key>" or "<action>F<key>" (T-70); pinned like DBaseTrap's (T-112).
+				_script = name + "T"
 				local delay = DGetParam(_script + "Delay")
 				delay = delay.slice(0, delay.find("F")).tointeger()
 				::DHandler.PerFrame_ReRegister(this, delay)
-				_script = _script.slice(0,-1)
 			}
 		}
+		_script = typeof this
 		base.OnBeginScript()
 	}
 
@@ -2367,20 +2450,28 @@ class DTrigger extends DRelayTrap
 			else
 				ScriptAction = kScriptTurnOn
 		}
+		local entry = _script
 		_TModus = true
 		local OnOff = ScriptAction? "On" : "Off"						// String form for parameter names and DRelayMessages.
 		_script = _script + "T"
-		if (DCheckCondition(DGetParamRaw(_script + OnOff + "Condition", DGetParamRaw(_script+"Condition", true, DN), DN))){
-			local dotrigger = DCheckParameters(DN, ScriptAction)		// #NOTE Delays are triggered within
-			if (dotrigger){
-				_script = _script.slice(0,-1)							// Need to remove the T before going back to DRelayTrap
+		try {
+			if (DCheckCondition(DGetParamRaw(_script + OnOff + "Condition", DGetParamRaw(_script+"Condition", true, DN), DN))){
+				local dotrigger = DCheckParameters(DN, ScriptAction)		// #NOTE Delays are triggered within
+				if (dotrigger){
+					_script = _script.slice(0,-1)							// Need to remove the T before going back to DRelayTrap
+					_TModus = false
+					DRelayMessages(OnOff, DN, data, data2, data3)
+				}
+				else
+					_script = _script.slice(0,-1)
 				_TModus = false
-				DRelayMessages(OnOff, DN, data, data2, data3)
+				return dotrigger
 			}
-			else
-				_script = _script.slice(0,-1)
+		}
+		catch (err){
+			_script = entry											// T-91: a throw (e.g. a bad TCondition) must not leave the instance in T mode.
 			_TModus = false
-			return dotrigger
+			throw err
 		}
 		_script = _script.slice(0,-1)
 		_TModus = false
@@ -2651,12 +2742,19 @@ class DScriptHandler extends DRelayTrap
 	}
 	
 	function DeRegisterAll(instance){
-		local key = ::DHandler.CreateHashKey(instance)
-		switch (::DHandler.IsRegistered(instance)){
-			case 'F': return delete ::DHandler.PerFrame_database[key]
-			case 'M': return delete ::DHandler.PerMidFrame_database[key]
+	/* Removes every registration of instance: base, copies and DTrigger T names alike (T-133).
+		Matched by instance, not by _script, so it needs no copy pass and works for non DScripts. */
+		foreach (slot, db in [PerMidFrame_database, PerFrame_database]){	// instance sits at index 0 resp. 1:
+			if (!db)														// [instance, _script] / [n, instance, _script]
+				continue
+			local dead = []
+			foreach (key, data in db){
+				if (data[slot] == instance)
+					dead.append(key)
+			}
+			foreach (key in dead)
+				delete db[key]
 		}
-		RepeatForCopies.call(instance, ::callee(), instance)		// using call so non DScripts can use this one.
 	}
 
 // |-- On/Off
@@ -2927,6 +3025,7 @@ static DHubParameters = ["DHubTOn","DHubTarget","DHubTDest","DHubCount","DHubCap
 				_script = sub_script + curCopy
 			} while(_script in baseDN && ~message().flags & 2)	// if message got blocked via ExclusiveMessage stop.
 		}
+		_script = classname		// T-102: every branch above points _script at a sub-script; OnBeginScript and OnTimer end here too.
 	}
 	
 	/* function DoOn(DN){
