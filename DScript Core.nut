@@ -1145,9 +1145,12 @@ SubVersion 	= 0.72
 		# |-- 	Operator Analysis 	--|
 		if (str == "")			// Guard: empty parameter value (e.g. 'Foo=;') - nothing to analyze.
 			return ::DScript._FormatForReturn(str, returnInArray)
-		if (str.len() == 1 && (str[kGetFirstChar] < '0' || str[kGetFirstChar] > '9'))	// T-196: a bare operator ('&', '/', '>', ...) has no operand - return it as is.
+		local first = str[kGetFirstChar]
+		if ((first >= 'a' && first <= 'z') || (first >= 'A' && first <= 'Z'))	// P-5: a plain value like TurnOn - no operator starts with a letter
+			return returnInArray? [str] : str
+		if (str.len() == 1 && (first < '0' || first > '9'))	// T-196: a bare operator ('&', '/', '>', ...) has no operand - return it as is.
 			return ::DScript._FormatForReturn(str, returnInArray)
-		switch (str[kGetFirstChar]){
+		switch (first){
 			# |-- Sugar Coded parameters --|
 			case '[' :
 				switch (str.tolower())
@@ -1761,6 +1764,9 @@ SubVersion 	= 0.77
 
 _script 	  = null	//  Used as artificial ClassName for Copies
 SourceObj 	  = null	//	The actual source of a message.
+_dSlots		  = null	//	P-2, effective name -> Count/Capacitor slot bits (DSlots). Created per instance by ConstructSlots.
+_dFrameOff	  = null	//	P-1, effective name -> FrameUpdate runs the Off action. Cleared by DScriptHandler's (Re/De)Register.
+_dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Created per instance on first use.
 
 	# |-- Constructor --| #
 	// In the constructor() it handles the necessary ObjectData needed for Counters and Capacitors.
@@ -1789,6 +1795,46 @@ SourceObj 	  = null	//	The actual source of a message.
 		if (DGetParam(_script+"Capacitor",	 1,DN) > 1)	{if (!keepExisting || !IsDataSet(_script+"Capacitor"))	SetData(_script+"Capacitor",	0)}	else {ClearData(_script+"Capacitor")}
 		if (DGetParam(_script+"OnCapacitor", 1,DN) > 1)	{if (!keepExisting || !IsDataSet(_script+"OnCapacitor"))	SetData(_script+"OnCapacitor",	0)}	else {ClearData(_script+"OnCapacitor")}
 		if (DGetParam(_script+"OffCapacitor",1,DN) > 1)	{if (!keepExisting || !IsDataSet(_script+"OffCapacitor"))	SetData(_script+"OffCapacitor",0)}	else {ClearData(_script+"OffCapacitor")}
+		if (!_dSlots)
+			_dSlots = {}								// per instance: a class-level table default would be shared
+		_dSlots[_script] <- DSlots(true)				// P-2: the slots exist exactly as set above, until the next construction
+	}
+
+	function DSlots(ask = false){
+	/* P-2: bit mask of _script's Count/Capacitor data slots - 1 Capacitor, 2 OnCapacitor, 4 OffCapacitor, 8 Counter.
+		Recorded by ConstructSlots for every name it set up (base, copies, DTrigger T names); a name it never
+		saw (DHub entries, SFX "On"+msg) asks the engine, as before. */
+		if (!ask && _dSlots && (_script in _dSlots))
+			return _dSlots[_script]
+		return (IsDataSet(_script+"Capacitor")? 1 : 0) | (IsDataSet(_script+"OnCapacitor")? 2 : 0)
+			| (IsDataSet(_script+"OffCapacitor")? 4 : 0) | (IsDataSet(_script+"Counter")? 8 : 0)
+	}
+
+	function DIsKeyless(DN, name = null){
+	/* P-3: true when the Design Note table DN holds no key that starts with name (default _script), so
+		every name+"..." lookup resolves to its default and the per-message path can skip it.
+		Re-scanned when DN is another table or its key count changed (keys written at run time:
+		DDirector, the "On"+msg relays in DScript SFX.nut). A false "has keys" (XT..., X2...) only costs speed. */
+		if (typeof DN != "table")
+			return false
+		if (name == null)
+			name = _script
+		if (name == null)									// base.constructor missing: keep the old path and its "_script NOT SET!" warning
+			return false
+		if (!_dKeyless)
+			_dKeyless = {}									// per instance: a class-level table default would be shared
+		local e = (name in _dKeyless)? _dKeyless[name] : null
+		if (e && e[0] == DN && e[1] == DN.len())
+			return e[2]
+		local keyless = true
+		foreach (k, v in DN){
+			if (typeof k == "string" && ::startswith(k, name)){
+				keyless = false
+				break
+			}
+		}
+		_dKeyless[name] <- [DN, DN.len(), keyless]
+		return keyless
 	}
 
 #	|-- Repeat caller for Copies --|
@@ -1799,7 +1845,8 @@ SourceObj 	  = null	//	The actual source of a message.
 			See the ResetCount function how to make use of that.*/
 		#NOTE * it is best to use callee() and not the function name, else there could be an ugly loop etc. if the function got shadowed by a child.
 		local name   = GetClassName()
-		local copies = DGetParam(name + "Copies", false, userparams())
+		local DN	 = userparams()
+		local copies = DIsKeyless(DN, name)? false : DGetParam(name + "Copies", false, DN)	// P-3
 		if (copies){						// Has the base script more instances?
 			copies = copies.tointeger()
 			// T-92: parse the whole numeric suffix instead of single-character arithmetic - Copies > 9 work now.
@@ -1860,14 +1907,26 @@ SourceObj 	  = null	//	The actual source of a message.
 	/* As you might see this is actually no real message handler.
 		The FrameUpdate is performed by the ::DHandler by directly calling this function with the correct _script.*/
 		_script = whichscript		// set
-		local frdata = IsDataSet(_script + "InfRepeat")? GetData(_script + "InfRepeat") : null
-		if (typeof frdata == "string" && frdata[kGetFirstChar] == '0')	// T-70: leading 0 = per-frame Off action.
+		if (DFrameIsOff(_script))	// T-70: leading 0 of the InfRepeat data = per-frame Off action.
 			DoOff(userparams())
 		else
 			DoOn(userparams())
 		_script = GetClassName()	// and reset.
 	}
 	
+	function DFrameIsOff(name){
+	/* P-1: whether name's per-frame repeat runs the Off action - the leading 0 of its InfRepeat data (T-70).
+		Read from the data once per registration: DScriptHandler's (Re/De)Register functions clear the memo. */
+		if (_dFrameOff && (name in _dFrameOff))
+			return _dFrameOff[name]
+		local frdata = IsDataSet(name + "InfRepeat")? GetData(name + "InfRepeat") : null
+		local off	 = typeof frdata == "string" && frdata[kGetFirstChar] == '0'
+		if (!_dFrameOff)
+			_dFrameOff = {}
+		_dFrameOff[name] <- off
+		return off
+	}
+
 	["On" + kResetCountMsg] = function(){				#NOTE: This is how to declare a function with a variable name.
 		/* If this _script uses a Counter resets it.*/  // low prio todo: This is not script specific.	
 		if (IsDataSet(_script+"Counter"))
@@ -1989,13 +2048,14 @@ SourceObj 	  = null	//	The actual source of a message.
 		if (DPrint()) DPrint("\r\nStage 1 - Received a Message:\t" + mssg + " from " + bmsg.from, false, ePrintTo.kUI | ePrintTo.kMonolog)	
 #		|-- Get the SourceObj --|
 		SourceObj = bmsg._dFROM			// easy.
+		local keyless = DIsKeyless(DN)	// P-3: no _script... key, so every lookup below resolves to its default
 		
 #		|--	Is the message valid? --|
 		//React to the received message? Checks if the message is in the set of specified commands.		
-		if (DGetParam(_script+"On", DGetParam("DefOn", "TurnOn", this, kReturnArray), DN, kReturnArray).find(mssg) != null){
+		if ((keyless? DGetParam("DefOn", "TurnOn", this, kReturnArray) : DGetParam(_script+"On", DGetParam("DefOn", "TurnOn", this, kReturnArray), DN, kReturnArray)).find(mssg) != null){
 			if (DPrint()) DPrint("Stage 2 - Got a valid DoOn(1) message:\t"+mssg +" from "+SourceObj)					#DEBUG POINT 2a			
 #			|--	Is a condition set? --|
-			if (DCheckCondition(DGetParamRaw(_script+"OnCondition", DGetParamRaw(_script+"Condition", true, DN), DN))){
+			if (keyless || DCheckCondition(DGetParamRaw(_script+"OnCondition", DGetParamRaw(_script+"Condition", true, DN), DN))){
 #				|--	Check the parameters of the script. --|
 				if (DCheckParameters(DN, kScriptTurnOn))
 					DoOn(DN)
@@ -2003,9 +2063,10 @@ SourceObj 	  = null	//	The actual source of a message.
 			else
 				DPrint("Stage 2X - [On]Condition parameter evaluated to false")
 		}
-		if (DGetParam(_script+"Off", DGetParam("DefOff", "TurnOff", this, kReturnArray), DN, kReturnArray).find(mssg) != null){
+		keyless = DIsKeyless(DN)		// DoOn may have written keys (review F-1)
+		if ((keyless? DGetParam("DefOff", "TurnOff", this, kReturnArray) : DGetParam(_script+"Off", DGetParam("DefOff", "TurnOff", this, kReturnArray), DN, kReturnArray)).find(mssg) != null){
 			if (DPrint()) DPrint("Stage 2 - Got a valid DoOff(0) message:\t"+mssg +" from "+SourceObj)				#DEBUG POINT 2b
-			if (DCheckCondition(DGetParamRaw(_script+"OffCondition", DGetParamRaw(_script+"Condition", true, DN), DN))){
+			if (keyless || DCheckCondition(DGetParamRaw(_script+"OffCondition", DGetParamRaw(_script+"Condition", true, DN), DN))){
 				if (DCheckParameters(DN, kScriptTurnOff))
 					DoOff(DN)
 			}
@@ -2015,7 +2076,7 @@ SourceObj 	  = null	//	The actual source of a message.
 		
 //		|-- BlockMessage --|
 		// After all important actions are done: Check if this _script should block the message.
-		if (DCheckCondition(DGetParamRaw(_script+"ExclusiveMessage", false, DN), false)){	// T-196: an empty ExclusiveMessage= stays off.
+		if (!DIsKeyless(DN) && DCheckCondition(DGetParamRaw(_script+"ExclusiveMessage", false, DN), false)){	// DoOn/DoOff may have written keys. T-196: an empty ExclusiveMessage= stays off.
 			BlockMessage()
 			DPrint("ExclusiveMessage: Message has been blocked.")
 			return
@@ -2120,6 +2181,12 @@ SourceObj 	  = null	//	The actual source of a message.
 		Abuses (null==null)==true, Once abort is false it can't be true anymore.
 		As a little reminder Capacitors should abort until they are full.
 	*/	
+		local slots = DSlots()			// P-2: Count/Capacitor slot bits, no engine call
+		if (!slots && DIsKeyless(DN)){
+			// P-3: no FailChance, Count, Delay or Capacitor key and no slot - nothing below can abort or delay.
+			if (DPrint()) DPrint("Stage 5 - Script will be executed. Source Object was: ("+SourceObj+")")
+			return true
+		}
 	# |-- 		Fail Chance before		--|
 		if (DGetParam(_script+"FailChance", FALSE, DN) > 0){
 			// yah I call this twice, but as it used vary rarely saves variable for all others.
@@ -2128,9 +2195,9 @@ SourceObj 	  = null	//	The actual source of a message.
 	
 	# |-- 		Is a Capacitor set 		--|
 		local abort = null																		
-		if (IsDataSet(_script+"Capacitor"))								{if(DCapacitorCheck(DN,""))				{abort = true}		 else {abort=false}}
-		if (IsDataSet(_script+"OnCapacitor")  && ScriptAction == kScriptTurnOn ){if(DCapacitorCheck(DN,"On")) {if (abort==null){abort = true}} else {if (abort==null){abort=false}}}
-		if (IsDataSet(_script+"OffCapacitor") && ScriptAction == kScriptTurnOff){if(DCapacitorCheck(DN,"Off")){if (abort==null){abort = true}} else {if (abort==null){abort=false}}}
+		if (slots & 1)													{if(DCapacitorCheck(DN,""))				{abort = true}		 else {abort=false}}
+		if ((slots & 2) && ScriptAction == kScriptTurnOn ){if(DCapacitorCheck(DN,"On")) {if (abort==null){abort = true}} else {if (abort==null){abort=false}}}
+		if ((slots & 4) && ScriptAction == kScriptTurnOff){if(DCapacitorCheck(DN,"Off")){if (abort==null){abort = true}} else {if (abort==null){abort=false}}}
 		if (abort){ //If abort changed to true.
 			#DEBUG POINT
 			DPrint("Stage 3X - Not activated as ("+ScriptAction+")Capacitor threshold is not yet reached.")
@@ -2138,7 +2205,7 @@ SourceObj 	  = null	//	The actual source of a message.
 		}
 		
 	# |-- 		  Is a Count set 		--|
-		if (IsDataSet(_script+"Counter")){
+		if (slots & 8){
 			local CountOnly = DGetParam(_script + "CountOnly", FALSE, DN)	//Count only ONs or OFFs
 			if (CountOnly == FALSE || CountOnly + ScriptAction == 2)				//Disabled or On(param1+1)==On(func1+2), Off(param2+1)==Off(func0+2); 
 			{
@@ -2331,6 +2398,8 @@ SQUIRREL NOTE: Can be used as RootScript to use the DSendMessage; DRelayMessages
 	/* Gets messages and Targets, then sends them. */
 				//Priority Order: [On/Off]Target > [On/Off]TDest > Target > TDest > Default: &ControlDevice
 		if (!DN) DN = userparams();
+		if (DIsKeyless(DN))			// P-3: the defaults below, without the lookups. (PostMessage read userparams(), which is DN at every caller.)
+			return DMultiMessage(DCheckString("&ControlDevice", kReturnArray), DCheckString("Turn"+OnOff, kReturnArray), true, data, data2, data3)
 		DMultiMessage(DGetParam(_script+OnOff+"Target", 
 						DGetParamRaw(_script +OnOff+"TDest", 
 						DGetParamRaw(_script + "Target", 
@@ -2343,13 +2412,13 @@ SQUIRREL NOTE: Can be used as RootScript to use the DSendMessage; DRelayMessages
 	}
 
 	function DoOn(DN){
-		if (DGetParam(_script + "ToQVar", false, DN))	// If specified will store the ObejctsID into the specified QVar
+		if (!DIsKeyless(DN) && DGetParam(_script + "ToQVar", false, DN))	// If specified will store the ObejctsID into the specified QVar
 			Quest.Set(DGetParam(_script + "ToQVar", null, DN), SourceObj, eQuestDataType.kQuestDataMission)
 		DRelayMessages("On", DN)
 	}
 
 	function DoOff(DN){
-		if (DGetParam(_script + "ToQVar",false,DN))		// TODO: Add new: delete config var.
+		if (!DIsKeyless(DN) && DGetParam(_script + "ToQVar",false,DN))		// TODO: Add new: delete config var.
 			Quest.Set(DGetParam(_script + "ToQVar",null,DN), SourceObj, eQuestDataType.kQuestDataMission)
 		DRelayMessages("Off", DN)
 	}
@@ -2461,9 +2530,7 @@ class DTrigger extends DRelayTrap
 	function FrameUpdate(whichscript){
 		local owner = TOwner(whichscript, "T")
 		if (owner != null){							// T-namespace per-frame repeat (base or copy): relay the trigger messages.
-			_script = whichscript
-			local frdata = IsDataSet(_script + "InfRepeat")? GetData(_script + "InfRepeat") : null
-			local action = (typeof frdata == "string" && frdata[kGetFirstChar] == '0')? "Off" : "On"
+			local action = DFrameIsOff(whichscript)? "Off" : "On"
 			_script = owner
 			local result = DRelayMessages(action, userparams())
 			_script = typeof this
@@ -2671,8 +2738,15 @@ class DScriptHandler extends DRelayTrap
 	}
 
 // |-- PerFrame_ Updates
+	function ForgetFrameAction(instance){
+	/* P-1: a (re/de)registration may change the action DBaseTrap.FrameUpdate memoised (DFrameIsOff). */
+		if ("_dFrameOff" in instance)
+			instance._dFrameOff = null
+	}
+
 	function PerFrame_DeRegister(instance){	
 	/* Deregisters a _script from doing PerFrame Updates */
+		ForgetFrameAction(instance)
 		local key = CreateHashKey(instance)
 		if (key in PerFrame_database){
 			delete PerFrame_database[key]
@@ -2685,11 +2759,13 @@ class DScriptHandler extends DRelayTrap
 		
 	function PerFrame_ReRegister(instance, doPerNFrames){
 	/* Recreate the database after reloaded */
+		ForgetFrameAction(instance)
 		PerFrame_database[CreateHashKey(instance)] <- [doPerNFrames, instance, ("_script" in instance)? instance._script : instance.GetClassName()]
 	}
 
 	function PerFrame_Register(instance, doPerNFrames){
 	/* Registers a _script for PerFrame updates, on the Script the function FrameUpdate(script) will be called */
+		ForgetFrameAction(instance)
 		local key = CreateHashKey(instance)
 		if (!IsDataSet("PerFrame_Active")){
 			PerFrame_database = {
@@ -2731,6 +2807,7 @@ class DScriptHandler extends DRelayTrap
 	
 	function PerMidFrame_DeRegister(instance){	
 	/* Deregisters a _script from doing PerFrame Updates */
+		ForgetFrameAction(instance)
 		delete PerMidFrame_database[CreateHashKey(instance)]
 		if (!PerMidFrame_database.len()){
 			ClearData("PerMidFrame_Active");
@@ -2741,11 +2818,13 @@ class DScriptHandler extends DRelayTrap
 		
 	function PerMidFrame_ReRegister(instance){
 	/* Recreate the database after reloaded */
+		ForgetFrameAction(instance)
 		PerMidFrame_database[CreateHashKey(instance)] <- [instance, ("_script" in instance)? instance._script : instance.GetClassName()]
 	}
 
 	function PerMidFrame_Register(instance){
 	/* Similar to above, link is negative. */
+		ForgetFrameAction(instance)
 		local key = CreateHashKey(instance)
 		if (!IsDataSet("PerMidFrame_Active")){
 			PerMidFrame_database = {[key] = [instance, ("_script" in instance)? instance._script : instance.GetClassName()]}
@@ -2904,6 +2983,10 @@ static DHubParameters = ["DHubTOn","DHubTarget","DHubTDest","DHubCount","DHubCap
 	
 	function DGetParam(par, defaultValue = null, DN = null, returnInArray = false){
 		return DCheckString(DGetParamRaw(par, defaultValue, DN), returnInArray)
+	}
+
+	function DIsKeyless(DN, name = null){	// P-3 opt-out: a DHub<Msg> entry falls back to the DHub... keys above, and DefOn changes per message.
+		return false
 	}
 
 	function DGetStringParam(param, defaultValue, str, returnInArray = false, separators = eSeparator.kStringData){
