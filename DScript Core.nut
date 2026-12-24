@@ -3169,7 +3169,8 @@ static DHubParams = ["On", "Off", "TOn", "TOff", "Relay", "Target", "TDest", "On
 #			|-- Entries: DHub<Msg>, DHub<Msg>2, ... --|
 			local entry = cname + msg
 			local n		= 1
-			SourceObj	= bmsg._dFROM
+			local src	= bmsg._dFROM
+			SourceObj	= src
 			while (entry in _hub){
 				_script = entry
 				if (DPrint()) DPrint("Stage 1 - Entry " + entry + " received " + msg + " from " + SourceObj)
@@ -3179,6 +3180,8 @@ static DHubParams = ["On", "Off", "TOn", "TOff", "Relay", "Target", "TDest", "On
 				}
 				else
 					DPrint("Stage 2X - Condition parameter evaluated to false")
+				_script	  = entry								// a synchronous send back into the hub (PostMessage=0) ran OnMessage in between
+				SourceObj = src
 				if (DCheckCondition(DGetParamRaw(entry + "ExclusiveMessage", false, DN))){
 					BlockMessage()
 					DPrint("ExclusiveMessage: Message has been blocked.")
