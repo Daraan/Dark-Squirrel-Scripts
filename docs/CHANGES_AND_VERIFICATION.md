@@ -116,7 +116,7 @@ highest risk of having broken something that used to work.
 | 4 | Per-frame delay `[Script]Delay="3F"` On **and** Off | 4.6 |
 | 5 | Per-frame registrations still tick after a save/load | 6.1 |
 | 6 | `Copies=2` on any trap, and `Copies=12` | 12.2 |
-| 7 | `DHudObject` / `DHudCompass` rotation (behaviour deliberately changed) | 10.2 |
+| 7 | `DHudObject` / `DHudCompass` / `DObjectFaceTarget` / `DObjectPanTo` basic and `ExactRotation` rotation modes | 10.2 |
 | 8 | Persistent save chain end-to-end | 14 |
 | 9 | Vector parameters `<x,y,z>` anywhere | 3.11 |
 | 10 | `{` distance filter with radius and box | 3.10 |
@@ -926,30 +926,12 @@ DObjectPanToOn=TurnOn;DObjectPanToTarget=player;DObjectPanToSpeed=3;DObjectPanTo
 | `DoOff` before any `DoOn` | Send TurnOff first | No throw |
 | T-66 `FixedTime` reachable | `DDirectorFixedTime=0` | The per-frame path runs; default (unset) behaves exactly as shipped | 
 
-### 10.2 ⚠ `DHudObject` / `DHudCompass` — rotation is now matrix-composed
+### 10.2 ⚠ `DHudObject` / `DHudCompass` / `DObjectFaceTarget` / `DObjectPanTo` — basic and `ExactRotation` modes (T-160..T-166)
 
-**This is a deliberate behaviour change, not only a bug fix.** Euler triples were previously added
-and subtracted component-wise, which only composes correctly while a single axis is non-zero.
-Rotations are now composed as matrices (`R = Rz(heading)·Ry(pitch)·Rx(bank)`), with per-class
-cancel angles: `DHudObject` cancels heading only, `DHudCompass` cancels heading and bank.
-
-Item in inventory:
-
-```
-DHudObjectOn=FrobInvEnd;DHudObjectOff=FrobInvEnd;DHudObjectPosition=<0.75,0,-0.4>;DHudObjectMaxSize=0.25
-DHudObjectRotation=<0,0,90>
-```
-
-| Test | Pass |
-|---|---|
-| Single-axis rotation (`<0,0,90>`) | Byte-identical to the old behaviour — this is the regression guard |
-| Two-axis rotation (`<45,0,90>`) | Actually rotates correctly; previously wrong |
-| Look up/down and turn while the object is displayed | Camera pitch + heading compose correctly, no wobble |
-| `DHudObjectSpin=30` | Spins about the intended axis |
-| `DHudCompassRotation=<0,0,180>` | A plain Z 180° now works — the class's old advice to fake it with X,Y 180 is obsolete |
-
-**⚠ Known direction flip:** spin direction on `DHudCompass` reverses versus the old broken code. If
-an existing mission relied on it, negate the `Spin` parameter. Verify this explicitly.
+`[Script]ExactRotation=0` (default) is basic mode: the original Euler sums, exact only for single-axis offsets.
+`ExactRotation=1` composes rotation matrices, so multi-axis `Rotation`, `Spin` and `Offset` come out right.
+This replaces the `866bf63` behaviour, which made `DHudObject` stop following the view.
+Nothing has run in DromEd; the full A/B recipe (probes P1-P3, steps A-F) is in [`HUD_ROTATION.md`](HUD_ROTATION.md#dromed-ab-recipe).
 
 ### 10.3 `DHudObject` / `DHudCompass` — other fixes
 

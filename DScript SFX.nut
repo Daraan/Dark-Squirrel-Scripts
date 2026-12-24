@@ -244,7 +244,11 @@ DefOn = "InvSelect"
 
 #########################################
 class DObjectFaceTarget extends DBaseTrap
-/* Rotates a set of objects to face a specific target. */
+/* Rotates a set of objects to face a specific target.
+{Offset} a facing correction <bank, pitch, heading> per {Viewer}, e.g. <0,0,-90> for a model whose front is +y.
+{ExactRotation}=1 composes it in the object's own frame (rotation matrices) instead of adding the angles,
+see FacingTo and docs/HUD_ROTATION.md. Default 0 keeps the old sum.
+A plain number {Offset} is added to all three axes in both modes - the exact mode needs a vector. */
 #########################################
 {
 	function ResizeArrayToArray( ar1, ar2, fill){
@@ -257,8 +261,23 @@ class DObjectFaceTarget extends DBaseTrap
 		}
 	}
 
-	function ObjectFaceTarget(obj, to, correction = 0){	// correction is a vector
-		::DScript.SetFacingForced(obj, ::DScript.RelativeAngles(obj, to) + correction)
+	function FacingTo(obj, to, correction = 0, exact = false, mA = null, mB = null){
+		// Basic: Euler sum - exact for a bank or pitch correction, but a heading correction turns around the
+		// world vertical, so a model whose front is not +x stays level when the target is above/below it.
+		// exact ({ExactRotation}=1): the correction acts in the object's own frame - R(face) * R(correction).
+		// correction may be a precomputed matrix (array) - DObjectPanTo caches it; mA/mB = scratch to reuse.
+		local face = ::DScript.RelativeAngles(obj, to)
+		if (exact){
+			if (typeof correction == "vector")
+				correction = ::DHudObject.AnglesToMatrix(correction)
+			if (typeof correction == "array")
+				return ::DHudObject.MatrixToAngles(::DHudObject.MatMul(::DHudObject.AnglesToMatrix(face, mA), correction, mB))
+		}
+		return face + correction
+	}
+
+	function ObjectFaceTarget(obj, to, correction = 0, exact = false){	// correction is a vector
+		::DScript.SetFacingForced(obj, FacingTo(obj, to, correction, exact))
 	}
 
 	function DoOn(DN)
@@ -267,9 +286,11 @@ class DObjectFaceTarget extends DBaseTrap
 		local offset	= DGetParam(_script+"Offset",    0, DN, kReturnArray)
 		local Viewers	= DGetParam(_script+"Viewer", self, DN, kReturnArray)
 		
+		local exact		= DGetParam(_script+"ExactRotation", FALSE, DN)
+
 		ResizeArrayToArray(offset, Viewers, 0)	// each object can has it's own offset.
 		foreach (i, obj in Viewers){
-			ObjectFaceTarget(obj, target, offset[i])
+			ObjectFaceTarget(obj, target, offset[i], exact)
 		}
 	}
 }
@@ -283,10 +304,13 @@ class DObjectPanTo extends DTrigger
 	offset		= null
 	speed		= null
 	Viewers	 	= null
+	exact		= null	// {ExactRotation}, read in DoOn. Then offset holds R(Offset) matrices.
+	mA			= null	// exact mode scratch matrices, per instance
+	mB			= null
 	// T-49 fixed: UpdateAll() collects finished viewers and removes them after the iteration.
 	
 	function PanToTarget(obj, target, speed, correction){
-		local full_change = ::DScript.RelativeAngles(obj, target) + correction
+		local full_change = ::DObjectFaceTarget.FacingTo(obj, target, correction, exact, mA, mB)
 			//full_change.z += 180
 		local facing = Object.Facing(obj)
 		// Fix for 0° <-> 360° gap
@@ -380,8 +404,16 @@ class DObjectPanTo extends DTrigger
 		offset	= DGetParam(_script + "Offset",    0, DN, kReturnArray)
 		speed	= DGetParam(_script + "Speed",     3, DN) // degrees per frame
 		Viewers = DGetParam(_script + "Viewer", self, DN, kReturnArray)
+		exact	= DGetParam(_script + "ExactRotation", FALSE, DN)
 
 		::DObjectFaceTarget.ResizeArrayToArray(offset, Viewers, 0)
+		if (exact){											// R(Offset) is constant: build it once, not per update.
+			foreach (i, o in offset)
+				if (typeof o == "vector")
+					offset[i] = ::DHudObject.AnglesToMatrix(o)
+			mA = ::array(9)
+			mB = ::array(9)
+		}
 		UpdateAll()
 		if (!Viewers || !Viewers.len())						// T-114: everyone already faced the target, so UpdateAll() called
 			return											// DoOff(), which nulls Viewers - .len() on null threw here.
@@ -419,8 +451,21 @@ class DObjectPanTo extends DTrigger
 #########################################
 class DHudObject extends DBaseTrap
 /* Creates the frobbed item and keeps it in front of the camera. (So actually not limited to the compass.)
-Its original right(easternside) will always point north.
+Its orientation stays fixed in your view: it follows the camera's pitch and bank, the player object
+carries the heading. DHudCompass instead keeps a fixed world heading (its right points north).
 A good down scale for the compass is 0.25.
+
+{Rotation}	 offset <bank, pitch, heading> in degrees. A plain number is a pitch.
+{Spin}		 <bank, pitch, heading> degrees added per frame, a vector.
+{ExactRotation}
+	= 0 (default) basic: the original Euler arithmetic - camera <bank, pitch, 0> + {Rotation} + {Spin},
+		component by component. Cheap, but only exact while {Rotation}/{Spin} use the bank axis alone,
+		or the pitch axis alone while not leaning. A heading part turns around the player's vertical
+		axis instead of the object's own one, so it goes wrong as soon as you look up or down.
+	= 1 exact: the same rotations composed as rotation matrices, so {Rotation} and {Spin} always act in
+		the object's own frame. About 2-3x the per-frame cost of basic (a few us), see docs/HUD_ROTATION.md.
+		"Exact" holds under the assumption that the link parent (the player object) carries the heading
+		only. Whether the camera bank (leaning) belongs in the formula is unverified in DromEd (T-162).
 
 Alternatively DHudModel can be used with the main differences:
 DHudCompass will use the selected inventory item, with DHudModelObject another object can be chosen.
@@ -431,72 +476,97 @@ DefOn		= "FrobInvEnd"
 DefOff		= null
 loc_offset	= vector()
 rot_offset	= null
+rot_matrix	= null	// ExactRotation: R(rot_offset), built once in DoOn. null = basic mode.
+mA			= null	// ExactRotation scratch matrices, per instance (made in DoOn) - no per-frame allocation.
+mB			= null
 AttachLink 	= null // Faster to store it in the instance instead of getting the data twice per frame.
 SpinBase 	= null
 spin	 	= null
 pos_vector	= vector()
 
 	/* |-- Rotation math --|
-	Euler triples (x=bank, y=pitch, z=heading) can NOT be added or subtracted once more
-	than one axis is involved - that only composes correctly for single-axis rotations.
-	The old GetRotation did exactly that, which is why offsets and camera motion coupled
-	wrongly as soon as two axes were non-zero. Compose rotation matrices instead.
-	Engine convention: R = Rz(heading)*Ry(pitch)*Rx(bank), column vectors; the
-	DetailAttachement "rel rot" composes child = parent * R(rel).	*/
-	function AnglesToMatrix(a){
+	Euler triples (x=bank, y=pitch, z=heading) only add up correctly while a single axis is
+	involved. Basic mode adds them anyway (cheap); ExactRotation composes matrices instead.
+	Convention: R = Rz(heading)*Ry(pitch)*Rx(bank), column vectors, +x forward, positive pitch
+	looks down - the same as DScript.RelativeAngles. "rel rot" is taken as child = parent * R(rel)
+	with the player object (heading only) as parent, the frame the rel pos math below uses too.
+	Not yet confirmed in DromEd - A/B recipe in docs/HUD_ROTATION.md.
+	Matrices are flat row-major arrays, m[3*row + col]. Optional `m` = storage to reuse.	*/
+	function AnglesToMatrix(a, m = null){
 		local sx = ::sin(a.x * kDegToRad), cx = ::cos(a.x * kDegToRad)	// bank
 		local sy = ::sin(a.y * kDegToRad), cy = ::cos(a.y * kDegToRad)	// pitch
 		local sz = ::sin(a.z * kDegToRad), cz = ::cos(a.z * kDegToRad)	// heading
-		return [
-			[cz*cy,	cz*sy*sx - sz*cx,	cz*sy*cx + sz*sx],
-			[sz*cy,	sz*sy*sx + cz*cx,	sz*sy*cx - cz*sx],
-			[-sy,	cy*sx,				cy*cx]
-		]
-	}
-
-	function MatMul(a, b){				// a * b
-		local m = [[0,0,0],[0,0,0],[0,0,0]]
-		for (local i = 0; i < 3; i++)
-			for (local j = 0; j < 3; j++)
-				m[i][j] = a[i][0]*b[0][j] + a[i][1]*b[1][j] + a[i][2]*b[2][j]
+		if (!m) m = ::array(9)
+		m[0] = cz*cy;	m[1] = cz*sy*sx - sz*cx;	m[2] = cz*sy*cx + sz*sx
+		m[3] = sz*cy;	m[4] = sz*sy*sx + cz*cx;	m[5] = sz*sy*cx - cz*sx
+		m[6] = -sy;		m[7] = cy*sx;				m[8] = cy*cx
 		return m
 	}
 
-	function MatMulT(a, b){				// transpose(a) * b - transpose is the inverse of a rotation.
-		local m = [[0,0,0],[0,0,0],[0,0,0]]
-		for (local i = 0; i < 3; i++)
-			for (local j = 0; j < 3; j++)
-				m[i][j] = a[0][i]*b[0][j] + a[1][i]*b[1][j] + a[2][i]*b[2][j]
+	function MatMul(a, b, m = null){		// a * b. m may be a (rows are read before written), never b.
+		if (!m) m = ::array(9)
+		for (local i = 0; i < 9; i += 3){
+			local a0 = a[i], a1 = a[i+1], a2 = a[i+2]
+			m[i]   = a0*b[0] + a1*b[3] + a2*b[6]
+			m[i+1] = a0*b[1] + a1*b[4] + a2*b[7]
+			m[i+2] = a0*b[2] + a1*b[5] + a2*b[8]
+		}
+		return m
+	}
+
+	function MatMulT(a, b, m = null){		// transpose(a) * b - the transpose is the inverse rotation. m is neither a nor b.
+		if (!m) m = ::array(9)
+		for (local i = 0; i < 3; i++){
+			local a0 = a[i], a1 = a[i+3], a2 = a[i+6]
+			m[3*i]   = a0*b[0] + a1*b[3] + a2*b[6]
+			m[3*i+1] = a0*b[1] + a1*b[4] + a2*b[7]
+			m[3*i+2] = a0*b[2] + a1*b[5] + a2*b[8]
+		}
 		return m
 	}
 
 	function MatrixToAngles(m){
-		// Inverse of AnglesToMatrix. Gimbal case: pitch = +-90, bank folded into heading.
-		if (m[2][0] <= -0.999999 || m[2][0] >= 0.999999)
-			return ::vector(0, (m[2][0] < 0)? 90 : -90, ::atan2(-m[0][1], m[1][1]) / kDegToRad)
-		return ::vector(::atan2(m[2][1], m[2][2]) / kDegToRad,		// bank
-						::asin(-m[2][0]) / kDegToRad,				// pitch
-						::atan2(m[1][0], m[0][0]) / kDegToRad)		// heading
+		// Inverse of AnglesToMatrix: pitch in [-90, 90], bank and heading in [-180, 180].
+		// Gimbal lock (pitch within ~0.08 deg of +-90): bank is folded into heading.
+		if (m[6] <= -0.999999 || m[6] >= 0.999999)
+			return ::vector(0, (m[6] < 0)? 90 : -90, ::atan2(-m[1], m[4]) / kDegToRad)
+		return ::vector(::atan2(m[7], m[8]) / kDegToRad,		// bank
+						::asin(-m[6]) / kDegToRad,				// pitch
+						::atan2(m[3], m[0]) / kDegToRad)		// heading
 	}
 
-	function GetCancelAngles(v){
-		// Which part of the camera facing the object must NOT follow.
-		// DHudObject: heading only - the object keeps a fixed compass direction
-		// ("its right always points north") while still tilting with pitch/bank.
-		return ::vector(0, 0, v.z)
+	function NextSpin(){					// spin angle for this frame, then advance.
+		local s = spin
+		if (++spin >= 360)
+			spin = 0
+		return s
 	}
 
 	function GetRotation(){
-		local m = MatMulT(AnglesToMatrix(GetCancelAngles(Camera.GetFacing())),	// undo the camera part we cancel...
-							AnglesToMatrix(rot_offset))							// ...then apply the author's offset.
-		if (SpinBase){
-			m = MatMul(m, AnglesToMatrix(SpinBase * spin))						// spin in the object's own frame.
-			spin++
-			if (spin >= 360)
-				spin = 0
-		}
+		return rot_matrix ? ExactRotation() : BasicRotation()
+	}
+
+	function BasicRotation(){
+		// The original arithmetic. Camera <bank, pitch, 0> is exact on its own: the player object
+		// (the parent) already carries the heading. Adding {Rotation}/{Spin} on top is the inexact part.
+		local v = Camera.GetFacing()
+		v.z = 0
+		if (SpinBase)
+			v += SpinBase * NextSpin()
+		return v + rot_offset
+	}
+
+	function ExactRotation(){
+		// rel = R(bank, pitch, 0) * R(Rotation) * R(Spin): offset and spin in the object's own frame.
+		// Adding the camera bank is right only if the parent does not bank - unverified (T-162, recipe D).
+		local v = Camera.GetFacing()
+		v.z = 0
+		local m = MatMul(AnglesToMatrix(v, mA), rot_matrix, mB)
+		if (SpinBase)
+			MatMul(m, AnglesToMatrix(SpinBase * NextSpin(), mA), m)
 		return MatrixToAngles(m)
 	}
+
 
 #	|-- Message Handlers --|
 	function OnBeginScript()
@@ -580,7 +650,15 @@ pos_vector	= vector()
 			if (typeof(rot_offset) != "vector")
 				rot_offset = vector(0,rot_offset,0)
 		}
+		rot_matrix = null										// The mode is read here, once - not per frame.
+		if (DGetParam(_script + "ExactRotation", FALSE, DN)){
+			rot_matrix = AnglesToMatrix(rot_offset)				// constant: cached for the whole activation
+			mA = ::array(9)
+			mB = ::array(9)
+		}
 		SpinBase   = DGetParam(_script + "Spin", null, DN)
+		if (SpinBase && typeof SpinBase != "vector")				// a number spins all three axes, as vector + number does in basic;
+			SpinBase = ::vector(SpinBase)						// exact mode needs the vector to build a matrix from it.
 		if (SpinBase)
 			spin = 0
 		PostMessage(self, "CalcLocOffset")						// Necessary info not available before next 1.1 frames
@@ -609,17 +687,37 @@ pos_vector	= vector()
 #########################################
 class DHudCompass extends DHudObject
 /*#######################################
-Similar to DHudCompass attaches the [DHudObject]{Object}; by default the selected inventory item; to the camera with the default {Offset} <0.75,0,-0.4.
-The objects facing will be constant toward the camera. With {Rotation} chose an offset.
-NOTE: {Rotation} axes now compose as real rotations (matrix based); the old advice to
-imitate a Z 180° rotation via X,Y 180° is obsolete - a plain Z rotation works.
+Like DHudObject it attaches the [DHudCompass]{Object}; by default the selected inventory item; to the camera at {Position} (default <0.6,0,-70).
+Unlike DHudObject it cancels the camera heading: the object keeps a fixed world heading - with the
+default {Rotation} <0,0,90 its right points north. A plain number {Rotation} is a heading. {Spin} turns the other way round.
+{ExactRotation} as in DHudObject. Here basic and exact only differ while {Spin} is used or the camera banks (leaning):
+without those, the camera heading is the outermost rotation and subtracting it is already exact.
+Bank: basic also subtracts the camera bank (the original code); exact cancels the heading only, consistent with
+DHudObject's heading-only parent. Which one is right while leaning is unverified in DromEd (T-162, recipe D).
+NOTE (both modes, {Rotation} is applied heading-pitch-bank): Z-Rotation does not work intuitively in combination with pitch. Old advice:
+imitate a Z 180° rotation via X,Y 180° Rotation.
 */
 #######################################
 {
-	function GetCancelAngles(v){
-		// Cancel heading AND bank; pitch still follows the camera (the old code's v.y = 0 choice).
-		// GetRotation itself is inherited - the matrix composition in DHudObject handles multi-axis correctly.
-		return ::vector(v.x, 0, v.z)
+	function BasicRotation(){
+		// The original arithmetic: {Rotation} minus camera <bank, 0, heading> minus {Spin}.
+		local v = Camera.GetFacing()
+		v.y = 0
+		if (SpinBase)
+			v += SpinBase * NextSpin()
+		return rot_offset - v
+	}
+
+	function ExactRotation(){
+		// rel = Rz(heading)^T * R(Rotation) * R(-Spin). The parent (player object) is assumed to carry the
+		// heading only, so only the heading is undone; the bank is left alone - unverified (T-162, recipe D).
+		local v = Camera.GetFacing()
+		v.x = 0
+		v.y = 0
+		local m = MatMulT(AnglesToMatrix(v, mA), rot_matrix, mB)
+		if (SpinBase)
+			MatMul(m, AnglesToMatrix(SpinBase * -NextSpin(), mA), m)
+		return MatrixToAngles(m)
 	}
 #	|-- On	 Off --|
 	function DoOn(DN, item = null, onreload = null){	// keep the base DoOn(DN, item, onreload) shape - the reload path calls with 3 args.

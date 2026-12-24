@@ -306,6 +306,22 @@ involved, so a mock artefact is unlikely. T-124 was found reading the code durin
 
 ---
 
+## Group M — HUD / facing rotation (2026-12-24)
+
+Review findings, the `ExactRotation` modes and the DromEd recipes are in [`HUD_ROTATION.md`](HUD_ROTATION.md).
+
+| ID | Priority | Location | Problem | Fix | Status |
+|---|---|---|---|---|---|
+| T-160 | P1 | `DScript SFX.nut` `DHudObject.GetRotation` | `866bf63` turned "camera bank+pitch added" into "camera heading subtracted". The HUD object stopped following the view (fixed in world instead). Its commit claimed single-axis-identical. | Restore the old arithmetic as basic mode; exact mode = matrix analogue `R(b,p,0)·R(Rotation)·R(Spin)` | ☑ fixed `cd73d24` — pending DromEd (recipe A) |
+| T-161 | P2 | `DHudObject`/`DHudCompass` `BasicRotation`, `DObjectFaceTarget.FacingTo`, `DObjectPanTo` | Euler triples added component-wise are only exact for single-axis offsets. A heading offset or spin breaks when the camera or target is pitched. | Opt-in `ExactRotation=1` composes matrices; basic stays the default (cheaper, old behaviour) | ☑ mitigated `cd73d24` — pending DromEd (recipes B, C, E, F) |
+| T-162 | P3 | `DHudObject.BasicRotation` (+bank) vs `DHudCompass.BasicRotation` (−bank) | The two classes treat the camera bank oppositely; one is wrong while leaning, depending on whether the head submodel banks | Exact mode now cancels the heading only, consistent with `DHudObject`. Run recipe D: if basic counter-rolls, drop `v.x` from the basic compass cancel too; if exact rolls along with the lean, the parent banks and exact needs the bank back | ☐ needs DromEd — `known_bugs/test_hud_compass_lean.nut` |
+| T-163 | P3 | `DScript Core.nut:71` | `kDegToRad = 0.01745` is truncated (−0.019%): "90" = 89.983° in matrix maths, 0.068° drift per 360° wrap through `MatrixToAngles` | `const kDegToRad = 0.0174532925` (Core lane) | ☐ |
+| T-164 | P2 | `DScript Core.nut:2542` `PerMidFrame_DoUpdates`, `DHudObject` | The rotation and `rel pos` assume the head submodel has the player object's rotation. `CalcRelTransform(…, vector(), 4, 0)` discards its `rel_facing` output, which is the actual head-versus-object rotation. | Probe P1 of the recipe. If it fails, keep `rel_facing` in a `DHudObject.pos_facing` and have exact mode use `R(parent)^T·W` | ☐ needs DromEd |
+| T-165 | P3 | `DScript SFX.nut` `DObjectPanTo.PanToTarget` wrap fix | The one-sided `±360` fix only works for in-range angles; a basic-mode `{Offset}` beyond ±180 pans the long way (≈700°) | Normalise each component of `difference` to (−180, 180] | ☐ |
+| T-166 | P3 | `DScript SFX.nut` `DHudObject.DoOn` | A number `Spin` crashed exact mode: `SpinBase * spin` was a float and `AnglesToMatrix` needs `.x` | `DoOn` turns a number into `vector(n)`, the "all three axes" meaning basic mode already has | ☑ fixed `ea4e468` — pending DromEd |
+
+---
+
 ## Group N — string IO (`lane/string-io`, merged 2026-12-24)
 
 Bench before/after: [`tools/dstest/BENCH.md`](../tools/dstest/BENCH.md) "String IO". Lane notes,
@@ -335,7 +351,9 @@ Lane notes and manual-text proposals: [`lanes/script-defects.md`](lanes/script-d
 | T-170 | P2 | `DDrunkPlayerTrap` | `DScript SFX.nut:1258`, `:1280`, `:1346` | It called `DrkInv.AddSpeedControl` / `RemoveSpeedControl` unconditionally. `DrkInv` is a Thief service, and the class sits outside the Thief-only block, so a script error is expected on SS2 at every TurnOn/TurnOff (inferred from the API reference, not observed) | `SpeedService()` returns `::ShockGame` when `GetDarkGame() == 1`, else `::DrkInv`. The signature is the same (`Custom-API-reference_services.nut:908`) | ☑ `776b32e`, pending DromEd |
 | T-171 | P3 | `DDumpModels` | `DScript_ModdingTools.nut:633` | `First`, `Filename`, `MaxModels`, `Screenshots` and `Separator` were read as bare Design Note keys, unlike every other script's `_script + "Key"` | `DumpParam()` reads `DDumpModels<Key>` first and falls back to the bare key. The 0.71 manual documents the bare form ("no DScript Syntax"), so the fallback stays | ☑ `7c84ca3`, pending DromEd |
 | T-172 | P3 | `DHitScanTrap` | `DScript General.nut:187` | `ignore_set` is the only snake_case parameter. The docstring, `CHANGES_AND_VERIFICATION.md` §9.3 and `ALPHA_CLEANUP_PLAN.md` all document it as is, and the manual does not mention it | Also accept `DHitScanTrapIgnoreSet`; it wins when both are set. `ignore_set` keeps working | ☑ `9765abe`, pending DromEd |
-| T-173 | P3 | `DDumpModels` | `DScript_ModdingTools.nut:719` | In the `Screenshots` branch, `local cam = Object.Create("Marker")` shadows the `cam` member, so `DumpModel(…, true)` teleports `null` and the screenshot path should throw on the first timer. Found while writing T-171; not fixed, not tested | Assign the member: `cam = Object.Create("Marker")` | ☐ |
+| T-173 | P3 | `DDumpModels` | `DScript_ModdingTools.nut:719` | In the `Screenshots` branch, `local cam = Object.Create("Marker")` shadows the `cam` member, so `DumpModel(…, true)` teleports `null` and the screenshot path should throw on the first timer. Found while writing T-171; not fixed, not tested | Assign the member: `cam = Object.Create("Marker")` | ⏸ deferred, no priority (user, 2026-12-24) |
+
+---
 
 ## Suggested order
 
