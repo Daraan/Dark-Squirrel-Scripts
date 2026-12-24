@@ -113,3 +113,47 @@ DTest("T-188: [|set|] reference slots do not accumulate", function () {
 	for (local i = 0; i < 5; i++) AssertEq(Expr(s, "_[|@DstExprRef|]_.len()"), 1)
 	foreach (k, v in ::DScript._tempstore) AssertFalse(::startswith(k, "_Ref"), "left behind: " + k)
 })
+
+// ---- review of 28783ae (F-G1 .. F-G4)
+
+DTest("F-G2: a non-opening _ next to a parenthesis is a wrapper: (_5_), _(_NEW_) > 3", function () {
+	local s = Rig().s
+	AssertEq(Expr(s, "(_5_)"), 5)
+	local NEW = 5
+	AssertEq(::DScript.CheckAndCompileExpression(s, "_(_NEW_) > 3"), true)
+})
+
+DTest("F-G3: string literals are left alone", function () {
+	local s = Rig().s
+	AssertEq(Expr(s, "\"a_(b\""), "a_(b")
+	AssertEq(Expr(s, "\"x_<y\" + \"_$z_\""), "x_<y_$z_", "no operand opens inside a string")
+	AssertEq(Expr(s, "\"q\\\"_(\" + \"z\""), "q\"_(z", "an escaped quote does not end the literal")
+	Quest.Set("dstest_qs", 2)
+	AssertEq(Expr(s, "\"n=\" + _$dstest_qs_"), "n=2", "an operand after a string still opens")
+})
+
+DTest("F-G4: a throwing expression frees its [|set|] slots and the depth", function () {
+	World.NewObj(World.NewArchetype("DstExprThrow"))
+	local s = Rig().s
+	// A throw crossing a native call reaches the VM error handler even when caught; the default
+	// handler prints "AN ERROR HAS OCCURRED", which the runner counts as a failure (see test_trigger_throw.nut).
+	local threw = false
+	seterrorhandler(function (e) {})
+	try { Expr(s, "_[|@DstExprThrow|]_.len() + nothere.foo") } catch (e) { threw = true }
+	seterrorhandler(function (e) { print("\nAN ERROR HAS OCCURRED [" + e + "]\n") })
+	AssertTrue(threw)
+	foreach (k, v in ::DScript._tempstore) AssertFalse(::startswith(k, "_Ref"), "left behind: " + k)
+	AssertEq(::DScript._exprDepth, 0)
+})
+
+DTest("T-201 (F-G1): a nested evaluation on another object keeps the outer expression intact", function () {
+	local arch = World.NewArchetype("DstExprNest")
+	World.NewObj(arch); World.NewObj(arch)
+	local a = Rig()
+	::gExprB <- Rig("DRelayTrapX=\"_[|@DstExprNest|]_.len()\"").s
+	AssertEq(Expr(a.s, "::gExprB.DGetParam(\"DRelayTrapX\")*10 + _[|@DstExprNest|]_.len()"), 22, "outer slot survives")
+	AssertEq(Expr(a.s, "(a <- 7, ::gExprB.DGetParam(\"DRelayTrapX\"), a)"), 7, "outer variable survives")
+	AssertEq(Expr(a.s, "(::gExprB.DGetParam(\"DRelayTrapX\"), self)"), a.obj, "THIS restored")
+	AssertEq(::DScript._exprDepth, 0)
+	foreach (k, v in ::DScript._tempstore) AssertFalse(::startswith(k, "_Ref"), "left behind: " + k)
+})

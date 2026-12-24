@@ -553,6 +553,7 @@ DScript <- {
 	// _tempstore is a table with a delegate used for CompileExpressions below
 	// for the user it allows a easy declaration of variables: newvar = value for the user,
 	// gives access to the data of the caller and easier access to QVars.
+	_exprDepth = 0		// running CompileExpressions calls; only the outermost clears _tempstore (T-201)
 	_tempstore = {THIS = null}.setdelegate(
 	{
 		// Easy access functions:
@@ -708,18 +709,30 @@ DScript <- {
 	/*	environment should in most cases be this but in all cases must be of type class, instance or table.
 		This function is like a interface between DScript and Squirrel operators, allowing both syntaxes in a string.
 		Whereby DScript operands have to be enclosed in underscores: _$QVar_ * 2. T-181 rules, in this order:
+		0. Text inside "…" string literals is left alone.
 		1. An _ followed by a DScript operator character ([ ] & * @ $ § / > ^ + ? { } < # or ->) opens an operand.
 		   It ends at the next _ that is not followed by a letter or digit (or at the end, with a warning).
 		   Only the operand goes through DCheckString.
 		2. An _ that opens nothing is a wrapper mark and dropped when it is the very first or last character
-		   (the _ operator itself) or touches a parenthesis as _( or )_ - as in VAL + _(_[random]1,3_)_
-		3. Every other _ is kept: identifiers, strings, QVar names like goal_state_0.*/
+		   (the _ operator itself) or touches a parenthesis: _( )_ (_ _) - as in VAL + _(_[random]1,3_)_ or (_5_)
+		3. Every other _ is kept: identifiers, QVar names like goal_state_0.*/
 		str = str.tostring()
 		local data = [environment]								// this environment is not really necessary but might be useful in complex cases.
 		local refs = []											// [|set|] slots made by our operands, freed after the run (T-188)
 		local len = str.len(), start = 0, pos = 0, at, result
 		try {													// so a throwing operand frees its slots too
 			while (pos < len && (at = str.find("_", pos)) != null){
+				local q = str.find("\"", pos)
+				if (q != null && q < at){						// rule 0: jump over the string literal
+					local e = q
+					while ((e = str.find("\"", e + 1)) != null){
+						local b = e - 1
+						while (str[b] == '\\') b--				// stops at the opening quote
+						if ((e - 1 - b) % 2 == 0) break			// not escaped
+					}
+					pos = e == null ? len : e + 1
+					continue
+				}
 				local opens = false
 				local after_paren = at > 0 && str[at - 1] == ')'
 				if (at + 1 < len && !after_paren){				// a (…)_ wrapper never opens: _(_$q_)_+1
@@ -733,7 +746,8 @@ DScript <- {
 					}
 				}
 				if (!opens){
-					if (at == 0 || at == len - 1 || after_paren || str[at + 1] == '('){	// rule 2
+					if (at == 0 || at == len - 1 || after_paren || str[at - 1] == '('
+						|| str[at + 1] == '(' || str[at + 1] == ')'){	// rule 2
 						data.append(str.slice(start, at))
 						start = at + 1
 					}
@@ -778,7 +792,20 @@ DScript <- {
 		}
 		s += ")"
 		// typeof this will be the buffer name, in SqRootScript this is the same as GetClassName(). User might see where the error comes from.
-		return ::compilestring(s, typeof this).call(::DScript._tempstore(this))
+		local ts = ::DScript._tempstore, outer = ts.THIS, result
+		try {
+			if (::DScript._exprDepth++)
+				ts.rawset("THIS", this)		// nested (T-201): keep the outer expression's variables and [|set|] slots
+			else
+				ts(this)					// outermost: clear the store
+			result = ::compilestring(s, typeof this).call(ts)
+		}
+		catch (err){
+			if (--::DScript._exprDepth) ts.rawset("THIS", outer)
+			throw err
+		}
+		if (--::DScript._exprDepth) ts.rawset("THIS", outer)
+		return result
 	}
 	
 # |-- §(non_Integer)_Quest_Variables --|
