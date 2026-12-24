@@ -11,12 +11,12 @@ function Warm(text) {
 	return b
 }
 
-local TEXT = "Intro \"skip\"\nName \"Daraan\"\nEsc \"a\\\"b\"\nSingle 'q'\nLine: rest of line\nCR: crlf\r\nTail \"open"
+local TEXT = "Intro \"skip\"\nHi \xA7v\xE9l\xFF\xA7\nName \"Daraan\"\nEsc \"a\\\"b\"\nSingle 'q'\nLine: rest of line\nCR: crlf\r\nTail \"open"
 
 foreach (mode, mk in { cold = Cold, warm = Warm }) {
 	local t = mode + ": "
 	AssertEq(mk(TEXT).getParam("Name"),              "Daraan",       t + "getParam basic")
-	AssertEq(mk(TEXT).getParam("Name", "", '"', 20), "",             t + "getParam offset past the key gives def")
+	AssertEq(mk(TEXT).getParam("Name", "", '"', 30), "",             t + "getParam offset past the key gives def")
 	AssertEq(mk(TEXT).getParam("Nope", "def"),       "def",          t + "getParam miss gives def")
 	AssertEq(mk(TEXT).getParam("Esc"),               "a\"b",         t + "getParam escaped separator")
 	AssertEq(mk(TEXT).getParam("Single", "", '\''),  "q",            t + "getParam custom separator")
@@ -29,11 +29,18 @@ foreach (mode, mk in { cold = Cold, warm = Warm }) {
 	AssertEq(mk(TEXT).getParam2("Esc", "", 1),       "\"a\"b\"",     t + "getParam2 drops escapes")
 	AssertEq(mk(TEXT).getParam2("Nope", "def"),      "def",          t + "getParam2 miss gives def")
 	AssertEq(mk(TEXT).find('\n'),                    12,             t + "find integer")
-	AssertEq(mk(TEXT).find('\n', 13),                26,             t + "find integer with start")
+	AssertEq(mk(TEXT).find('\n', 13),                22,             t + "find integer with start")
 	AssertEq(mk(TEXT).find('#'),                     null,           t + "find integer miss")
 	AssertEq(mk("x\xE9y").find(0xE9),                1,              t + "find integer high byte")
 	AssertEq(mk("x\xE9y").find('\xE9'),              1,              t + "find signed char literal")
 	AssertEq(mk(TEXT).find('\n', -3),                null,           t + "find integer negative start")
+	AssertEq(mk(TEXT).getParam("Hi", "", '\xA7'),    "v\xE9l\xFF",  t + "getParam high-byte separator and value")
+	AssertEq(mk(TEXT).getParam("Hi"),                "Daraan",       t + "getParam high-byte value skipped to the next quote")
+	AssertEq(mk(TEXT).getParam2("Hi"),               "\xA7v\xE9l\xFF\xA7", t + "getParam2 high-byte line")
+	local pm = mk(TEXT); pm.seek(0); pm.find('#')
+	AssertEq(pm.tell(), pm.len(),                                    t + "integer find miss leaves the pointer at EOS")
+	local ps = mk(TEXT); ps.seek(0); ps.find("#none#")
+	AssertEq(ps.tell() <= ps.len(), true,                            t + "string find miss keeps the pointer in range")
 	AssertEq(mk(TEXT).tostring(),                    Cold(TEXT).tostring(), t + "tostring agrees")
 }
 

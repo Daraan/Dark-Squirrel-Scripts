@@ -284,6 +284,13 @@ _skipPattern = null		// the pattern _skipTable was built for
 		it was ever meaningful; no skipping search can honour a byte it jumps over. */
 		if (pattern == "")
 			return 0							
+		local n = myblob.len()
+		if (start > n){						// a seek past EOS fails silently and the scan would start
+			myblob.seek(0, 'e')				// wherever the pointer was - a miss, like the native path
+			return null
+		}
+		if (start < -n)
+			start = 0						// before the start: clamp, like the native path
 		myblob.seek( start, (start < 0)? 'e' : 'b')	// pointer to start or end.
 		if (typeof pattern == "integer"){
 			local target   = pattern & 0xFF
@@ -687,9 +694,13 @@ static _openCache = {}	// full path -> {len, data, str, nul}: what open() has re
 		if (from < 0)
 			from = 0
 		if (from > s.len())
+			myblob.seek(0, 'e')				// a miss leaves the pointer at EOS, like the byte scan
+		if (from > s.len())
 			return null
 
 		local at = s.find(pattern, from)
+		if (at == null)
+			myblob.seek(0, 'e')
 		if (at == null)
 			return null
 		myblob.seek(at + 1, 'b')					// match the byte scan: pointer one past the first char
