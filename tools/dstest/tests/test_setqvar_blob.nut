@@ -1,8 +1,7 @@
-// KNOWN BUG T-124: DScript.SetQVar's `case eDQVarType.kCampaignBlob` has no `break`.
-// It falls into `default: return ::Quest.Set(...)`, so the blob is also written as a
-// plain QVar (type -5) and DScript.Quest.QuestChange is never called - DTrigQVar
-// watchers never see the change. Kept out of the green suite; run with
-//   bash tools/dstest/run_tests.sh known_bugs/test_setqvar_blob.nut
+// T-124: DScript.SetQVar's `case eDQVarType.kCampaignBlob` had no `break`.
+// It fell into `default: return ::Quest.Set(...)`, so the blob was also written as a
+// plain QVar (type -5) and DScript.Quest.QuestChange was never called - DTrigQVar
+// watchers never saw the change. Both tests failed before the fix.
 
 class T124Watcher {
 	calls = null

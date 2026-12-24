@@ -34,9 +34,9 @@ A task is **done** only when it has (a) a fix, (b) a dstest test that fails with
 
 | # | Item | Tasks |
 |---|---|---|
-| 1.1 | ~~Fix the open core P1s, test-first~~ — T-120, T-28, T-29 fixed 2026-12-23 (pending DromEd). Next core defect: T-124 (`SetQVar` blob fallthrough) | T-124 |
+| 1.1 | ~~Fix the open core P1s, test-first~~ — T-120, T-28, T-29 fixed 2026-12-23 (pending DromEd). T-124 (`SetQVar` blob fallthrough) fixed 2026-12-24 (`3daabfa`, pending DromEd) | T-124 |
 | 1.2 | **One tokenizer that keeps empty fields.** `split()` dropping empty tokens caused T-20, T-29, T-104, T-117. Replace the ad-hoc `split` + index fix-ups in the operator parsers with one helper and test it | T-104, T-117 (+ guards T-20/T-29 regressions) |
-| 1.3 | **Stop mutating `_script`.** `RepeatForCopies`, `DTrigger` and `DHub` rewrite `_script` and must restore it; a missed restore corrupts every later parameter lookup. Pass the effective name explicitly instead | T-91, T-102, T-112, **T-121, T-122** (copies leave `_script` stale — failing tests in `tools/dstest/known_bugs/`) |
+| 1.3 | **Stop mutating `_script`.** `RepeatForCopies`, `DTrigger` and `DHub` rewrite `_script` and must restore it; a missed restore corrupts every later parameter lookup. Pass the effective name explicitly instead | T-91, T-112. ~~T-102, T-121, T-122~~ fixed 2026-12-24 (`010a7a1`), ~~T-130, T-131, T-133~~ (`d1145a1`), ~~T-134~~ (`5121bb5`), all pending DromEd: `RepeatForCopies` and `DHub.OnMessage` restore on every exit, DTrigger's T handlers and T-side Count/Capacitor serve base and copies. Left: throw-path restores at the hand-juggled DTrigger sites (T-91), per-mid-frame T re-register (T-112) |
 | 1.4 | **Coverage of the universal parameters.** dstest cases for `Count`, `Capacitor`(+`Falloff`), `Delay`, `Repeat`, `ExclusiveDelay`, `FailChance`, `Condition`, `ExclusiveMessage`, `Copies` — On and Off paths, and across `World.Reload()` | ~~Done~~ 2026-12-23: 94 tests in `tests/test_dscript_params*.nut`; found T-121, T-122, T-123 (stop message for `Repeat=-1` can be swallowed — design decision). Not covered yet: per-frame `Delay=nF`, `DTrigger`'s T-namespace |
 | 1.5 | **DromEd verification of the core fix wave.** Walk the core rows of `CHANGES_AND_VERIFICATION.md`, scripted through the MCP bridge where possible; flip `☑ pending DromEd` to verified. Start with the four ⚠ commits in `review/ROLLOUT-2026-08-05.md` | All core `☑` rows verified or reopened |
 
@@ -49,7 +49,7 @@ Measure first; optimise only what the numbers name.
 
 | # | Item |
 |---|---|
-| 2.1 | **Benchmark harness.** A dstest bench mode: N messages through `DBaseTrap` / `DRelayTrap` with typical Design Notes, reporting wall time under `sq` plus call counts of `userparams()`, `DGetParam`, `DCheckString` per message. Commit the baseline — **done**, see `tools/dstest/BENCH.md` (top finding: `DPrint` resolves its Debug flag via `userparams()` 4–5× per message even with debug off) |
+| 2.1 | **Benchmark harness.** A dstest bench mode: N messages through `DBaseTrap` / `DRelayTrap` with typical Design Notes, reporting wall time under `sq` plus call counts of `userparams()`, `DGetParam`, `DCheckString` per message. Commit the baseline — **done**, see `tools/dstest/BENCH.md` (top finding: `DPrint` resolves its Debug flag via `userparams()` 4–5× per message even with debug off — fixed as T-142, `userparams`/msg 6→2) |
 | 2.2 | **Hot-path candidates**, in expected order of payoff: re-parsing the same parameter strings in `DCheckString` on every message (cache the parsed form per Design Note string); repeated `userparams()` calls in one dispatch (pass `DN` down — `DBaseFunction` already receives it); `DGetParam` lookups for parameters a Design Note does not contain; per-frame handler overhead in `DScriptHandler` |
 | 2.3 | **Confirm in-engine.** `sq` timing is a proxy; re-measure each accepted optimisation with `DPerformanceTest` in DromEd |
 
