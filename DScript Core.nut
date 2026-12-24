@@ -684,12 +684,19 @@ DScript <- {
 		}
 		
 		_call = function(instance, main){	// if called via DScript.tempstore, instance is the DScript table, so a second parameter is needed.
-			this.rawset("THIS", main)		// first: the bare self below resolves through THIS.
-			local keep = "_Ref" + self + "_"	// the caller's [|set|] slots were stored before this clear; CheckAndCompileExpression frees them.
+			this.rawset("THIS", main)
+			local keep = null				// the caller's [|set|] slots were stored before this clear; CheckAndCompileExpression frees them.
 			local doomed = []
-			foreach (key, entry in this)	// T-188: collect first - deleting while iterating skips entries.
-				if (key != "THIS" && !::startswith(key, keep))
+			foreach (key, entry in this){	// T-188: collect first - deleting while iterating skips entries.
+				if (key == "THIS")
+					continue
+				if (keep == null){			// lazily: DScript.CompileExpressions runs with the DScript table, which has no self
+					keep = false
+					try { keep = "_Ref" + main.self + "_" } catch (noself) {}
+				}
+				if (!keep || !::startswith(key, keep))
 					doomed.append(key)
+			}
 			foreach (key in doomed)
 				this.rawdelete(key)
 			return this
@@ -709,48 +716,48 @@ DScript <- {
 		str = str.tostring()
 		local data = [environment]								// this environment is not really necessary but might be useful in complex cases.
 		local refs = []											// [|set|] slots made by our operands, freed after the run (T-188)
-		local len = str.len(), start = 0, pos = 0, at
-		while (pos < len && (at = str.find("_", pos)) != null){
-			local opens = false
-			if (at + 1 < len){
-				switch (str[at + 1]){							// signed char, like DCheckString's own switch
-					case '[': case ']': case '&': case '*': case '@': case '$': case '\xA7': case '/':
-					case '>': case '^': case '+': case '?': case '{': case '}': case '<': case '#':
-						opens = true
+		local len = str.len(), start = 0, pos = 0, at, result
+		try {													// so a throwing operand frees its slots too
+			while (pos < len && (at = str.find("_", pos)) != null){
+				local opens = false
+				local after_paren = at > 0 && str[at - 1] == ')'
+				if (at + 1 < len && !after_paren){				// a (…)_ wrapper never opens: _(_$q_)_+1
+					switch (str[at + 1]){						// signed char, like DCheckString's own switch
+						case '[': case ']': case '&': case '*': case '@': case '$': case '\xA7': case '/':
+						case '>': case '^': case '+': case '?': case '{': case '}': case '<': case '#':
+							opens = true
+							break
+						case '-':
+							opens = at + 2 < len && str[at + 2] == '>'
+					}
+				}
+				if (!opens){
+					if (at == 0 || at == len - 1 || after_paren || str[at + 1] == '('){	// rule 2
+						data.append(str.slice(start, at))
+						start = at + 1
+					}
+					pos = at + 1
+					continue
+				}
+				local end = at
+				while ((end = str.find("_", end + 1)) != null && end + 1 < len){
+					local c = str[end + 1]
+					if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')))
 						break
-					case '-':
-						opens = at + 2 < len && str[at + 2] == '>'
 				}
-			}
-			if (!opens){
-				if (at == 0 || at == len - 1 || str[at + 1] == '(' || str[at - 1] == ')'){	// rule 2
-					data.append(str.slice(start, at))
-					start = at + 1
-				}
-				pos = at + 1
-				continue
-			}
-			local end = at
-			while ((end = str.find("_", end + 1)) != null && end + 1 < len){
-				local c = str[end + 1]
-				if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')))
+				data.append(str.slice(start, at))
+				local token = ::DBasics.DCheckString.call(environment, str.slice(at + 1, end == null ? len : end))
+				if (typeof token == "string" && ::startswith(token, "_Ref") && ::DScript._tempstore.rawin(token))
+					refs.append(token)
+				data.append(token)
+				if (end == null){
+					::DBasics.DPrint.call(environment, "WARNING: '_' operator: Missing closing _\nString was " + str, kDoPrint, ePrintTo.kMonolog)
+					start = len
 					break
+				}
+				start = pos = end + 1
 			}
-			data.append(str.slice(start, at))
-			local token = ::DBasics.DCheckString.call(environment, str.slice(at + 1, end == null ? len : end))
-			if (typeof token == "string" && ::startswith(token, "_Ref") && ::DScript._tempstore.rawin(token))
-				refs.append(token)
-			data.append(token)
-			if (end == null){
-				::DBasics.DPrint.call(environment, "WARNING: '_' operator: Missing closing _\nString was " + str, kDoPrint, ePrintTo.kMonolog)
-				start = len
-				break
-			}
-			start = pos = end + 1
-		}
-		data.append(str.slice(start))
-		local result
-		try {
+			data.append(str.slice(start))
 			result = ::DScript.CompileExpressions.acall(data)
 		}
 		catch (err){
