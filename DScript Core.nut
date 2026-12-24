@@ -1013,8 +1013,9 @@ Help 		= "Handles Parameter analysis. No ingame use."
 Help2		= "More detail"
 SubVersion 	= 0.72
 />
-//---------------------------------- 
-	
+//----------------------------------
+_dDebugFlags = null		// DPrint memo: effective script name -> [Script]Debug value. Created per instance on first use.
+
 	/*function _get(key){						// could be used to delegate to DScript without prefixing it, but performance wise nahh.
 		if (key == "self"){
 			return __getTable.self.call(this)	// used for self
@@ -1592,8 +1593,18 @@ SubVersion 	= 0.72
 	function DPrint(dbgMessage = null, DoPrint = null, mode = 3) 	// default mode = ePrintTo.kMonolog | ePrintTo.kUI)
 	{
 		if (!DoPrint){
-			// Enabled via user parameter?
-			mode = DGetParamRaw((("_script" in this)? _script : GetClassName())+"Debug", false)
+			// Enabled via user parameter? userparams() never changes for an instance (API reference: parsed once,
+			// cached), so the flag is memoised per effective name - _script covers copies and DTrigger's T namespace.
+			local key = ("_script" in this)? _script : GetClassName()
+			if (key != null && "_dDebugFlags" in this){				// a foreign `this` (DScript.DPrint delegate) has no memo slot
+				if (!_dDebugFlags)
+					_dDebugFlags = {}								// per instance: a class-level table default would be shared
+				if (!(key in _dDebugFlags))
+					_dDebugFlags[key] <- DGetParamRaw(key + "Debug", false)
+				mode = _dDebugFlags[key]
+			}
+			else
+				mode = DGetParamRaw(key + "Debug", false)
 		}
 		if (mode){	//*magic trick*
 			if (dbgMessage)
