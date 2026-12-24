@@ -18,7 +18,7 @@
 const DScriptVersion = 0.81 	// This is not a stable release!
 //
 // While many aspects got improved and added. They have been only minimally been tested.
-//  The DHub script should not work in this version.
+//  DHub was rewritten in this version (T-40) and is untested in DromEd.
 // --------------------------------------------------------------------------
 //
 // #NOTE: All Squirrel scripts get combined together so you can use these scripts in here via extends in other .nut files as well.
@@ -2951,53 +2951,56 @@ class DScriptHandler extends DRelayTrap
 }
 
 #########################################################
-class DHub extends DRelayTrap 
+class DHub extends DRelayTrap
 #########################################################
 {
 	/*
-	A powerful multi message script. Each incoming message can be completely handled differently. See it as multiple DRelayTraps in one object.
-	
-	Valuable Parameters.
-	TOn		= Message you want to send
-	Target	= where 			
-	Delay	=
-	// DelayMax				// Enables a random delay between Delay and DelayMax
-	ExclusiveDelay=1		// Abort future messages
-	Repeat=					// -1 until the message is received again.		
-	Count=					// How often the script will work. Receiving ResetCounter will reset this
-	Capacitor=				// Will only relay when the messages is received that number of times
-	CapacitorFalloff=		// Every s reduces the stored capacitor by 1
-	FailChance				// Chance to fail a relay. if negative it will affect Count even if the message is not sent
-	
-	Every Parameter can be set as default for every message with DHubParameterName or individually for every message (have obv. priority)
-	Design Note example:
-	DHubYourMessage		=	"TOn=RelayMessage;TDest=DestinationObject;Delay"
-	DHubTurnOn			=	"Relay=TurnOff;To=player;Delay=5;Repeat=3"
+	Multiple DRelayTraps in one object: every message gets its own action, an entry (T-40 rewrite).
+	DHub<Msg>="Param=Value;Param=Value"	the entry for <Msg>. "==" is an entry that uses only the defaults.
+	DHub<Msg>2="...", DHub<Msg>3=...		more entries for the same message, run in order. A gap ends the chain.
+	DHub<Param>=Value					default for every entry. DHubRelay is accepted as the TOn default.
+	DHub<Msg><Param>=Value				the same as Param=Value inside the entry string, and wins over it.
+	Parameters: TOn (old name Relay), Target, TDest, Delay, ExclusiveDelay, Repeat, Count, CountOnly, Capacitor,
+	CapacitorFalloff, FailChance, Condition, ExclusiveMessage, Debug, PostMessage, ToQVar.
+	An entry has no On/Off: it reacts to its message and relays TOn. A message named like a parameter
+	(Delay, Count, ...) cannot have an entry. DelayMax is not implemented. DHubCopies is invalid - use numbered entries.
+	ResetCount / <Msg>[n]ResetCount reset Counts. StopRepeat stops every infinite repeat,
+	<Msg>[n]StopRepeat stops that entry's repeat, finite or infinite, or its pending delay.
+	Example: DHubTurnOn="TOn=TurnOff;Target=player;Delay=5;Repeat=3"; DHubTurnOn2="TOn=[5]FireStim"
 	*/
 
-DefOn		= null
-DefOff		= null			// could be specified 
+_hub = null		// entry name -> {Param = Value} parsed from its string. Built per instance by ConstructParameters.
 
-// Allowed default parameters
-static DHubParameters = ["DHubTOn","DHubTarget","DHubTDest","DHubCount","DHubCapacitor","DHubCapacitorFalloff","DHubFailChance","DHubDelay","DHubDelayMax","DHubRepeat","DHubExclusiveDelay","DHubDebug","DHubCondition","DHubExclusiveMessage"]
+// Parameter names: DHub<Name> is always a default, never an entry; <entry><Name> is a parameter of that entry.
+static DHubParams = ["On", "Off", "TOn", "TOff", "Relay", "Target", "TDest", "OnTarget", "OffTarget", "OnTDest", "OffTDest",
+	"Count", "CountOnly", "Capacitor", "OnCapacitor", "OffCapacitor", "CapacitorFalloff", "OnCapacitorFalloff", "OffCapacitorFalloff",
+	"FailChance", "Delay", "DelayMax", "Repeat", "ExclusiveDelay", "ExclusiveMessage", "Condition", "OnCondition", "OffCondition",
+	"Debug", "PostMessage", "ToQVar", "Copies"]
 
 	function DGetParamRaw(par, defaultValue = null, DN = null){
-		if(!DN){DN = userparams()}
+	/* An entry's parameter <entry><Param> resolves: top-level key, entry string, DHub<Param> default, defaultValue.
+		Nothing is written into userparams(). */
+		if (!DN){DN = userparams()}
+		if (_hub && (_script in _hub) && ::startswith(par, _script)){
+			if ((par in DN) && !(par in _hub))
+				return DN[par]
+			local key = par.slice(_script.len())
+			if (key in _hub[_script])
+				return _hub[_script][key]
+			par = GetClassName() + key
+			if (key == "TOn" && !(par in DN))
+				par = GetClassName() + "Relay"						// manual 0.71: DHubRelay as the TOn default
+		}
 		if (par in DN)
 			return DN[par]
-		if (par.find(_script) == kGetFirstChar){				// default value.
-			par = GetClassName() + par.slice(_script.len())
-			if (par in DN)
-				return DN[par]
-		}
 		return defaultValue
 	}
-	
+
 	function DGetParam(par, defaultValue = null, DN = null, returnInArray = false){
 		return DCheckString(DGetParamRaw(par, defaultValue, DN), returnInArray)
 	}
 
-	function DIsKeyless(DN, name = null){	// P-3 opt-out: a DHub<Msg> entry falls back to the DHub... keys above, and DefOn changes per message.
+	function DIsKeyless(DN, name = null){	// P-3 opt-out: an entry's parameters live in _hub, not in the Design Note.
 		return false
 	}
 
@@ -3006,159 +3009,184 @@ static DHubParameters = ["DHubTOn","DHubTarget","DHubTDest","DHubCount","DHubCap
 		return DCheckString(::DScript.DGetStringParamRaw(param, defaultValue, str, separators), returnInArray)
 	}
 
-	constructor(){ 							// Initializing Script Data
-		base.constructor()					// Count/Capacitor bootstrap + DScriptHandler creation (was missing).
-		local DN  	= base.userparams()
-		local addDN	= {}
-		_script 	= GetClassName()
-		foreach (entry, StringDN in DN)		// Checks each Key,Value pair in the DesignNote and if they are a DHub Statement.
-		{
-			if (startswith(entry, _script))	// TODO no general Count or Capacitor
-			{
-				// For every subDN create a real DN entry
-				if (typeof StringDN != "string" || StringDN.find("=") == null)	// no string or no = present, skip
-					continue
-				local ar = ::DScript.SplitAny(StringDN, "=;")		// T-94: split() takes one literal separator, not a set.
-				if (ar.len() % 2)					// odd token count: a key without =value, or an empty field (split() drops empty tokens).
-					DPrint("WARNING: DHub entry '" + entry + "' has a malformed sub-DesignNote: " + StringDN, kDoPrint, ePrintTo.kMonolog)
-				for (local i = 0; i + 1 < ar.len(); i+=2){
-						ar[i] = ::strip(ar[i])
-					local val = ::strip(ar[i+1])
-					
-					// Int or float?
-					if (::DScript._IntExp.match(val))
-						val = val.tointeger()
-					else if (::DScript._FloatExp.match(val))
-						val = val.tofloat()
-					if (ar[i] == "Relay")					// Old Version compatibility :/
-						ar[i] = "TOn"
-					addDN[entry + ar[i]] <- val
-				}
-				// String is not needed anymore but has to be kept for validation of a message.
-				DN[entry] = null
-				// Count and Capacitor is set in Editor only
-				if (!IsEditor()){continue}
-				if (base.DGetParam(entry + "Count", base.DGetParam(_script + "Count", FALSE, DN), addDN))
-					SetData(entry + "Counter", 0)
-				else 
-					ClearData(entry+"Counter")
-		
-				// Does entry use Capacitor?
-				if (base.DGetParam(entry + "Capacitor", base.DGetParam(_script + "Capacitor", FALSE, DN), addDN) > 1)
-					SetData(entry+"Capacitor", 0)			
-				else 
-					ClearData(entry+"Capacitor")
-
-				// Does entry use On/OffCapacitor?
-				if (base.DGetParam(entry + "OnCapacitor", base.DGetParam(_script + "OnCapacitor", 1, DN), addDN) > 1)
-					SetData(entry+"OnCapacitor", 0)
-				else
-					ClearData(entry+"OnCapacitor")
-				if (base.DGetParam(entry + "OffCapacitor", base.DGetParam(_script + "OffCapacitor", 1, DN), addDN) > 1)
-					SetData(entry+"OffCapacitor", 0)
-				else
-					ClearData(entry+"OffCapacitor")	
-			}
-		}
-		foreach (entry, val in addDN)
-			DN[entry] <- val
-		// DumpTable(userparams())
-	}
 	##############
-	
-	function OnBeginScript(){
-		// Check if a PerFrame action is active and reregister it in the ::DHandler
-		foreach(entry, val in userparams()){
-			if (!val && IsDataSet(entry + "InfRepeat")){ 					// easy Precheck. DHubMessage <- null in constructor
-				local data = GetData(entry + "InfRepeat")
-				// Negative or positive LinkID was stored,
-				if (typeof data == "string"){
-					_script = entry
-					if (data[kGetFirstChar] == 'F'){
-						local delay = DGetParam(entry + "Delay")			// Delay is sent and is #Frames
-						delay = delay.slice(0, delay.find("F")).tointeger()
-						::DHandler.PerFrame_ReRegister(this, delay)
-					}
-					else
-						::DHandler.PerMidFrame_ReRegister(this)				// Is every frame.
+
+	function ConstructParameters(keepExisting = false){
+	/* Replaces DBaseTrap's: builds the entry registry, then each entry's Count/Capacitor slots
+		(in game the persisted values are kept, T-37). No slots for the class name, no Copies pass. */
+		DBuildEntries()
+		foreach (entry, sub in _hub){
+			_script = entry
+			ConstructSlots(keepExisting)
+		}
+		_script = GetClassName()
+	}
+
+	function DBuildEntries(){
+		local cname	 = GetClassName()
+		local DN	 = userparams()
+		local editor = ::IsEditor()
+		local found	 = {}
+		_hub = {}
+		foreach (key, val in DN){				// DHub<Msg>="...=...", <Msg> not a parameter name
+			if (typeof val == "string" && val.find("=") != null && ::startswith(key, cname) && DHubParams.find(key.slice(cname.len())) == null)
+				found[key] <- val
+		}
+		foreach (key, val in found){			// <entry><Param> is that entry's parameter, even when its value looks like an entry (DHubBarCondition="1==2")
+			foreach (p in DHubParams){
+				if (::endswith(key, p) && (key.slice(0, -p.len()) in found)){
+					if (editor)
+						DPrint("WARNING: " + key + " is read as parameter " + p + " of " + key.slice(0, -p.len()) + ", not as an entry.", kDoPrint, ePrintTo.kMonolog)
+					val = null
+					break
 				}
 			}
+			if (val != null)
+				_hub[key] <- val
 		}
+		foreach (entry, str in _hub)
+			_hub[entry] = DParseEntry(entry, str, DN, editor)
+		if (editor && (cname + "Copies") in DN)
+			DPrint("ERROR: " + cname + "Copies is invalid. Use numbered entries: " + cname + "<Message>2=...", kDoPrint, ePrintTo.kMonolog | ePrintTo.kUI | ePrintTo.kLog)
+	}
+
+	function DParseEntry(entry, str, DN, editor){
+	/* "TOn=A;Condition=_x == 2" -> {TOn = "A", Condition = "_x == 2"}: split at ';', then at the first '='. */
+		local sub = {}
+		foreach (field in ::split(str, ";")){
+			local eq  = field.find("=")
+			local key = ::strip(eq == null ? field : field.slice(0, eq))
+			if (eq == null){
+				if (editor && key != "")
+					DPrint("WARNING: " + entry + ": '" + key + "' has no value, ignored.", kDoPrint, ePrintTo.kMonolog)
+				continue
+			}
+			if (key == "")								// "==": an entry with only the defaults
+				continue
+			if (key == "Relay")							// old name
+				key = "TOn"
+			local val = ::strip(field.slice(eq + 1))
+			if (val == ""){								// T-196: kept as "", an empty condition blocks
+				if (editor)
+					DPrint("ERROR: " + entry + ": " + key + " is empty. Write a value, [null], or remove it.", kDoPrint, ePrintTo.kMonolog | ePrintTo.kUI | ePrintTo.kLog)
+			}
+			else if (::DScript._IntExp.match(val))
+				val = val.tointeger()
+			else if (::DScript._FloatExp.match(val))
+				val = val.tofloat()
+			if (editor && ((entry + key) in DN) && !((entry + key) in _hub))
+				DPrint("WARNING: " + entry + key + " and " + key + " in " + entry + " are both set, " + entry + key + " wins.", kDoPrint, ePrintTo.kMonolog)
+			sub[key] <- val
+		}
+		return sub
+	}
+
+	##############
+
+	function OnBeginScript(){
+		foreach (entry, sub in _hub){						// re-register per-frame repeats after a load, as DBaseTrap.OnBeginScript
+			if (!IsDataSet(entry + "InfRepeat"))
+				continue
+			local data = GetData(entry + "InfRepeat")
+			if (typeof data != "string")
+				continue
+			_script = entry
+			if (data.find("F") == 0 || data.find("F") == 1){	// "F<key>" (legacy) or "<action>F<key>" (T-70)
+				local delay = DGetParam(entry + "Delay")
+				::DHandler.PerFrame_ReRegister(this, delay.slice(0, delay.find("F")).tointeger())
+			}
+			else
+				::DHandler.PerMidFrame_ReRegister(this)
+		}
+		_script = GetClassName()
 		OnMessage()
 	}
 
 	function OnTimer(){
-		local msgn = message().name
-		if (::endswith(msgn, "Falloff") || ::endswith(msgn, "Delayed")) {
-			_script = msgn.slice(0, -7)										// Both words have 7 characters.
-			if (_script in userparams()){
-				base.OnTimer()
-			}
-		}
-		OnMessage()	// if it should react to Timer.
-	}
-
-	["On" + kResetCountMsg] = function(){
-		// general message loop through all possible.
-		foreach (k, v in userparams()) {
-			if (!v && IsDataSet(k + "Counter")){							// Precheck. DHubMessage <- null in constructor
-				SetData(k + "Counter",0)
+		local name = message().name
+		if (::endswith(name, "Falloff") || ::endswith(name, "Delayed")){
+			local entry = name.slice(0, -7)					// both words have 7 characters
+			if (entry in _hub){
+				_script = entry
+				try
+					base.OnTimer()							// DBaseTrap: delayed action or capacitor falloff of _script
+				catch (err){
+					_script = GetClassName()
+					throw err
+				}
+				_script = GetClassName()
+				return										// an internal timer is no Timer message for the entries
 			}
 		}
 		OnMessage()
 	}
 
+	["On" + kResetCountMsg] = function(){					// replaces DBaseTrap's copy pass
+		OnMessage()
+	}
+
+	function DControlEntries(prefix){
+	/* Entries a control message <prefix>ResetCount / <prefix>StopRepeat addresses: every entry for "", else DHub<prefix>. */
+		local names = []
+		if (prefix == ""){
+			foreach (entry, sub in _hub)
+				names.append(entry)
+		}
+		else if ((GetClassName() + prefix) in _hub)
+			names.append(GetClassName() + prefix)
+		return names
+	}
+
 	function OnMessage(){
-		// Similar to the base functions in the first part.
-		local msg 		 = message().message
-		local classname  = GetClassName()
-#		|-- Special control messages --|
-		if (::endswith(msg, kResetCountMsg)){
-			_script = classname + msg.slice(0, - kResetCountMsg.len())
-			if (IsDataSet(_script + "Counter"))		// just to be save it is set
-				SetData(_script + "Counter", 0)
-		} else if (::endswith(msg, "StopRepeat")){
-			local sub_script 		= msg.slice(0, -10)		// StopRepeat 10 characters
-			// Is specific reset? or stop?
-			if (sub_script != ""){											
-				_script = classname + sub_script
-				if (IsDataSet(_script + "DelayTimer")){
-					KillTimer(ClearData(_script + "DelayTimer"))
-					ClearData(_script + "InfRepeat")					// if it was set will be cleared, else no harm.
-				}
-			} else {
-				// general message loop through all
-				foreach (k, v in userparams()) {
-					if (::startswith(k, classname) && DHubParameters.find(k) == null){		// find() returns null for not-found; null < 0 would throw
-						if (IsDataSet(k + "InfRepeat")){
-							KillTimer(ClearData( k+ "DelayTimer"))
-							ClearData(k + "InfRepeat")
-						}
-					}
+		local bmsg	= message()
+		local msg	= bmsg.message
+		local cname	= GetClassName()
+		local DN	= userparams()
+		try {
+#			|-- Control messages: [<Msg>[n]]ResetCount, [<Msg>[n]]StopRepeat --|
+			if (::endswith(msg, kResetCountMsg)){
+				foreach (entry in DControlEntries(msg.slice(0, -kResetCountMsg.len()))){
+					if (IsDataSet(entry + "Counter"))
+						SetData(entry + "Counter", 0)
 				}
 			}
+			else if (::endswith(msg, "StopRepeat")){
+				local prefix = msg.slice(0, -10)				// StopRepeat has 10 characters
+				foreach (entry in DControlEntries(prefix)){
+					_script = entry
+					DStopInfRepeat(DN)							// infinite repeat: timer or per-frame registration
+					if (prefix != "" && IsDataSet(entry + "DelayTimer"))
+						KillTimer(ClearData(entry + "DelayTimer"))	// <Msg>StopRepeat also ends a finite repeat or a pending delay
+				}
+			}
+#			|-- Entries: DHub<Msg>, DHub<Msg>2, ... --|
+			local entry = cname + msg
+			local n		= 1
+			SourceObj	= bmsg._dFROM
+			while (entry in _hub){
+				_script = entry
+				if (DPrint()) DPrint("Stage 1 - Entry " + entry + " received " + msg + " from " + SourceObj)
+				if (DCheckCondition(DGetParamRaw(entry + "Condition", true, DN))){
+					if (DCheckParameters(DN, kScriptTurnOn))
+						DoOn(DN)
+				}
+				else
+					DPrint("Stage 2X - Condition parameter evaluated to false")
+				if (DCheckCondition(DGetParamRaw(entry + "ExclusiveMessage", false, DN))){
+					BlockMessage()
+					DPrint("ExclusiveMessage: Message has been blocked.")
+					break
+				}
+				n++
+				entry = cname + msg + n
+			}
 		}
-# 		|-- SetUp	- No special message --|
-		if ((classname + msg) in userparams()){
-			local sub_script = classname + msg
-			local curCopy 	 = 1
-			local baseDN	 = userparams()
-			DefOn			 = msg
-			_script			 = sub_script
-			do{
-				DBaseFunction(baseDN)
-				
-				curCopy++
-				_script = sub_script + curCopy
-			} while(_script in baseDN && ~message().flags & 2)	// if message got blocked via ExclusiveMessage stop.
+		catch (err){
+			_script = cname									// T-91
+			throw err
 		}
-		_script = classname		// T-102: every branch above points _script at a sub-script; OnBeginScript and OnTimer end here too.
+		_script = cname
 	}
-	
-	/* function DoOn(DN){
-		// DRelayTrap.DoOn will do the actions.
-		base.DoOn(DN)
-	}*/	
 }
 ############# END of DHUB ###################
 
