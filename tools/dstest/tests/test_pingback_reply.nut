@@ -39,8 +39,8 @@ DTest("T-186: '\\' reply with an object set adds the set", function () {
 })
 
 DTest("T-186: a lone '\\' adds nothing", function () {
-	local r = Chain("\\")
-	AssertEq(r[1], "")
+	Chain("\\")
+	AssertEq(::gOut.len(), 0, "no \"\" entry (Join hides it)")
 })
 
 DTest("T-186: a '\\' reply outside a // chain does not throw", function () {

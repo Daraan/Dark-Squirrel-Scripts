@@ -70,3 +70,11 @@ DTest("T-195: a copy without a Name of its own is not filtered", function () {
 	World.Pump()
 	AssertEq(Caught(), "TurnOn,Copy2On")
 })
+
+DTest("T-195: a base without Condition does not stop its copies (review F-2)", function () {
+	Quest.Set("t195_nocond", 0)
+	Rig("DTrigQVarCopies=2;DTrigQVarName=t195_nocond;DTrigQVar2Name=t195_nocond;DTrigQVar2Condition=\"_NEW > 0\";DTrigQVar2TOn=Copy2On")
+	Quest.Set("t195_nocond", 1)
+	World.Pump()
+	AssertEq(Caught(), "Copy2On", "bug: the missing Condition returned before the copy pass")
+})
