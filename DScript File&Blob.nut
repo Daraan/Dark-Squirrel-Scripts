@@ -473,13 +473,23 @@ static _openCache = {}	// full path -> {len, data, str, nul}: what open() has re
 		}
 		local n     = f.len()
 		if (n == 0){					// readblob(0) throws "no data left to read"
+			if (name in _openCache)
+				delete _openCache[name]		// else a same-length refill would be served stale
 			f.close()
 			return dblob("")
 		}
 		local entry = (name in _openCache)? _openCache[name] : null
 		local reuse = entry != null && entry.len == n
 		if (!reuse){
-			entry = {len = n, data = f.readblob(n), str = null, nul = null}
+			local data = null
+			try
+				data = f.readblob(n)
+			catch (e){
+				f.close()
+				error(filename + " could not be read: " + e)
+				return null
+			}
+			entry = {len = n, data = data, str = null, nul = null}
 			_openCache[name] <- entry
 		}
 		f.close()
