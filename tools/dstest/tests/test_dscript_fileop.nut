@@ -74,3 +74,52 @@ DTest("'>' on an empty file gives null, not a script error", function () {
 	AssertEq(s.DCheckString(">strings/>" + f + ">Name"), null)
 	AssertEq(s.DCheckString(">strings/>" + f + ">Name"), null, "repeat")
 })
+
+local function UICount(needle) {
+	local n = 0
+	foreach (t in World.TraceCalls("DarkUI", "TextMessage"))
+		if (t[0].find(needle) != null) n++
+	return n
+}
+
+DTest("'>' an out-of-range #offset resolves as absent and warns", function () {
+	local s = Rig(), f = Put("off.txt", TEXT)
+	local before = UICount("past the end")
+	AssertEq(s.DCheckString(">strings/>" + f + ">Name>#9999"), null)
+	AssertEq(UICount("past the end"), before + 1, "one warning per evaluation")
+	AssertEq(s.DCheckString(">strings/>" + f + ">Name>#9999"), null, "repeat, from the file cache")
+	AssertEq(UICount("past the end"), before + 2)
+	AssertEq(s.DCheckString(">strings/>" + f + ">Name>#0"), "Daraan", "an in-range offset does not warn")
+	AssertEq(UICount("past the end"), before + 2)
+})
+
+DTest("'>' caches the resolved path per file name (T-155)", function () {
+	local s = Rig(), f = Put("loc.txt", TEXT)
+	AssertEq(s.DCheckString(">strings/>" + f + ">Name"), "Daraan")
+	local dir = ::gMockFileDir
+	::gMockFileDir = null                     // FindFileInPath now fails for every name
+	try {
+		AssertEq(s.DCheckString(">strings/>" + f + ">Name"), "Daraan", "served from the cached path")
+		AssertEq(s.DCheckString(">strings/>never_seen.txt>Name"), null, "an unseen name still needs the path search")
+	} catch (e) { ::gMockFileDir = dir; throw e }
+	::gMockFileDir = dir
+})
+
+DTest("'>' a missing file is not cached: it is found once it exists (T-155)", function () {
+	local s = Rig(), name = "late.txt"
+	try ::remove(::gMockFileDir + name) catch (e) {}
+	AssertEq(s.DCheckString(">strings/>" + name + ">Name"), null)
+	Put(name, TEXT)
+	AssertEq(s.DCheckString(">strings/>" + name + ">Name"), "Daraan")
+})
+
+DTest("'>' a cached path whose file vanished gives null, then heals (T-155 null guard)", function () {
+	local s = Rig(), f = Put("gone.txt", TEXT)
+	AssertEq(s.DCheckString(">strings/>" + f + ">Name"), "Daraan")
+	::remove(::gMockFileDir + f)
+	AssertEq(s.DCheckString(">strings/>" + f + ">Name"), null, "no script error on the dead path")
+	AssertEq(s.DCheckString(">strings/>" + f + ">Name>Intro"), null, "offset-key form: guard is before ofile.find")
+	AssertFalse(f in ::DScript._FileLocCache, "the dead path was evicted")
+	Put(f, TEXT)
+	AssertEq(s.DCheckString(">strings/>" + f + ">Name"), "Daraan", "found again after recreation")
+})
