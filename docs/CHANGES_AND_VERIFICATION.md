@@ -392,6 +392,8 @@ before the change; with `DRelayTrapDebug` removed (plus `script_reload`) nothing
 **Old:** the same output — this is a speed change; a difference in the trace is the regression to
 look for. *Assumes* `userparams()` is cached per instance as the API reference says. If a DN edit
 in DromEd showed up without `script_reload` before this change, it no longer does for `Debug`.
+The same goes for writing `userparams()["<Script>Debug"] <- 1` from the MCP bridge: after the
+first stage print it has no effect unless you also run `inst._dDebugFlags = null`.
 
 ---
 
@@ -750,6 +752,13 @@ Write the blob from the MCP bridge (`d.call("eval", 'DScript.SetQVar("blobvar", 
 or from any test script.
 **Pass:** B receives a TurnOn; `Quest.BinExists("blobvar")` is true and `Quest.Exists("blobvar")`
 is false. **Old:** no TurnOn, and a plain QVar `blobvar` existed next to the bin.
+
+**First write of a new blob.** Run the write once more under a name that has never been set
+(`"blobnew"`, after checking `Quest.BinExists("blobnew")` is false). `SetQVar` first reads the
+old value through `GetQVar` → `Quest.BinGet`, without a `BinExists` check. The API reference
+says `BinGet` returns null when no data exists. **Pass:** no script error in `monolog.txt`, and
+the bin exists afterwards. A script error here means the reference is wrong: guard that
+`BinGet` with `BinExists`.
 
 ---
 
@@ -1188,9 +1197,12 @@ Same `strings/test.txt` (`Key "v"`) and `DRelayTrap` as 13.1.
 **Old:** the same values — this is a speed change (one engine path search per evaluation saved).
 Step 2 would not reach the guard before, because the path was searched every time.
 
-**T-140 offset warning.** `>strings/>test.txt>Key>#9999`: absent as in 13.1, plus a
-"Warning: Offset #9999 is past the end of file test.txt" line on screen and in the monolog for
-every evaluation. `#0` must not warn.
+**T-140 offset warning** (`42a6eb8`, monolog-only and `>=` since `0927344`).
+`>strings/>test.txt>Key>#9999`: absent as in 13.1, plus a "Warning: Offset #9999 is at or past
+the end of file test.txt" line in `monolog.txt` for every evaluation, and **no** text on screen.
+`#<file length in bytes>` warns too; `#0` must not warn. `>strings/>test.txt>Key>NoSuchKey`
+reads from 0 and prints "Offset NoSuchKey not found …" to the monolog only (it used to be on
+screen as well).
 
 ---
 
