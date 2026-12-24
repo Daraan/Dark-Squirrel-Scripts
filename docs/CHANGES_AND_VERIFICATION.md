@@ -525,7 +525,9 @@ DHitScanTrapTOn=TurnOn;DHitScanTrapTarget=<objB>
 ```
 
 **Pass:** on a hit, the TurnOn arrives at B after 3 seconds and repeats twice more. Add
-`DHitScanTrapTCapacitorFalloff=2` and confirm the falloff timer fires under the `T` name.
+`DHitScanTrapTCapacitor=3;DHitScanTrapTCapacitorFalloff=2` and confirm the falloff timer fires under
+the `T` name (with `DHitScanTrapTDebug=1`, the T capacitor count drops back between hits). This
+needed the T-134 fix (§12.6): before it, no T capacitor was ever charged.
 **Old:** nothing arrived at all — the delayed branch was scheduled under a name no handler matched.
 
 **Save/load during a pending `TDelay`:** the delayed chain must survive (the new `OnBeginScript`
@@ -1072,9 +1074,114 @@ every later parameter lookup on that instance was wrong.
 **Pass:** the exception surfaces, and the *next* message on that object still resolves parameters
 under the base name. **Old:** the object stayed poisoned until reload.
 
+**`DTrigger` T side (`b3a0007`):** on the §5.4 `DHitScanTrap` add
+`DHitScanTrapTCondition=_nothere.foo` and send `Test` twice (player in view). **Pass:** both `Test`s log the same
+error (`the index 'foo' does not exist`) — the trap still reads its own parameters. **Old:** only
+the first logged it; afterwards the trap was stuck in T mode, read `DHitScanTrapTOn` as its On list
+and ignored `Test` until reload.
+
 **Design rule that still stands:** any new code that mutates `_script` by hand must restore it on
 every exit path, including error paths. T-91 was hardened at the known sites, not eliminated as a
 class of bug.
+
+### 12.4 `_script` restored after a copy returns early (T-121, T-122 — `010a7a1`)
+
+*Was:* `RepeatForCopies` put `_script` back on the base name only when the callee threw. A copy
+pass that *returned* early — `ExclusiveMessage` in `DBaseFunction`, the `Delay` and
+`CapacitorFalloff` branches of `OnTimer` — left it on the copy name. Now it is restored after the
+callee returns, too. dstest: `tools/dstest/tests/test_copies_stale_script.nut`.
+
+Setup for both recipes: a `DRelayTrap` marker A, `ControlDevice`-linked to a light B; a button C
+`ControlDevice`-linked to A (sends `TurnOn`); a second `DRelayTrap` marker D with
+`DRelayTrapTOn=Foo`, `ControlDevice`-linked to A, and a button E linked to D (so E sends `Foo` to A).
+Copy 2 relays `TurnOff` to B, so each pass is visible on the light. Add `DRelayTrapDebug=1` to A to
+see the stages in the monolog.
+
+**T-122 — exclusive copy.** A's Design Note:
+
+```
+DRelayTrapCopies=2;DRelayTrap2On=Foo;DRelayTrap2TOn=TurnOff;DRelayTrap2ExclusiveMessage=1
+```
+
+**Run:** start game mode, frob C; press E; frob C again. **Pass:** B turns on (base pass), off
+(copy 2), on again. **Old:** B never reacted to C at all — the copy's
+`ExclusiveMessage` ran on `BeginScript` and left the base script dead from script start.
+
+Change `DRelayTrapCopies=2` to `DRelayTrapCopies=3` and add `DRelayTrap3On=Foo;DRelayTrap3TOn=TurnOn`:
+E still only turns B off —
+an exclusive copy stops the later copies, the same way a base `ExclusiveMessage` stops all copies.
+That is kept on purpose.
+
+**T-121 — copy timer.** A's Design Note:
+
+```
+DRelayTrapCopies=2;DRelayTrap2On=Foo;DRelayTrap2TOn=TurnOff;DRelayTrap2Delay=1
+```
+
+**Run:** frob C (B on), press E, wait more than 1 s (B goes off), frob C once. **Pass:** B turns
+on at that first frob. **Old:** the first `TurnOn` after the copy's timer was swallowed; only the
+second one worked. Repeat with `DRelayTrap2Capacitor=3;DRelayTrap2CapacitorFalloff=1` instead of
+the `Delay` (press E once, wait for the falloff tick, frob C): same pass criterion.
+
+### 12.5 `DTrigger` copies keep their T-side timing; script end clears every per-frame entry (T-131, T-133 — `d1145a1`)
+
+*Was:* a copy's T timers (`<Script>2TDelayed`) were matched by nobody, a copy's per-frame T repeat
+ran the script's own action and relayed the default `TurnOn`, and neither was re-registered after a
+load (T-131). At `EndScript` only the first per-frame registration was removed, and a `DTrigger`'s
+T-side ones never (T-133). dstest: `tools/dstest/tests/test_trigger_copy_timer.nut`.
+
+On a `DHitScanTrap` that hits the player (as in §5.4), light B as target:
+
+```
+DHitScanTrapOn=Test;DHitScanTrapFrom=[me];DHitScanTrapTo=player
+DHitScanTrapCopies=2;DHitScanTrap2On=Test2;DHitScanTrap2From=[me];DHitScanTrap2To=player
+DHitScanTrap2TDelay=2;DHitScanTrap2TRepeat=1;DHitScanTrap2TOn=TurnOn;DHitScanTrap2Target=<objB>
+```
+
+**T-131 delay — run:** send `Test2` (e.g. a button with `DRelayTrapTOn=Test2`). **Pass:** B turns
+on after 2 s, and gets a second `TurnOn` 2 s later (`TRepeat=1`). **Old:** nothing arrived.
+
+**T-131 per frame — run:** change `DHitScanTrap2TDelay=2` to `DHitScanTrap2TDelay=10F` and drop
+`TRepeat`; set `DHitScanTrap2TOn=TurnOff` and switch B on by hand first. Send `Test2`. **Pass:** B
+goes off (the copy's own `TOn`), and with `DHitScanTrapDebug=1` no `DoOn` stage lines repeat every
+10 frames. Save and reload while it runs: the relay keeps coming. **Old:** every 10 frames the
+script re-ran its hit scan under the name `DHitScanTrap2T` and relayed `TurnOn`; after a load the
+repeat stopped.
+
+**T-133 — run:** with the per-frame copy running, destroy the trap object in game mode (e.g. via the
+MCP bridge: `eval` `Object.Destroy(<trap id>)`). **Pass:** no monolog errors in the following frames. **Old:** the copy's
+(and any T-side) entry stayed in the handler and kept calling `FrameUpdate` on the ended script.
+
+### 12.6 `DTrigger` T-side `Count` / `Capacitor` (T-134 — `5121bb5`)
+
+*Was:* `TCount`, `TCapacitor`, `TOn/TOffCapacitor` were ignored on every `DTrigger`, base and copies,
+because their data slots were never created; `TCapacitorFalloff` therefore never ran. dstest:
+`tools/dstest/tests/test_trigger_tcounters.nut`. `script_reload` (or re-adding the script) is needed
+after changing these parameters, as for the plain `Count` / `Capacitor`.
+
+**Behaviour change for existing missions:** these keys used to do nothing and gate now. A Design
+Note that carries one of them by accident (copy-paste from a non-T parameter) behaves differently
+after the update; grep the mission's Design Notes for `TCount`, `TCapacitor`, `TOnCapacitor`,
+`TOffCapacitor` and `TCapacitorFalloff` on `DTrigger`-based scripts.
+
+On the §5.4 `DHitScanTrap`, without `TDelay`:
+
+```
+DHitScanTrapOn=Test;DHitScanTrapFrom=[me];DHitScanTrapTo=player
+DHitScanTrapTOn=TurnOn;DHitScanTrapTarget=<objB>;DHitScanTrapTCapacitor=2;DHitScanTrapTCount=1
+```
+
+**Run:** switch B off, send `Test` twice (player in view). **Pass:** B turns on at the second
+`Test` only (capacitor 2). Switch B off and send `Test` twice more: nothing (count 1 used up).
+Send `ResetCount` (e.g. a button with `DRelayTrapTOn=ResetCount` linked to the trap), then `Test`
+twice: B turns on again. **Old:** B turned on at the first `Test`
+and every later one.
+
+**Copies:** the same with `DHitScanTrapCopies=2`, `DHitScanTrap2On=Test2` and the parameters under
+`DHitScanTrap2…` (`DHitScanTrap2TCapacitor=2` etc.) — same pass criterion for `Test2`.
+
+**Falloff:** `DHitScanTrapTCapacitor=3;DHitScanTrapTCapacitorFalloff=1`: two `Test`s, wait > 1 s,
+one `Test` — B must stay off (one charge decayed); one more `Test` turns it on.
 
 ---
 
@@ -1207,6 +1314,7 @@ DHubDelay=1
 | `_entry` → `entry` (T-13) | `OnBeginScript` runs | Undefined variable |
 | `val` → `v` (T-14) | `OnResetCount` runs | Undefined variable |
 | `find(k) == null` in the StopRepeat scan | No throw | `null` in a relational compare throws |
+| `_script` restored at the end of `OnMessage` (T-102, `010a7a1`) | After the `DHubTurnOn` entry and after the delayed `DHubMyMessage` entry fired, the recipe still works on a second round; no monolog error | `_script` stayed on `DHubTurnOn2`. No visible symptom in the recipe above (the `DGetParamRaw` fallback masks it), so this row is a regression check only |
 
 ---
 
@@ -1243,7 +1351,8 @@ came out even. Verify against the `{` recipes rather than the census.
   dead `/* DImportObj */` comment block and needs no fix.
 - **`>` operator** — interior empty fields (`>>`) are still collapsed by `split()`.
 - **T-91 as a design property** — hardened at the known sites, but any new code mutating `_script`
-  must still restore it on every exit path.
+  must still restore it on every exit path. `RepeatForCopies` and `DHub.OnMessage` now restore on
+  every exit (section 12.4); the hand-juggled `DTrigger` sites still restore on normal paths only.
 - `DScript_ModdingTools.nut` has never had a line-by-line review (skipped mid-run in wave 2).
 - The undercover suite's *tracked* bugs are fixed, but the suite has no line-by-line review either.
 

@@ -38,8 +38,7 @@ yet, or the review found smaller problems than the ones below.
 
 | Script / feature | What happens |
 |---|---|
-| `DHub` | Non-functional, as the file header itself says. The undefined variables in its message loop were fixed, but the class also leaves `_script` mutated after its copy loop, has no `RepeatForCopies` support, and its `DGetParamRaw` name-mangling assumes `_script` always prefixes the parameter. It needs a rewrite (T-40), not point fixes. Don't use it. |
-| `Copies` with `ExclusiveMessage` on a copy (T-122) | The base script stops acting from script start: the copy's `ExclusiveMessage` returns before the script name is reset. Copies whose `Delay`/`CapacitorFalloff` timers fire also make the base script drop one message per timer (T-121). Avoid `Copies` together with those parameters for now. |
+| `DHub` | Non-functional, as the file header itself says. The undefined variables in its message loop and the `_script` it left mutated after its copy loop (T-102) were fixed, but the class has no `RepeatForCopies` support, and its `DGetParamRaw` name-mangling assumes `_script` always prefixes the parameter. It needs a rewrite (T-40), not point fixes. Don't use it. |
 | Stopping `Repeat=-1` (T-123) | The stopping message passes through `Count`, `Capacitor`, `FailChance` and `OffCondition` first; if one of them swallows it, the repeat runs forever. Keep those parameters off the stop side of an infinite repeat. |
 | Campaign-blob QVars (T-124) | `kCampaignBlob` writes fall through into `Quest.Set`, and `DTrigQVar` subscribers are not notified. |
 | `set dhelp` | Empty stub. So is the hello banner — it is gated behind a version higher than this one. |
@@ -91,6 +90,10 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | `DDumpModels` parameters (T-171) | Read without the script-name prefix. `DDumpModelsFirst` etc. now work; the bare names still do. Its `Screenshots` mode is still broken (T-173). |
 | `DHitScanTrap` ignore set (T-172) | `DHitScanTrapIgnoreSet` is now accepted next to the old `DHitScanTrapignore_set`. |
 | `DTrapDeleteQVar` / `DScript.DeleteQVar` | Every call threw: the QVar trigger registry (`DScript.Quest`) shadows the engine's `Quest` service inside the library, and `DeleteQVar` called it unqualified (T-120). |
+| `Copies` with `ExclusiveMessage`, `Delay` or `CapacitorFalloff` on a copy (T-121, T-122) | A copy's `ExclusiveMessage` silenced the base script from script start, and each copy `Delay`/`CapacitorFalloff` timer made the base script drop the next message. An exclusive copy still stops the *later* copies (copy 2 blocks copy 3), as a base `ExclusiveMessage` stops all copies. |
+| `Copies` of `DTrigger`-based scripts with T-side timing (T-131) | A copy's `TDelay` never fired, and its per-frame T repeat relayed the wrong message and was lost after a save/load. |
+| `DTrigger` T-side `Count` / `Capacitor` (T-134) | `TCount`, `TCapacitor`, `TOnCapacitor`, `TOffCapacitor` and `TCapacitorFalloff` on any `DTrigger`-based script (`DHitScanTrap`, `DObjectPanTo`, `DRenameItem`, …) were silently ignored, for the base script and its copies. **Behaviour change:** they gate now, so a mission whose Design Notes carry one of these keys (by accident or from copy-paste) behaves differently after the update — check such Design Notes. |
+| Per-frame registrations at script end (T-133) | When an object with a per-frame repeat was destroyed, only the first registration was removed; copies' and `DTrigger` T-side repeats kept running against the dead script. |
 | `DHudObject` / `DHudCompass` rotation | An earlier rewrite (`866bf63`) made `DHudObject` stop following the view. The original behaviour is the default again. `ExactRotation=1` (also for the `Offset` of `DObjectFaceTarget` / `DObjectPanTo`) combines rotations on several axes correctly. DromEd test: [`HUD_ROTATION.md`](HUD_ROTATION.md). |
 
 ## System Shock 2
