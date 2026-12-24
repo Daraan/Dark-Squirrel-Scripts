@@ -62,3 +62,11 @@ DTest("T-195: no Name and no TrapQVar does not throw", function () {
 	try Rig("DTrigQVarCondition=\"_NEW > 0\"") catch (e) err = e
 	AssertEq(err, null)
 })
+
+DTest("T-195: a copy without a Name of its own is not filtered", function () {
+	Quest.Set("t195_shared", 0)
+	Rig("DTrigQVarName=t195_shared;" + COPY)
+	Quest.Set("t195_shared", 1)
+	World.Pump()
+	AssertEq(Caught(), "TurnOn,Copy2On")
+})

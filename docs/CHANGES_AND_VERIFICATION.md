@@ -1242,7 +1242,9 @@ line, no exception, no relay. **Old:** an exception on every message.
 **`\` ping-back reply (T-186, `cfc2469`).** Object P with `DRelayTrap` and
 `OnDPingBack=\&ControlDevice`, `ControlDevice`-linked to B. A: `DRelayTrapTarget=//<P>`. **Run:**
 press the button. **Pass:** B turns on; P itself gets no `TurnOn`. **Old:** `TurnOn` went to the
-objects 92, 38, 67, … (the characters of the reply) and to P.
+objects 92, 38, 67, … (the characters of the reply) and to P. **Also check (needs DromEd):** A with
+`DRelayTrapTarget=//<B>` where B has no scripts — B must still turn on. The fix assumes `SendMessage`
+returns null, not 0, when no script replies.
 
 **Per-frame Off repeat (T-189, `f5f3866`).** A: `DRelayTrapDelay="1F"`. **Run:** send `TurnOff` —
 B is turned off every frame (turn it on with a second button: it goes off at once). Send `TurnOff`

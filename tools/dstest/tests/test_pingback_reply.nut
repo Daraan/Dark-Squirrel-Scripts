@@ -68,3 +68,15 @@ DTest("T-186: a plain DScript replier is added once", function () {
 	World.Pump()
 	AssertEq(Join(::gOut), replier.tostring())
 })
+
+// Relies on SendMessage returning null when no script replies (author's comment at the
+// '/' operator; the engine docs do not say). Needs DromEd.
+DTest("T-186: an object without scripts stays in the chain", function () {
+	local asker = World.NewObj("Marker")
+	local plain = World.NewObj("Marker")
+	World.AddScript(asker, "ChainProbe")
+	::gIn = "//" + plain
+	World.Send(0, asker, "Eval")
+	World.Pump()
+	AssertEq(Join(::gOut), plain.tostring())
+})
