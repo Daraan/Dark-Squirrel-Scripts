@@ -8,8 +8,11 @@ Branch `lane/expression-path`, based on `b00c449`. Source: the whole-file Core r
 | Commit | What |
 |---|---|
 | `2973513` | Core fix for all four rows + `tools/dstest/tests/test_dscript_expression.nut` |
-| `6c0024d` | `OPEN_TASKS.md` Group Q, `KNOWN_ISSUES.md` row, `CHANGES_AND_VERIFICATION.md` §12.4, manual paragraph via `tools/odt_docgen.py` + regenerated `DScript0.81.odt`, this file |
+| `6c0024d` | `KNOWN_ISSUES.md` row, DromEd recipe (now `CHANGES_AND_VERIFICATION.md` §12.7), manual paragraph via `tools/odt_docgen.py` + regenerated `DScript0.81.odt`, this file (also own Group Q rows, dropped again in `b6207ff`) |
 | `4fab4f9` | `_call` no longer needs `self` (it broke `DScript.CompileExpressions` from `File&Blob.nut`, which runs with the DScript table as `this`, a regression of `2973513`); a `)_` wrapper never opens an operand (`_(_$q_)_+1`); a throwing operand frees its `_Ref` slots too; 2 more tests (12) |
+| `b6207ff` | Lane's own Group Q rows removed: the coordinator added all Core-review rows on integration |
+| `13ee6c0` | Merge of `kepler/explore-current-project-state` (`1deb189`, with lanes A and B). Core merged without conflicts; doc conflicts kept both sides; the recipe became §12.7; `DScript0.81.odt` regenerated from the merged generator |
+| this commit | Status cells of T-180/T-181/T-185/T-188 in the integration's Group Q |
 
 Test-first: all 9 initial tests failed on `b00c449` (wrong arity, "expression expected",
 "cannot convert the string", 4 of 12 variables left behind). After the fix the full suite passes.
@@ -65,12 +68,12 @@ Behaviour changes against `b00c449`, untested in the field (none is used in any 
 
 | Layer | Result |
 |---|---|
-| dstest (WSL Ubuntu-24.04) | 15 files, all ok — 203 tests, incl. the 12 new |
-| dstest `bench.nut` | passes; the bench does not exercise `_` expressions, no numbers to compare |
-| sqtest | 0 failures (File&Blob untouched) |
-| Python `unittest` | 47 tests OK |
-| `check_files.py --base HEAD~1` | all files ok, brackets match |
-| DromEd | **not run** — recipe in `CHANGES_AND_VERIFICATION.md` §12.4 |
+| dstest (WSL Ubuntu-24.04) | lane alone: 15 files, 203 tests. After the merge with `1deb189`: 21 files, 261 tests, all ok |
+| dstest `bench.nut` | passes (lane alone); the bench does not exercise `_` expressions, no numbers to compare |
+| sqtest | 0 failures, before and after the merge |
+| Python `unittest` | OK, before and after the merge |
+| `check_files.py` | clean against each commit's parent, and the merge against `1deb189` |
+| DromEd | **not run** — recipe in `CHANGES_AND_VERIFICATION.md` §12.7 |
 
 H-1 is gone with the explicit loop; dstest and the engine's older Squirrel now run the same code.
 
@@ -81,8 +84,8 @@ H-1 is gone with the explicit loop; dstest and the engine's older Squirrel now r
   `return (` and throws "expression expected". Confirmed by a scratch dstest probe on this branch
   (no `_` involved, so the same on `b00c449`). Fix the doc example to `0`, or have the QVar traps
   run a leading-operator Operation through `DCheckString` first. Needs a row.
-- `DOC/squirrel_script/DScript0.81.odt` is a binary output. If another lane also regenerated it,
-  resolve a conflict by re-running `python tools/odt_docgen.py` on the merged `odt_docgen.py`.
+- `DOC/squirrel_script/DScript0.81.odt` is a binary output. It is already regenerated on the
+  merged generator here; on a later conflict, re-run `python tools/odt_docgen.py`.
 - Touched only the expression path in Core: `_tempstore._call`, `CheckAndCompileExpression`,
   `GetQVar`'s first line, the `QVAR` binding, `DCheckString` `case '_'`, and one line of
   `DCheckCondition`. Nothing in `RepeatForCopies`, `DTrigger`, `DHub`, `OnTimer`, `DPrint`,
