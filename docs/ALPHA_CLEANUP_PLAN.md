@@ -146,7 +146,7 @@ Only commented-out or provably-unreferenced code that is **not** tied to an open
 - :1598 — commented-out debug print in the DBaseTrap constructor
 - :2249–2255 — dead `CallbackExtern` branch ("Currently not used" per its own comment) incl. its two stray prints
 - :2260–2267 — commented-out `_get(key)` metamethod superseded by the Extern-delegate mechanism
-- :2343 — `ReRegisterWithKey` **after verifying** zero call sites (`grep -a` first); the live path is the inline logic at 1652–1665
+- ~~:2343 — `ReRegisterWithKey`~~ — deleted 2026-12-24 (T-198): no call site in any `.nut`
 - :2632 — `// DumpTable(userparams())` in the DHub constructor
 - :2724 — commented-out DoOn stub that only calls base
 - :2935, :2950 — commented-out `::DHandler.Extern.DQVarHandler.` prefixes above the live calls

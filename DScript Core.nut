@@ -2582,21 +2582,6 @@ class DScriptHandler extends DRelayTrap
 		return ::format("%d_%s",instance.self, ("_script" in instance)? instance._script : instance.GetClassName())
 	}
 
-	function ReRegisterWithKey(instance, key, data = null){
-		// Automatically chooses the correct ReRegister function, via the key.
-		switch (key[kGetFirstChar]){
-			case 'F': 
-				if (data == null){	// if it was omitted but we need one.
-					data = DGetParam((("_script" in instance)? instance._script : instance.GetClassName()) + "Delay")
-					data = data.slice(0, data.find("F")).tointeger()
-				}
-				return ::DHandler.PerFrame_ReRegister(this, data)
-			case 'M':
-				return ::DHandler.PerMidFrame_ReRegister(this)
-		}
-		return -1	// fail S_FAIL
-	}
-
 // |-- PerFrame_ Updates
 	function PerFrame_DeRegister(instance){	
 	/* Deregisters a _script from doing PerFrame Updates */
