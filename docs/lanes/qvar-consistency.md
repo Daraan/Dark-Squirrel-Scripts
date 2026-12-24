@@ -1,0 +1,82 @@
+# Lane J — QVar consistency
+
+Branch `lane/qvar-consistency`, from `kepler/explore-current-project-state` @ `3b188aa`.
+Source: [`review/wave3/core-2026-12-24.md`](../review/wave3/core-2026-12-24.md), T-182, T-183,
+T-184, T-187, T-192, T-200. Code commit `719677f`; test file
+`tools/dstest/tests/test_qvar_consistency.nut` (22 tests, all red before the fix except the three
+that guard unchanged behaviour).
+
+## T-187 — author decision 2026-12-24: A + C
+
+**A — readers.** `$name` (`DCheckString` case `$`) and bare names in `_…_` read the engine QVar
+first. That path is unchanged (one engine call). Only when the engine QVar is absent do they ask
+`DScript._GetQVarType` / `GetQVar`, which covers the handler slot (`qvar_<name>`),
+`SharedBinTable` and named bin tables. For `$` the order after that is unchanged: config var,
+`MissionConstants`, the `§` lookup. A string value is run through `DCheckString`, as the `§` lookup
+does.
+
+- `_tempstore._get`: the new fallback sits **after** the caller's locals and the root table, just
+  before the "unknown name becomes its own string" fallback. It runs for every unresolved
+  identifier and costs up to four engine calls, so names that resolve anyway (`VAL`, `Object`,
+  locals) do not pay for it. Precedence is therefore: `_tempstore` members, `self`, engine QVar,
+  caller locals, globals, other QVar tiers, the name as a string. A local or global with the same
+  name as a float QVar wins over it.
+- `_GetQVarType` now checks the engine QVar **first** (it was last). Without that `GetQVar` with
+  `[auto]` read a stale handler copy while `$name` read the engine, and C's cleanup never ran.
+  It also guards `::DHandler`: `$name` may be evaluated before the handler exists.
+
+**C — writers.** In `SetQVar`, when an engine QVar of that name exists:
+
+- integer: stored in the engine, as before;
+- float: rounded half away from zero (`(v < 0 ? v - 0.5 : v + 0.5).tointeger()`: 2.5 → 3,
+  −2.5 → −3, −0.4 → 0), stored in the engine, one `WARNING` line;
+- string, vector, table, array, blob, bool, null: **refused**, one `ERROR` line (monolog, log, UI),
+  nothing written, no `QuestChange`. Rationale: under A a copy in another tier is never read by
+  `$name`, so writing it would silently lose the value; deleting the engine QVar to retype it would
+  break `DTrigQVar` subscriptions and the engine's own QVar users. The author deletes the QVar first
+  if a change of kind is wanted.
+- The given `Type` does not matter: an explicit negative type (`-1`, `-2`) used to fork too; it is
+  replaced by `kQuestDataUnknown`, as the `[auto]` path already did. An explicit `0`/`1` is passed
+  to `Quest.Set` unchanged.
+- Every write that reaches the engine branch deletes a stale `qvar_<name>` handler slot (old saves
+  that hold both copies). A stale `SharedBinTable` entry from an explicit `Type=1`/`-2` fork is
+  **not** cleaned up: that costs a bin-table read per engine write. Readers never see it except
+  `§name`.
+
+Not changed: a float QVar that is not in the engine keeps being a float. `_DoQVarChecks` is now
+only reached when no engine QVar exists.
+
+## Other tickets
+
+- **T-182** `ePrintTo.kMonolog`. The first float written with `Type=1` to a new name threw.
+- **T-183** the `$` case now puts the `§` back before falling through (`str = "\xA7" + str`), so
+  `$foo.tbl` looks up `foo`, and the not-found warning names the whole QVar. The test uses the
+  `.table` form because A alone makes the plain `$foo` SharedBinTable case pass.
+- **T-184** `find("$", replace + 1)`, slices instead of `split`. All three forms work. `$qvar$` in a
+  `>` field still reads only `Quest.Get` (engine) — outside A's scope; a float QVar there gives 0.
+- **T-192** `<=`; the `kNonScalarMission` name is removed from `MissBinTables.names` in the same
+  branch. `DScriptHandler`'s mission-end purge handles an empty list.
+- **T-200** `BinExists` before `BinGetTable`. **No red against the stock mock** (it returns null);
+  the test wraps `::Quest` with a `BinGetTable` that throws on a missing name — a stand-in, the
+  engine behaviour is unknown.
+
+## Found on the way
+
+- `return DPrint(...)` inside a `DScript` library function is a tail call: the caller's frame is
+  gone when `DPrint` runs, and `_GetInstance` then lands on a frame without `self`
+  ("the index 'self' does not exist"). The new ERROR path calls `DPrint` and returns separately.
+  The same pattern exists, untouched, at `DeleteQVar`'s "No QVar name given" — not reproduced.
+
+## Verification
+
+| Layer | Result |
+|---|---|
+| dstest | 29 files ok (two halves of 14 + 15), `--load-only` ok |
+| sqtest | ALL TESTS PASSED |
+| Python | `python -m unittest discover -s tests -t .` OK |
+| check_files | all ok vs `HEAD` |
+| DromEd | **not run** — recipes in `CHANGES_AND_VERIFICATION.md` §12.9 |
+
+Open engine questions: whether `Quest.Set` keeps an existing QVar's mission/campaign kind when
+called with `kQuestDataUnknown` (the `[auto]` path has always done this); what `Quest.BinGetTable`
+does for a missing name (T-200).
