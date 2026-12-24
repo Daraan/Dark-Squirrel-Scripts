@@ -188,16 +188,26 @@ DTest("DHudCompass: basic and exact agree without spin and lean, for any Rotatio
 	SameRot(inst.GetRotation(), vector(0, 0, 90 - 70 - 4), "compass spin turns the other way: offset - heading - spin")
 })
 
-DTest("DHudCompass: exact undoes the camera as one rotation - differs from basic when leaning", function () {
-	Cam(10, 0, 40)
-	local r = Both("DHudCompass", vector(0, 0, 90))
-	MatClose(H.AnglesToMatrix(r[1]), Flat(Mul(RX(-10), Mul(RZ(-40), RZ(90)))), "exact = Rx(-b)*Rz(-h)*R(rot)")
-	MatClose(H.AnglesToMatrix(r[0]), Flat(Mul(RZ(50), RX(-10))), "basic = Euler <-10,0,50>")
-	// with the camera heading on the parent the world heading stays put, whatever the camera heading:
-	foreach (h in [0, 90, 222]) {
-		Cam(0, 45, h)
-		local world = H.MatMul(H.AnglesToMatrix(vector(0, 0, h)), H.AnglesToMatrix(Hud("DHudCompass", vector(0, 0, 90), null, true).GetRotation()))
-		MatClose(world, Flat(RZ(90)), "world orientation fixed at heading " + h)
+DTest("DHudCompass exact: world orientation fixed under a heading-only parent, also while leaning", function () {
+	// Independent of the formula: parent = Rz(camera heading) (the doc's assumption), world = parent * rel.
+	foreach (c in [vector(0, 45, 0), vector(0, 45, 90), vector(0, -30, 222), vector(10, 0, 40), vector(-15, 30, 300)])
+	foreach (rot in [vector(0, 0, 90), vector(20, 40, 90)]) {
+		Cam(c.x, c.y, c.z)
+		local world = H.MatMul(H.AnglesToMatrix(vector(0, 0, c.z)), H.AnglesToMatrix(Hud("DHudCompass", rot, null, true).GetRotation()))
+		MatClose(world, H.AnglesToMatrix(rot), "world fixed, cam " + Str(c) + " rot " + Str(rot))
+	}
+	Cam(10, 0, 40)                                  // basic still subtracts the bank (original code, T-162)
+	MatClose(H.AnglesToMatrix(Hud("DHudCompass", vector(0, 0, 90)).GetRotation()), Flat(Mul(RZ(50), RX(-10))), "basic = Euler <-10,0,50>")
+})
+
+DTest("DHudObject exact: fixed in view under a heading-only parent", function () {
+	// parent = Rz(h); camera = R(b,p,h) = parent * R(b,p,0); the object seen from the camera must be R(rot)
+	foreach (c in [vector(0, 60, 0), vector(0, 60, 90), vector(0, -40, 200), vector(12, 25, 33)])
+	foreach (rot in [vector(0, 0, 45), vector(20, -35, 120)]) {
+		Cam(c.x, c.y, c.z)
+		local rel = H.AnglesToMatrix(Hud("DHudObject", rot, null, true).GetRotation())
+		local world = H.MatMul(H.AnglesToMatrix(vector(0, 0, c.z)), rel)
+		MatClose(H.MatMulT(H.AnglesToMatrix(c), world), H.AnglesToMatrix(rot), "in view, cam " + Str(c) + " rot " + Str(rot))
 	}
 })
 
@@ -216,11 +226,23 @@ DTest("DHudObject DoOn reads ExactRotation once and caches the offset matrix", f
 	World.SetDN(o3, "DHudObjectSpin=2;DHudObjectExactRotation=1")   // a plain number Spin
 	local num = World.AddScript(o3, "DHudObject")
 	num.DoOn(num.userparams(), World.NewObj("Marker"))
+	local o4 = World.NewObj("Marker")
+	World.SetDN(o4, "DHudObjectSpin=2")                               // number Spin, basic mode
+	local numb = World.AddScript(o4, "DHudObject")
+	numb.DoOn(numb.userparams(), World.NewObj("Marker"))
+	local o5 = World.NewObj("Marker")
+	World.SetDN(o5, "DHudObjectRotation=<0,0,90;DHudObjectExactRotation=0")   // explicit 0
+	local zero = World.AddScript(o5, "DHudObject")
+	zero.DoOn(zero.userparams(), World.NewObj("Marker"))
 	DScript.ScaleToMaxSize = scale
 
 	Cam(0, 0, 0)
 	num.GetRotation()
 	SameRot(num.GetRotation(), vector(2, 2, 2), "number Spin = all three axes, also in exact mode")
+	numb.GetRotation()
+	local v = numb.GetRotation()
+	AssertTrue(v.x == 2 && v.y == 2 && v.z == 2, "number Spin in basic mode: same as the original vector + number, got " + Str(v))
+	AssertEq(zero.rot_matrix, null, "ExactRotation=0 is basic")
 
 	AssertTrue(inst.rot_matrix != null, "exact mode cached R(Rotation)")
 	MatClose(inst.rot_matrix, Flat(RZ(90)), "cached matrix")
@@ -255,6 +277,20 @@ DTest("DObjectPanTo ExactRotation=1 pans to the composed end facing", function (
 	World.AddScript(viewer, "DObjectPanTo")
 	World.Send(0, viewer, "TurnOn")                    // Speed 1000: snaps to the end facing on the first update
 	SameRot(Property.Get(viewer, "PhysState", "Facing"), vector(45, 0, -90), "end facing R(face)*Rz(-90)")
+})
+
+DTest("DObjectPanTo ExactRotation=1 pans over several updates and caches R(Offset)", function () {
+	local viewer = World.NewObj("Marker"), target = World.NewObj("Marker", "DstPanTarget2")
+	Object.Teleport(viewer, vector(), vector())
+	Object.Teleport(target, vector(4, 0, 4), vector())
+	World.SetDN(viewer, "DObjectPanToTarget=DstPanTarget2;DObjectPanToOffset=<0,0,-90;DObjectPanToSpeed=10;DObjectPanToInterval=0.1;DObjectPanToExactRotation=1")
+	local pan = World.AddScript(viewer, "DObjectPanTo")
+	World.Send(0, viewer, "TurnOn")
+	AssertEq(typeof pan.offset[0], "array", "R(Offset) built once in DoOn")
+	local first = Object.Facing(viewer)
+	AssertTrue((first - vector(45, 0, -90)).Length() > 1, "not there after one update: " + Str(first))
+	World.Advance(5)
+	SameRot(Object.Facing(viewer), vector(45, 0, -90), "end facing R(face)*Rz(-90) after the pan")
 })
 
 DTest("FacingTo: exact heading correction points the model's +y at a target above", function () {
