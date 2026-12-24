@@ -18,6 +18,7 @@ Nothing here has run in DromEd.
 | `a5e19ab` | — | 8 characterization tests for per-frame repeats (On, Off, restart, save/load, DTrigger T side) |
 | `d01cb99` | T-147 | P-1 per-frame action memo + pin |
 | `9707a8a` | T-148 | P-5 plain-value early return + characterization and pin |
+| `d906679` | T-145 | Fix found in self-review: `DIsKeyless` threw on `_script == null` (a subclass without `base.constructor`), where `1deb189` printed "_script NOT SET!" and still acted; pinned |
 | (this) | — | Docs: `OPEN_TASKS.md` Group L3 (T-145..T-149), `ROADMAP.md` 2.2, `KNOWN_ISSUES.md`, `CHANGES_AND_VERIFICATION.md` §4.8, `BENCH.md`, this report |
 
 Order as asked: P-3, P-2, P-1, then P-5. P-4 deferred (T-149).
@@ -37,8 +38,9 @@ Order as asked: P-3, P-2, P-1, then P-5. P-4 deferred (T-149).
     `_script = "On"+msg`, and delete the target afterwards;
   - DHub's constructor merges sub-Design-Note keys (and DHub opts out anyway).
   
-  The one case it misses: an edit that replaces a key with another under the same prefix *and*
-  keeps the key count. No code does that.
+  What it misses: between two evaluations, an add of a key with this name prefix combined with
+  any removal that leaves the key count unchanged (or the reverse). No code in the repo does
+  that.
 - **Lazy, not in the constructor.** `_script` takes arbitrary names at run time (`"On"+msg`,
   DTrigger's `XT`), so a constructor-built list would miss them.
 - **Where it applies.**
@@ -114,20 +116,29 @@ Full table in `BENCH.md`, section "After lane I". Interleaved A/B, 5 rounds, med
 | `DRelayTrap`, no DN | 31.0 µs | 24.7 µs | `DGetParam` 12→2, `DGetParamRaw` 6→0, `DCheckString` 12→4, `userparams` 3→2, `IsDataSet` 4→0 |
 | `DBaseTrap`, no DN | 14.5 µs | 10–11 µs | `DGetParam` 8→2, `DGetParamRaw` 3→0, `DCheckString` 8→2, `IsDataSet` 4→0 |
 | `DBaseTrap`, typical DN | 22.5 µs | 22.4 µs | `IsDataSet` 4→0 |
-| `DRelayTrap`, typical DN | 73.7 µs | ~75–86 µs (noise; 8-round A/B: 86.0 vs 85.8) | `IsDataSet` 4→0 |
+| `DRelayTrap`, typical DN | 73.7 µs | ~75–86 µs (noise) | `IsDataSet` 4→0 |
 | per-frame `FrameUpdate` | 1.5 µs | 0.4–0.5 µs | `IsDataSet` 1→0, `GetData` 1→0 |
 | plain `DCheckString` | 0.6 µs | 0.2 µs | — |
 
 "Pays" was decided before measuring: counted calls removed, and no timing worse than the noise.
 The machine's speed swung ~2x between runs this session, so only interleaved runs are compared.
+A final 10-round paired A/B of `1deb189` against `d906679` (median of per-round ratios new/base):
+typical `DBaseTrap` 0.83 and `DRelayTrap` 0.69, no-DN rows 0.62, per-frame 0.32. Rounds ranged
+from 0.3 to 1.9, so the keyed rows count as "not slower", not as a measured gain.
+
+**P-5 is kept against the "keep only what pays" rule**, because it gives no gain on the message
+rows beyond the noise. It is 3 lines and 3x faster in isolation. Drop `9707a8a` if you disagree;
+nothing depends on it.
 
 ## Tests
 
-- `tools/dstest/tests/test_hotpath.nut`, 37 tests.
+- `tools/dstest/tests/test_hotpath.nut`, 38 tests (one is the `d906679` pin).
   - Characterization, committed green on the unchanged core before each change: keyless (no DN,
     another script's keys, keyless copy and keyless base, class `DefOn` list with `DefOff=null`,
     only `Debug`, DTrigger with only `TDelay`, keys written at run time, ExclusiveMessage,
     save/load); slots; per-frame repeats; `DCheckString` values.
+  - The P-5 characterization test landed in the same commit as P-5. It was run against the
+    pre-P-5 core before committing and passed there.
   - Pins, each checked to fail with its optimisation switched off:
     - P-3: 8 resp. 12 lookups instead of 2;
     - P-2: 12 `IsDataSet` over 3 messages;

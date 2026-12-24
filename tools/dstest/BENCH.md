@@ -36,10 +36,16 @@ picture. **Compare later optimisations against the last column, A/B in one sessi
 | per-frame repeat, `FrameUpdate` | 1.5 (1.1–1.8) | 0.4 (0.3–0.8) | 0.5 (0.4–1.7) | 1 | 0 | 0 | 0 | 1 → **0** | 1 → **0** |
 | `DCheckString` plain string (`bench_fileio.nut`) | 0.6 (0.5–1.3) | 0.5 (0.5–2.3) | 0.2 (0.2–0.4) | | | | | | |
 
+- **Base against final, paired.** A third run, 10 interleaved rounds of `1deb189` against the
+  final core (`d906679`), on an even noisier machine. Median of the per-round ratio new/base:
+  `DBaseTrap` typical 0.83, `DRelayTrap` typical 0.69, `DBaseTrap` no DN 0.62, `DRelayTrap` no DN
+  0.62, per-frame 0.32. Single rounds ranged from 0.3 to 1.9, so read the keyed rows as "not
+  slower", not as a measured gain.
 - **T-145 (P-3, keyless fast path):** the no-DN rows lose 10 of 12 `DGetParam` lookups and get
-  ~20–25 % faster. The typical-DN rows have keys, so their counts do not change; their timing stays
-  inside the noise (the `DRelayTrap` typical median of the last column is one noisy run; the
-  8-round A/B gave 86.0 vs 85.8).
+  ~20–25 % faster in the 5-round table. The typical-DN rows have keys, so their lookup counts do not
+  change. They pay up to five `DIsKeyless` memo hits per message, and were not slower in either A/B.
+  The `DRelayTrap` typical median in the last column is one noisy run; the 8-round A/B of
+  `d01cb99` against `9707a8a` gave 86.0 against 85.8.
 - **T-146 (P-2, slot mask):** `IsDataSet` 4 → 0 per message on every row. Under `sq` the mock's
   `IsDataSet` is a table lookup, so the gain hides in the noise; in the engine each is a call into
   the data service.
