@@ -16,6 +16,10 @@ Bench numbers: `tools/dstest/BENCH.md`, section "String IO".
 | `a334efc` | fix: T-151, `getParam2` drops a trailing CR |
 | `831e8d9` | docs: BENCH.md after-table |
 | `371c81d` | fix: T-157, `dblob.open` on an empty file |
+| `aed7244` | docs: this file |
+| `34cf543` | review fix: out-of-range `find` start misses cold and warm alike; native miss leaves the pointer at EOS |
+| `1ea2ebf` | review fix: `open()` drops a truncated file's cache entry; a read failure gives `null` |
+| `0bb76c5` | review fix: the shared `open()` string is built from the pristine bytes |
 
 ## OPEN_TASKS.md — new rows
 
@@ -39,10 +43,12 @@ Bench numbers: `tools/dstest/BENCH.md`, section "String IO".
 
 ## KNOWN_ISSUES.md — new entry
 
-> **`>` file operator: same-length edits need `script_reload`.** Files read by `>` are cached for
-> the session. An edit that changes the file's length is picked up on the next evaluation. An
-> edit that keeps the length (for example `5` → `7`) is only seen after `script_reload`, which
-> `GameMode.cmd` should run anyway.
+> **`>` file operator: a same-length edit shows only after the scripts reload.** Files read by
+> `>` are cached until the OSM reloads its scripts: on `script_reload`, on every return from game
+> mode to the editor, and on every mission load (`DOC/squirrel_script/ReadMe.txt`). Inside one
+> game-mode session, an edit that changes the file's length is picked up on the next evaluation;
+> an edit that keeps the length (for example `5` → `7`) is only seen after the next reload.
+> *(Reload points taken from the ReadMe; unverified in DromEd.)*
 
 Also: drop T-103 from the open list once its status changes.
 
@@ -54,7 +60,11 @@ marker `DRelayTrap` and a Design Note parameter read through `>`, e.g.
 times (`script_test` or a button). Expect the same value every time and no errors in
 `monolog.txt`. Then, without `script_reload`, edit the file so its length changes: the new value
 shows on the next fire. Edit it again keeping the length: the old value shows until
-`script_reload`.
+`script_reload` or the next return to the editor. Truncate the file to 0 bytes, fire (absent),
+then refill it at the original cached length: the refill shows at once.
+
+**Out-of-range `#offset`.** Read `>strings/>test.txt>Key>#9999` three times in a row. Expect the
+parameter absent every time; before `34cf543` the first evaluation returned the value.
 
 **T-151 CRLF line form.** Save `strings/test.txt` with Windows line endings containing
 `Num: 7`. Read it with `>strings/>test.txt>Num:>#0>1,0` (e.g. as a `Count` or `Delay` value) and
@@ -98,8 +108,11 @@ T-150.
 
 - Whether `squirrel.osm`'s `file(…, "r")` is Windows text mode. If it is, CRLF arrives as LF:
   T-151 is then harness-only (the fix is harmless), and T-154 does not exist.
-- Whether the class-static `dblob._openCache` survives a savegame load or mission restart. It is
-  only a cache: the worst case is a stale same-length edit, never a wrong type.
+- That the class-static `dblob._openCache` is dropped on every OSM reload (`script_reload`,
+  return to the editor, mission load — which includes loading a savegame), as the ReadMe says.
+  It is only a cache: the worst case is a stale same-length edit, never a wrong type.
+- `open()` returning `null` on a `readblob` failure has no test: the harness cannot make a read
+  fail after a successful open.
 - The real cost of `open` + `len()` per evaluation and of the one-off string build on a file's
   second evaluation, inside `squirrel.osm`.
 - Squirrel version differences: the new code uses only constructs the file already used (static

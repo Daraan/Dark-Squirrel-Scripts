@@ -11,10 +11,8 @@
 //	Both are rather similar in use one point that could be overlooked easily:
 //	Files are streamed from the OS system, means changing the file, changes the output.
 //	 That's used for the cIngameLogOverlay for example.
-#NOTE IMPORTANT! Getting parameters over line breaks might not work. Depending on what linebreak type is used in the file.
-	#					For windows (CR LF) it does add +1 additional character per line! On Unix (LF) it works correctly.
-	#					see: https://en.wikipedia.org/wiki/Newline
-	#					Problem the pointer skips it, adding +2 to the position.
+#NOTE Line breaks: getParam2 reads up to the '\n' and drops one trailing '\r', so CRLF and LF files
+	#					give the same value (T-151). getParam reads between two separators and keeps a line break inside them as data.
 
 class dfile
 {
@@ -48,8 +46,7 @@ _skipPattern = null		// the pattern _skipTable was built for
 	function getParam(param, def = "", separator = '"', offset = 0){
 	/* There it is the extract a parameter function. Yay :)
 		First scans until it finds the parameter, then looks for the next separator and the next behind it. Then returns the slice between these two.*/
-	#NOTE IMPORTANT: dfile and dblob.getParam work differently when there are linebreaks! 
-	#					dfile will give +1 character per linebreak on windows CR LF linebreaks. Unix LF is fine. #TODO didn't I fix this?
+	#NOTE dfile and dblob share this code and give the same result; see the line-break note at the top.
 		local valid = find(param, offset)
 		if (typeof valid == "integer"){										// Check if present
 			if (find(separator, valid) != null){						// Search for next separator
@@ -461,8 +458,8 @@ static _openCache = {}	// full path -> {len, data, str, nul}: what open() has re
 	/* Caches each file's bytes, and later its string form, by full path, so the '>' operator
 		stops re-reading and re-scanning the file on every evaluation. Each call still gets its
 		own dblob over a COPY of the bytes, so a caller mutating it cannot poison the cache.
-		shortcut: an edit that keeps the file's length is not seen until script_reload;
-		compare content instead if that ever bites. */
+		shortcut: an edit that keeps the file's length is not seen until the OSM reloads
+		(script_reload, back to the editor, mission load); compare content if that ever bites. */
 		local name = path + filename
 		local f    = null
 		try
