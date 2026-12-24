@@ -192,7 +192,7 @@ DScript <- {
 	_FileLocCache = {}		// T-155: '>' operator, file name -> path found by Engine.FindFileInPath. Hits only; lives until the VM reloads.
 
 	function IsNumber(d){
-		if (d[kGetFirstChar] <= '9'){					// precheck for performance. regexp is slow. '-' is < '9' 
+		if (d != "" && d[kGetFirstChar] <= '9'){		// precheck for performance. regexp is slow. '-' is < '9'. T-196: "" threw.
 			if (::DScript._IntExp.match(d))
 				return d.tointeger()
 			if (::DScript._FloatExp.match(d))
@@ -1057,6 +1057,8 @@ SubVersion 	= 0.72
 		# |-- 	Operator Analysis 	--|
 		if (str == "")			// Guard: empty parameter value (e.g. 'Foo=;') - nothing to analyze.
 			return ::DScript._FormatForReturn(str, returnInArray)
+		if (str.len() == 1 && (str[kGetFirstChar] < '0' || str[kGetFirstChar] > '9'))	// T-196: a bare operator ('&', '/', '>', ...) has no operand - return it as is.
+			return ::DScript._FormatForReturn(str, returnInArray)
 		switch (str[kGetFirstChar]){
 			# |-- Sugar Coded parameters --|
 			case '[' :
@@ -1083,10 +1085,12 @@ SubVersion 	= 0.72
 					case "message" : 
 						return ::DScript._FormatForReturn(DCheckString(message()[div_str[1]], returnInArray), returnInArray)
 					case "copy":
-						if (str.len() > 6 && str[6] == '{'){
-							return ::DScript._FormatForReturn(DCheckString(userparams()[GetClassName() + str.slice(7,-1)], returnInArray), returnInArray)
+						local copykey = (str.len() > 6 && str[6] == '{')? GetClassName() + str.slice(7,-1) : div_str[1]
+						if (!(copykey in userparams())){							// T-196: a missing (or empty) key threw.
+							DPrint("WARNING: [copy] parameter '" + copykey + "' not found.", kDoPrint, ePrintTo.kMonolog)
+							return ::DScript._FormatForReturn(null, returnInArray)
 						}
-						return ::DScript._FormatForReturn(DCheckString(userparams()[div_str[1]], returnInArray), returnInArray)
+						return ::DScript._FormatForReturn(DCheckString(userparams()[copykey], returnInArray), returnInArray)
 					case "random":
 						local values = ::DScript.DivideAtNext(div_str[1], ",")					// this allows nesting.
 						return ::DScript._FormatForReturn(::Data.RandInt(DCheckString(values[0]),DCheckString(values[1])), returnInArray)
@@ -1130,6 +1134,8 @@ SubVersion 	= 0.72
 					local divide = ::DScript.DivideAtNext(str.slice(kRemoveFirstChar), "%")		// don't wanna split and might destroy other param parts
 					anchor = DCheckString(divide[0])
 					str = divide[1]
+					if (str == "")												// T-196: '&%anchor%' without a link type.
+						return ::DScript._FormatForReturn([], returnInArray)
 				}
 				// normal behavior
 				if (str[kGetFirstChar] != '-' && str[kGetFirstChar] != '<'){
@@ -1229,6 +1235,8 @@ SubVersion 	= 0.72
 					local bmsg = message()
 					local endaction = bmsg.data2
 					local origin = null
+					if (str == "//")							// T-196: chain start without a target.
+						return ::DScript._FormatForReturn(str, returnInArray)
 					if (str[1] == '/'){							// start of the chain.
 						start = true
 						::gSHARED_SET <- array(0)			 	// global variable.
@@ -1259,7 +1267,7 @@ SubVersion 	= 0.72
 						local nextset  = DCheckString(division[0], kReturnArray)
 						foreach (obj in nextset){
 							local reply = SendMessage(obj, "DPingBack", false, endaction, origin)
-							if (reply != false)							// non DScripts will return null, a blocking DScript will return false.
+							if (reply != false && "gSHARED_SET" in ::getroottable())	// non DScripts will return null, a blocking DScript will return false. T-196: no set outside a // chain.
 								::gSHARED_SET.append(reply? reply : obj)	// DScripts can manipulate their reply.
 						}
 					} 
@@ -1285,6 +1293,10 @@ SubVersion 	= 0.72
 						return ::DScript._FormatForReturn(::Data.GetObjString(::DScript.StringToObjID(DCheckString(divide[1])), divide[2]), returnInArray)
 					else
 						DPrint("ERROR: File operator '>' wrong format", kDoPrint, ePrintTo.kMonolog | ePrintTo.kUI)
+					return ::DScript._FormatForReturn(null, returnInArray)
+				}
+				if (divide.len() < 4){											// T-196: '>x' - the fields below were indexed blindly.
+					DPrint("ERROR: File operator '>' wrong format", kDoPrint, ePrintTo.kMonolog | ePrintTo.kUI)
 					return ::DScript._FormatForReturn(null, returnInArray)
 				}
 				
@@ -1517,12 +1529,14 @@ SubVersion 	= 0.72
 					z = z.slice(0, -1)
 				return ::DScript._FormatForReturn( ::vector(::strip(ar[0]).tofloat(), ::strip(ar[1]).tofloat(), z.tofloat()), returnInArray) 
 			case '#':	//needed for +#ID+ identification.	#NOTE: Not needed anymore but highly recommended.
-				return ::DScript._FormatForReturn(str.slice(1).tointeger(), returnInArray)
+				try return ::DScript._FormatForReturn(str.slice(1).tointeger(), returnInArray)
+				catch (e) return ::DScript._FormatForReturn(str, returnInArray)		// T-196: '#x' is no number.
 			case '.':	//Here for completion: .5.25 - but the case of an unexpected float normally doesn't happen.
-				return ::DScript._FormatForReturn(str.slice(1).tofloat(), returnInArray)
+				try return ::DScript._FormatForReturn(str.slice(1).tofloat(), returnInArray)
+				catch (e) return ::DScript._FormatForReturn(str, returnInArray)
 			// The performance cost of rexexp is VERY HIGH. It reduces the speed of this function by 30%-50%! So using this filter to make sure to only use regexp when it *could* be a number.
 			case '-': 
-				if (str[1] == '>'){	// -> Gets a property
+				if (str[1] == '>' && str.len() > 2){	// -> Gets a property. T-196: a bare '->' is returned as is.
 					local anchor = self
 					if (str[2] == '%'){		
 						local str2    = ::split(str,"%")
