@@ -44,6 +44,8 @@ yet, or the review found smaller problems than the ones below.
 |---|---|
 | `DHub` | Non-functional, as the file header itself says. The undefined variables in its message loop and the `_script` it left mutated after its copy loop (T-102) were fixed, but the class has no `RepeatForCopies` support, and its `DGetParamRaw` name-mangling assumes `_script` always prefixes the parameter. It needs a rewrite (T-40), not point fixes. Don't use it. |
 | Stopping `Repeat=-1` (T-123) | The stopping message passes through `Count`, `Capacitor`, `FailChance` and `OffCondition` first; if one of them swallows it, the repeat runs forever. Keep those parameters off the stop side of an infinite repeat. |
+| New campaign QVar with a non-integer value (T-182) | The first write of a string or float to a campaign QVar that does not exist yet throws (an undefined constant in its info message), so nothing is stored. Initialise campaign QVars with an integer, or write integers only. |
+| `DTrigQVar` copy without its own `Name` (T-204) | A copy (`Copies`) with no `Name` and no `TrapQVar` reacts to every QVar that the base script and the other copies on the same object listen to. Give every copy its own `Name`. |
 | `set dhelp` | Empty stub. So is the hello banner — it is gated behind a version higher than this one. |
 | `DRayAttach`, `DArmAttachmentUseObject` modes 2 and 3 | Documented but not implemented / labelled experimental by the author. |
 | `DSubInventory` auto-remove-when-empty | Implemented, then deliberately discontinued. |

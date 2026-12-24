@@ -273,6 +273,10 @@ open P1s — don't build on these:
 - **T-40** `DHub` is non-functional. T-102 (its stale `_script`) is fixed, so the T-40 re-review is
   due; the rewrite is not done.
 
+
+**Release blocker:** T-186's fix assumes `SendMessage` returns null, not 0, when no script replies.
+Run the two MCP-bridge evals in `docs/CHANGES_AND_VERIFICATION.md` §12.8 before any release.
+
 Failing tests for open defects live in `tools/dstest/known_bugs/` (outside the default run); move
 a test into `tools/dstest/tests/` together with its fix.
 
