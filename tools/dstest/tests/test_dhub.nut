@@ -379,3 +379,48 @@ DTest("DHub: a synchronous send back into the hub keeps the entry's ExclusiveMes
 	AssertEq(::gSpied.find("Bar"), null, "Bar blocked for the later script")
 	AssertEq(Hub(trap)._script, "DHub")
 })
+
+// Review F-2: the throw guards in OnTimer and OnBeginScript (T-91).
+DTest("DHub: a throw in a delayed entry action restores _script (OnTimer)", function () {
+	local trap = HubRig("DHubBar=\"TOn=A;Delay=1;Target=_nothere.foo\"")
+	PFire(trap, "Bar")
+	::gExpectThrow = true
+	local err = null
+	try World.Advance(1.5) catch (e) err = e
+	::gExpectThrow = false
+	AssertTrue(err != null, "precondition: the delayed action throws")
+	AssertEq(Hub(trap)._script, "DHub")
+})
+
+DTest("DHub: a throw while re-registering after a load restores _script (OnBeginScript)", function () {
+	local trap = HubRig("DHubBar=\"TOn=A;Delay=1\"")
+	Hub(trap).SetData("DHubBarInfRepeat", "1F99_DHubBar")	// per-frame data, but Delay has no F: re-register throws
+	::gExpectThrow = true
+	local err = null
+	try PGameReload() catch (e) err = e
+	::gExpectThrow = false
+	AssertTrue(err != null, "precondition: OnBeginScript throws")
+	AssertEq(Hub(trap)._script, "DHub")
+})
+
+// Review F-3: the reserved-name half of the classification (D1/D3/D12).
+DTest("DHub: a default DHubCondition=\"1==1\" is no entry for the message Condition", function () {
+	local trap = HubRig("DHubCondition=\"1==1\";DHubBar=\"TOn=A\"")
+	PFire(trap, "Condition")
+	AssertEq(::gCaught.len(), 0)
+})
+
+// Review F-4: ConstructParameters restores _script when an entry parameter throws (T-91).
+DTest("DHub: a throwing entry parameter at construction restores _script", function () {
+	::gCaught = []
+	local trap = World.NewObj("Marker")
+	World.SetDN(trap, "DHubBar=\"TOn=A;Capacitor=_nothere.foo\"")
+	::gExpectThrow = true
+	local err = null
+	try World.AddScript(trap, "DHub") catch (e) err = e
+	::gExpectThrow = false
+	AssertTrue(err != null, "precondition: construction throws")
+	local hub = World.GetScript(trap, "DHub")
+	AssertTrue(hub != null, "mock keeps the instance")
+	AssertEq(hub._script, "DHub")
+})
