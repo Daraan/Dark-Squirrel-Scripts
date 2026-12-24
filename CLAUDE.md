@@ -165,6 +165,9 @@ classes must sort after the core files. `tools/dstest/runner.nut` mirrors this o
 - **A specific handler suppresses `OnMessage()`.** A subclass that adds `OnTimer` /
   `OnBeginScript` must call `base.OnTimer()` / `base.OnBeginScript()` or the framework goes deaf.
 - **Mutating an array inside its own `foreach` skips an element** — collect, then remove after.
+- **A line starting with `(` continues the previous expression** when that line ended without `;`:
+  `local l = f()` then `(a ? b : c).len()` parses as `f()(a ? b : c)` — "attempt to call 'float'"
+  at runtime. End the previous line with `;` or use a local. (A leading `[` is a compile error.)
 - `blob[i]` and `readn('b')` are **unsigned** 0..255; `readn('c')` and `string[i]` are **signed**.
   Native `string.find` is NUL-truncating and ignores a negative start.
 - `GetDarkGame()` → `0` = Thief 1/G, `1` = SS2, `2` = Thief 2. `IsEditor()` gates editor-only

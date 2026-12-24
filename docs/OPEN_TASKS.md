@@ -325,6 +325,18 @@ silently acted as `#0` before), and Core's `>` branch has no null guard on `ofil
 | T-156 | P3 | `DScript File&Blob.nut` `dfile._tostring` / `toblob` / `todblob` | They build `dblob(file)`, whose constructor closes the stream it reads, so `print(aDfile)` or `aDfile.toblob()` kills the `dfile` | Read via `readblob` and keep the `dfile`'s stream open | ☐ |
 | T-157 | P3 | `DScript File&Blob.nut` `dblob.open` | `readblob(0)` throws "no data left to read". Before the cache the throw was swallowed into `null`, and Core's `>` then called `getParam` on `null` — a script error on an empty file | An empty (or truncated-to-empty) file gives an empty `dblob`, so `>` yields `null` | ☑ `371c81d`, pending DromEd |
 
+## Group O — script defects outside the core (`lane/script-defects`, merged 2026-12-24)
+
+Found by the creative review (`docs/IDEAS.md` on `ideas/creative-review`), reviewed before merge.
+Lane notes and manual-text proposals: [`lanes/script-defects.md`](lanes/script-defects.md).
+
+| ID | Prio | Script | Location | Problem | Fix | Status |
+|---|---|---|---|---|---|---|
+| T-170 | P2 | `DDrunkPlayerTrap` | `DScript SFX.nut:1258`, `:1280`, `:1346` | It called `DrkInv.AddSpeedControl` / `RemoveSpeedControl` unconditionally. `DrkInv` is a Thief service, and the class sits outside the Thief-only block, so a script error is expected on SS2 at every TurnOn/TurnOff (inferred from the API reference, not observed) | `SpeedService()` returns `::ShockGame` when `GetDarkGame() == 1`, else `::DrkInv`. The signature is the same (`Custom-API-reference_services.nut:908`) | ☑ `776b32e`, pending DromEd |
+| T-171 | P3 | `DDumpModels` | `DScript_ModdingTools.nut:633` | `First`, `Filename`, `MaxModels`, `Screenshots` and `Separator` were read as bare Design Note keys, unlike every other script's `_script + "Key"` | `DumpParam()` reads `DDumpModels<Key>` first and falls back to the bare key. The 0.71 manual documents the bare form ("no DScript Syntax"), so the fallback stays | ☑ `7c84ca3`, pending DromEd |
+| T-172 | P3 | `DHitScanTrap` | `DScript General.nut:187` | `ignore_set` is the only snake_case parameter. The docstring, `CHANGES_AND_VERIFICATION.md` §9.3 and `ALPHA_CLEANUP_PLAN.md` all document it as is, and the manual does not mention it | Also accept `DHitScanTrapIgnoreSet`; it wins when both are set. `ignore_set` keeps working | ☑ `9765abe`, pending DromEd |
+| T-173 | P3 | `DDumpModels` | `DScript_ModdingTools.nut:719` | In the `Screenshots` branch, `local cam = Object.Create("Marker")` shadows the `cam` member, so `DumpModel(…, true)` teleports `null` and the screenshot path should throw on the first timer. Found while writing T-171; not fixed, not tested | Assign the member: `cam = Object.Create("Marker")` | ☐ |
+
 ## Suggested order
 
 Work order and priorities live in [`ROADMAP.md`](ROADMAP.md) (core first: the core P1s

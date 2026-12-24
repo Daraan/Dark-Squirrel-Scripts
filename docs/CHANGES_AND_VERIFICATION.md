@@ -778,8 +778,8 @@ DHitScanTrapHitMsg=TurnOn;DHitScanTrapTarget=<objB>;DHitScanTrapDebug=1
 | `AutoOff` uses `DStopInfRepeat()` | `DHitScanTrapAutoOff=1;DHitScanTrapCount=3;DHitScanTrapFailChance=50` | Auto-off does not consume Count or re-roll FailChance | It burned both |
 | `Triggers` resolves names | `DHitScanTrapTriggers=+Guard+Crate` (names, not IDs) | Only those objects trigger the TurnOn | Name strings never matched |
 
-Note the parameter spelling `DHitScanTrapignore_set` — lowercase with an underscore, unlike every
-other parameter. It cannot be renamed without breaking existing Design Notes.
+`DHitScanTrapIgnoreSet` is the 0.81 spelling; the old `DHitScanTrapignore_set` still works, and
+`IgnoreSet` wins when both are set (T-172).
 
 ### 9.4 Utility traps (T-47, T-48)
 
@@ -842,6 +842,39 @@ For the weapon side on Thief 2, `DT2UndercoverWeapons.nut` must also be in `sq_s
 Stackable item (e.g. broadhead arrows) with `DModelByCount` and `CfgTweqModels` models 0–4.
 **Pass:** picking up more of the item changes the model per stack count. **Old:** exception on the
 root-table lookup.
+
+### 9.5 Script defects outside the core (T-170..T-172, 2026-12-24)
+
+**T-170 `DDrunkPlayerTrap` on SS2.** In SS2 DromEd, give a marker `DDrunkPlayerTrap` with the
+Design Note `DDrunkPlayerTrapLength=5`. Link a button to it with `ControlDevice` and frob the
+button in game mode. Expect: the player moves slower and sways for 5 s, then recovers, with no
+errors in `Shock2.log`. Old: a script error is expected on TurnOn (not observed; `DrkInv` is the
+Thief service). Repeat in Thief 2:
+same behaviour, using DrkInv.
+
+| Fix | What to do | Pass | Old |
+|---|---|---|---|
+| SS2 speed control | SS2: TurnOn, wait, TurnOff | Slower while drunk, normal speed after TurnOff | Script error expected on TurnOn and TurnOff |
+| Thief unchanged | T2: same | Same as before | — |
+
+**T-171 `DDumpModels` keys.** In DromEd, put `DumpModels.txt` (one model name per line, e.g.
+from `dir /b obj\*.bin`) in the FM or game folder. Give a marker `DDumpModels`.
+
+| Fix | What to do | Pass | Old |
+|---|---|---|---|
+| Prefixed keys | `DDumpModelsFirst=2;DDumpModelsMaxModels=5`, then `script_test <id>` (`OnTest` calls `DoOn`) | 5 models, starting from the 3rd line | Prefixed keys ignored: every model in the file |
+| Bare keys still work | `First=2;MaxModels=5` | Same 5 models | Same |
+| Prefixed wins | `MaxModels=50;DDumpModelsMaxModels=5` | 5 models | 50 |
+
+Do not test `Screenshots=1` until T-173 is fixed.
+
+**T-172 `DHitScanTrap` IgnoreSet.** Use the §9.3 setup (`DHitScanTrapFrom=[me];DHitScanTrapTo=player`,
+a TurnOn to `<objB>` on a hit) and put a crate between the trap and the player.
+
+| Fix | What to do | Pass | Old |
+|---|---|---|---|
+| `IgnoreSet` | `DHitScanTrapIgnoreSet=<crate>` and fire | The beam passes the crate; the crate keeps its render type afterwards | The crate blocks the beam |
+| `ignore_set` unchanged | `DHitScanTrapignore_set=<crate>` | Same pass | Same |
 
 ---
 

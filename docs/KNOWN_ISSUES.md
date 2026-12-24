@@ -85,6 +85,9 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | `&%anchor%LinkKind` re-anchor syntax | Threw a type error — the branch passed a char literal where `DivideAtNext` needs a string, so the whole `&%…%` form was dead (T-28). |
 | `+` combine operator | Lost its **first** element: the code removed index 0 expecting a leading empty split token that NewDark's `split()` never produces, so `"+A+B"` applied only `B`. Affected every `+` list, e.g. `DCopyPropertyTrapProperty` and `DStackToQVar`'s `Contained` trigger (T-29). |
 | `>` file operator — speed and edge cases (T-150, T-151, T-157) | Every evaluation re-opened and re-scanned its file (up to ~9 ms on a 32 KB file; now ~10–25 µs). The `#0>1,0` line form kept a Windows `\r`, so numbers did not parse. An empty file caused a script error. |
+| `DDrunkPlayerTrap` on SS2 (T-170) | Called Thief's `DrkInv` speed functions on SS2, where that service does not exist; now uses `ShockGame`. |
+| `DDumpModels` parameters (T-171) | Read without the script-name prefix. `DDumpModelsFirst` etc. now work; the bare names still do. Its `Screenshots` mode is still broken (T-173). |
+| `DHitScanTrap` ignore set (T-172) | `DHitScanTrapIgnoreSet` is now accepted next to the old `DHitScanTrapignore_set`. |
 | `DTrapDeleteQVar` / `DScript.DeleteQVar` | Every call threw: the QVar trigger registry (`DScript.Quest`) shadows the engine's `Quest` service inside the library, and `DeleteQVar` called it unqualified (T-120). |
 
 ## System Shock 2
