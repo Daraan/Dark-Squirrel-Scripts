@@ -1659,6 +1659,7 @@ SubVersion 	= 0.77
 _script 	  = null	//  Used as artificial ClassName for Copies
 SourceObj 	  = null	//	The actual source of a message.
 _dSlots		  = null	//	P-2, effective name -> Count/Capacitor slot bits (DSlots). Created per instance by ConstructSlots.
+_dFrameOff	  = null	//	P-1, effective name -> FrameUpdate runs the Off action. Cleared by DScriptHandler's (Re/De)Register.
 _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Created per instance on first use.
 
 	# |-- Constructor --| #
@@ -1798,14 +1799,26 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 	/* As you might see this is actually no real message handler.
 		The FrameUpdate is performed by the ::DHandler by directly calling this function with the correct _script.*/
 		_script = whichscript		// set
-		local frdata = IsDataSet(_script + "InfRepeat")? GetData(_script + "InfRepeat") : null
-		if (typeof frdata == "string" && frdata[kGetFirstChar] == '0')	// T-70: leading 0 = per-frame Off action.
+		if (DFrameIsOff(_script))	// T-70: leading 0 of the InfRepeat data = per-frame Off action.
 			DoOff(userparams())
 		else
 			DoOn(userparams())
 		_script = GetClassName()	// and reset.
 	}
 	
+	function DFrameIsOff(name){
+	/* P-1: whether name's per-frame repeat runs the Off action - the leading 0 of its InfRepeat data (T-70).
+		Read from the data once per registration: DScriptHandler's (Re/De)Register functions clear the memo. */
+		if (_dFrameOff && (name in _dFrameOff))
+			return _dFrameOff[name]
+		local frdata = IsDataSet(name + "InfRepeat")? GetData(name + "InfRepeat") : null
+		local off	 = typeof frdata == "string" && frdata[kGetFirstChar] == '0'
+		if (!_dFrameOff)
+			_dFrameOff = {}
+		_dFrameOff[name] <- off
+		return off
+	}
+
 	["On" + kResetCountMsg] = function(){				#NOTE: This is how to declare a function with a variable name.
 		/* If this _script uses a Counter resets it.*/  // low prio todo: This is not script specific.	
 		if (IsDataSet(_script+"Counter"))
@@ -2403,9 +2416,7 @@ class DTrigger extends DRelayTrap
 	function FrameUpdate(whichscript){
 		local owner = TOwner(whichscript, "T")
 		if (owner != null){							// T-namespace per-frame repeat (base or copy): relay the trigger messages.
-			_script = whichscript
-			local frdata = IsDataSet(_script + "InfRepeat")? GetData(_script + "InfRepeat") : null
-			local action = (typeof frdata == "string" && frdata[kGetFirstChar] == '0')? "Off" : "On"
+			local action = DFrameIsOff(whichscript)? "Off" : "On"
 			_script = owner
 			local result = DRelayMessages(action, userparams())
 			_script = typeof this
@@ -2628,8 +2639,15 @@ class DScriptHandler extends DRelayTrap
 	}
 
 // |-- PerFrame_ Updates
+	function ForgetFrameAction(instance){
+	/* P-1: a (re/de)registration may change the action DBaseTrap.FrameUpdate memoised (DFrameIsOff). */
+		if ("_dFrameOff" in instance)
+			instance._dFrameOff = null
+	}
+
 	function PerFrame_DeRegister(instance){	
 	/* Deregisters a _script from doing PerFrame Updates */
+		ForgetFrameAction(instance)
 		local key = CreateHashKey(instance)
 		if (key in PerFrame_database){
 			delete PerFrame_database[key]
@@ -2642,11 +2660,13 @@ class DScriptHandler extends DRelayTrap
 		
 	function PerFrame_ReRegister(instance, doPerNFrames){
 	/* Recreate the database after reloaded */
+		ForgetFrameAction(instance)
 		PerFrame_database[CreateHashKey(instance)] <- [doPerNFrames, instance, ("_script" in instance)? instance._script : instance.GetClassName()]
 	}
 
 	function PerFrame_Register(instance, doPerNFrames){
 	/* Registers a _script for PerFrame updates, on the Script the function FrameUpdate(script) will be called */
+		ForgetFrameAction(instance)
 		local key = CreateHashKey(instance)
 		if (!IsDataSet("PerFrame_Active")){
 			PerFrame_database = {
@@ -2688,6 +2708,7 @@ class DScriptHandler extends DRelayTrap
 	
 	function PerMidFrame_DeRegister(instance){	
 	/* Deregisters a _script from doing PerFrame Updates */
+		ForgetFrameAction(instance)
 		delete PerMidFrame_database[CreateHashKey(instance)]
 		if (!PerMidFrame_database.len()){
 			ClearData("PerMidFrame_Active");
@@ -2698,11 +2719,13 @@ class DScriptHandler extends DRelayTrap
 		
 	function PerMidFrame_ReRegister(instance){
 	/* Recreate the database after reloaded */
+		ForgetFrameAction(instance)
 		PerMidFrame_database[CreateHashKey(instance)] <- [instance, ("_script" in instance)? instance._script : instance.GetClassName()]
 	}
 
 	function PerMidFrame_Register(instance){
 	/* Similar to above, link is negative. */
+		ForgetFrameAction(instance)
 		local key = CreateHashKey(instance)
 		if (!IsDataSet("PerMidFrame_Active")){
 			PerMidFrame_database = {[key] = [instance, ("_script" in instance)? instance._script : instance.GetClassName()]}
