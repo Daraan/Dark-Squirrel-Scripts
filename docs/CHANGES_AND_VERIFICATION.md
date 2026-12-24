@@ -1074,6 +1074,12 @@ every later parameter lookup on that instance was wrong.
 **Pass:** the exception surfaces, and the *next* message on that object still resolves parameters
 under the base name. **Old:** the object stayed poisoned until reload.
 
+**`DTrigger` T side (`b3a0007`):** on the §5.4 `DHitScanTrap` add
+`DHitScanTrapTCondition=_nothere.foo` and send `Test` twice (player in view). **Pass:** both `Test`s log the same
+error (`the index 'foo' does not exist`) — the trap still reads its own parameters. **Old:** only
+the first logged it; afterwards the trap was stuck in T mode, read `DHitScanTrapTOn` as its On list
+and ignored `Test` until reload.
+
 **Design rule that still stands:** any new code that mutates `_script` by hand must restore it on
 every exit path, including error paths. T-91 was hardened at the known sites, not eliminated as a
 class of bug.
@@ -1152,6 +1158,11 @@ MCP bridge: `eval` `Object.Destroy(<trap id>)`). **Pass:** no monolog errors in 
 because their data slots were never created; `TCapacitorFalloff` therefore never ran. dstest:
 `tools/dstest/tests/test_trigger_tcounters.nut`. `script_reload` (or re-adding the script) is needed
 after changing these parameters, as for the plain `Count` / `Capacitor`.
+
+**Behaviour change for existing missions:** these keys used to do nothing and gate now. A Design
+Note that carries one of them by accident (copy-paste from a non-T parameter) behaves differently
+after the update; grep the mission's Design Notes for `TCount`, `TCapacitor`, `TOnCapacitor`,
+`TOffCapacitor` and `TCapacitorFalloff` on `DTrigger`-based scripts.
 
 On the §5.4 `DHitScanTrap`, without `TDelay`:
 

@@ -119,6 +119,31 @@ either, and the §5.4 falloff check could not pass.
 The T-131 copy-`TCapacitorFalloff` test no longer seeds the slot by hand: it now runs end to end.
 §5.4's falloff check is unblocked and §12.6 has the recipe.
 
+## Round 4 — review follow-ups (Fable, `d5bc74b`, verdict merge)
+
+- **F-1 (P2, T-91) `b3a0007`** — a throw inside `DTrigger.TriggerMessages` left `_script` on
+  `<Script>T` and `_TModus` set for good (failing case: `TCondition=_nothere.foo`). After that
+  `GetClassName()` returned the T name, so `RepeatForCopies` never restored `_script` and the script
+  read `<Script>TOn` as its On list. `TriggerMessages` now restores its entry name and `_TModus` and
+  rethrows; `OnTimer`'s TDelayed/TFalloff branches restore the class name. Not a regression of this
+  lane (present at `b00c449`). The round-1 note that declined try/catch "without a failing case"
+  is superseded: this is one.
+- **F-3 `4d27977`** — `TOwner` matched `X2x` as copy 2 (`"2x".tointeger()` is 2). It now checks the
+  remainder with `DScript._IntExp` first. No script produced such names; tightened anyway.
+- **F-4 `c38384e`** — `DDirector.OnBeginScript` (`DScript SFX.nut:1764`) called
+  `::DBaseTrap.RepeatForCopies.call(this, …)` with a stale "don't call DTrigger repeat" comment;
+  plain `RepeatForCopies(::callee())` now, same function since T-130.
+- **F-2 (docs)** — T-134 is a behaviour change for existing missions: `TCount`/`TCapacitor`/
+  `TOn`/`TOffCapacitor`/`TCapacitorFalloff` gate where they were ignored. Said in `KNOWN_ISSUES.md`,
+  `CHANGES_AND_VERIFICATION.md` §12.6 and the manual's "What changed since 0.71"
+  (`tools/odt_docgen.py`, `DScript0.81.odt` regenerated).
+
+Tests: `tests/test_trigger_throw.nut` (4; 3 fail on the old code, the relay-throw case already
+restored and guards against a double slice) and 2 new tests in `test_trigger_copy_timer.nut`
+(`TOwner` rules, mutation-checked; a `DTrigger` whose class name ends in `T`). A throw that crosses
+`acall` reaches the VM error handler even when caught, and its banner fails the runner, so
+`test_trigger_throw.nut` installs a quiet handler while a throw is expected.
+
 ## New tickets (round 1)
 
 - **T-130 (P3)** — `DTrigger.RepeatForCopies`'s second "T parameters" pass is dead: in T mode
