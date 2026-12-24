@@ -42,7 +42,7 @@ yet, or the review found smaller problems than the ones below.
 
 | Script / feature | What happens |
 |---|---|
-| `DHub` | Rewritten in this release (T-40), but nothing in it has run in DromEd yet. A message named like a parameter (`Delay`, `Count`, …) cannot have an entry; `DHubCopies` is not supported — use numbered entries `DHub<Msg>2=…`; `DelayMax` is not implemented (T-210). |
+| `DHub` | Rewritten in this release (T-40), but nothing in it has run in DromEd yet. A message named like a parameter (`Delay`, `Count`, …) cannot have an entry; `DHubCopies` is not supported — use numbered entries `DHub<Msg>2=…`; `DelayMax` is not implemented (T-210). Inside an entry string, keys an entry does not read (`To=`, `On=`, typos) are ignored with an editor error. `DHub.DGetStringParam` is stricter since T-194: write `Key=Value` with no space before the `=` (`"On = b"` returns the default). |
 | Stopping `Repeat=-1` (T-123) | The stopping message passes through `Count`, `Capacitor`, `FailChance` and `OffCondition` first; if one of them swallows it, the repeat runs forever. Keep those parameters off the stop side of an infinite repeat. |
 | New campaign QVar with a non-integer value (T-182) | The first write of a string or float to a campaign QVar that does not exist yet throws (an undefined constant in its info message), so nothing is stored. Initialise campaign QVars with an integer, or write integers only. |
 | `DTrigQVar` copy without its own `Name` (T-204) | A copy (`Copies`) with no `Name` and no `TrapQVar` reacts to every QVar that the base script and the other copies on the same object listen to. Give every copy its own `Name`. |

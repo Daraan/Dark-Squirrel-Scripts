@@ -797,7 +797,9 @@ AFTER_HEADING_NOTES = [
        "wins over the same parameter inside the string. A message named like a parameter "
        "(|Delay|, |Count|, …) cannot have an entry. Per-frame delays survive save and load. "
        "|DHubCopies| is invalid, use numbered entries. |DelayMax| is not implemented. "
-       "|DHub.DGetStringParam| now finds |On| in |TOn=a;On=b|.")),
+       "Any other key inside an entry string (|To=|, |On=|, a typo) is ignored with an "
+       "editor error. |DHub.DGetStringParam| now finds |On| in |TOn=a;On=b|, and needs the "
+       "|=| right after the key.")),
     ('__RefHeading___Toc21469_2554033218',   # DHitScanTrap
      p("''0.81:'' this script is a `DTrigger` now, not a plain `DRelayTrap` — its "
        "T-parameters have their own delay, count, capacitor and condition. See the "
