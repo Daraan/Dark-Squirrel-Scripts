@@ -1362,6 +1362,47 @@ script start, no exception.
 
 **T-197 (`774648f`), T-198 (`9175974`):** no caller; nothing to test in DromEd.
 
+### 12.9 QVar consistency (T-187 A + C, T-182, T-183, T-184, T-192, T-200 — `719677f` + follow-up, `lane/qvar-consistency`)
+
+dstest: `test_qvar_consistency.nut`. Setup: trap S `DTrapSetQVar`, a button sends `TurnOn` to S;
+trap R `DRelayTrap`, `ControlDevice`-linked to a light B, with `DRelayTrapDebug=1`. Read values with
+`d.call("eval", "Quest.Get(\"qmix\")")` or the monolog.
+
+**Float onto an integer QVar (T-187 C).** Set QVar `qmix` to 5 (`DTrapSetQVar` with
+`Operation=5` once). S: `DTrapSetQVarName=qmix;DTrapSetQVarOperation=VAL + 0.5`. **Run:** press the
+button. **Pass:** `Quest.Get("qmix")` is 6, one `WARNING: QVar 'qmix' is an engine integer QVar. 5.5 is
+stored rounded as 6.` line, no `SERIOUS WARNING`;
+`d.call("eval", "DHandler.IsDataSet(\"qvar_qmix\")")` → `false`.
+**Old:** the engine QVar stayed 5, a second copy 5.5 went to the handler, and `$qmix` read 5.
+Then `Operation=hello`: **Pass:** one ERROR line, `qmix` still 6.
+
+**`$name` reads a float or string QVar (T-187 A, T-183).** New name `qf`, S:
+`DTrapSetQVarName=qf;DTrapSetQVarOperation=2.5`. R: `DRelayTrapCondition=_$qf_ > 2`. Press S, then
+R's button. **Pass:** B turns on; the debug lines show the condition true. **Old:** `$qf` printed
+`WARNING f was not found. Returning 0` (first letter lost) and the condition failed.
+
+**Old save with both copies.** Only if a save from before `719677f` wrote a float onto an integer
+QVar: load it, read `$name` — **Pass:** the integer value. Write the QVar once; the handler copy is
+gone (`d.call("eval", "DHandler.IsDataSet(\"qvar_<name>\")")` → `false`).
+
+**Campaign float (T-182).** S: `DTrapSetQVarName=qc;DTrapSetQVarType=1;DTrapSetQVarOperation=1.5`
+on a new name. **Pass:** `INFO: Campaign storage type got adjusted to -2` in the monolog, no exception,
+`$qc` reads 1.5. **Old:** `the index 'kMonolog' does not exist`.
+
+**`>` with `$` (T-184).** For every difficulty `N` (0–2, or the value of `DebugDifficulty`) create
+`<game>/strings/lvlN.txt` with the line `MyKey="hello"` (as in the `>` recipe above). R:
+`DRelayTrapOn=Test;DRelayTrapDebug=1;DRelayTrapTarget=>strings/>lvl$.txt>MyKey`. **Run:**
+`script_test <R>`. **Pass:** the debug trace resolves `hello`, no exception. Then set a QVar
+`lvl` to 1, create `strings/x1.txt` likewise and use `>strings/>x$lvl$.txt>MyKey` and
+`>strings/>$lvl$x.txt>MyKey` (file `1x.txt`). **Pass:** both resolve `hello`. **Old:**
+`the index '2' does not exist` for the first and the last form.
+
+**`DTrapDeleteQVar` with `Type=-3` (T-192).** Write a table QVar (`DTrapSetQVarType=-3`), then
+delete it with `DTrapDeleteQVarType=-3`. **Pass:** `Quest.BinExists("<name>")` is `false`.
+
+**T-200:** no DromEd recipe beyond a first campaign float write on a fresh campaign (the
+`T-182` recipe above with no `SharedBinTable` yet). **Pass:** no exception.
+
 ---
 
 ## 13. `DScript File&Blob.nut` — `dfile` / `dblob` / `dCSV`
