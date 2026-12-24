@@ -1910,7 +1910,7 @@ SourceObj 	  = null	//	The actual source of a message.
 		
 //		|-- BlockMessage --|
 		// After all important actions are done: Check if this _script should block the message.
-		if (DCheckCondition(DGetParamRaw(_script+"ExclusiveMessage", false, DN))){
+		if (DCheckCondition(DGetParamRaw(_script+"ExclusiveMessage", false, DN), false)){	// T-196: an empty ExclusiveMessage= stays off.
 			BlockMessage()
 			DPrint("ExclusiveMessage: Message has been blocked.")
 			return
@@ -1925,10 +1925,12 @@ SourceObj 	  = null	//	The actual source of a message.
 	# |-- 		§Pre_Activation_Checks 		--|
 	/*Script activation Count and Capacitors are handled via Object Data, in this section they are set and controlled.*/
 	# |--	Custom Condition Parameter 	--|
-	function DCheckCondition(Condition){
-	/* Evaluates user defined conditions.*/
+	function DCheckCondition(Condition, ifEmpty = true){
+	/* Evaluates user defined conditions. An empty string (Condition="" or Condition=;) is no condition: ifEmpty. */
 		if (typeof Condition != "string")
 			return Condition
+		if (Condition == "")												// T-196: Condition[0] threw on every message.
+			return ifEmpty
 		
 		// Evaluate via _ operator?
 		if (Condition[kGetFirstChar] == '_')								// _ operator will have it's own behavior.
