@@ -525,9 +525,9 @@ DHitScanTrapTOn=TurnOn;DHitScanTrapTarget=<objB>
 ```
 
 **Pass:** on a hit, the TurnOn arrives at B after 3 seconds and repeats twice more. Add
-`DHitScanTrapTCapacitorFalloff=2` and confirm the falloff timer fires under the `T` name —
-**blocked by T-134**: no T capacitor is ever charged, so no falloff timer starts. Skip this check
-until T-134 is fixed.
+`DHitScanTrapTCapacitor=3;DHitScanTrapTCapacitorFalloff=2` and confirm the falloff timer fires under
+the `T` name (with `DHitScanTrapTDebug=1`, the T capacitor count drops back between hits). This
+needed the T-134 fix (§12.6): before it, no T capacitor was ever charged.
 **Old:** nothing arrived at all — the delayed branch was scheduled under a name no handler matched.
 
 **Save/load during a pending `TDelay`:** the delayed chain must survive (the new `OnBeginScript`
@@ -1146,6 +1146,32 @@ repeat stopped.
 MCP bridge: `eval` `Object.Destroy(<trap id>)`). **Pass:** no monolog errors in the following frames. **Old:** the copy's
 (and any T-side) entry stayed in the handler and kept calling `FrameUpdate` on the ended script.
 
+### 12.6 `DTrigger` T-side `Count` / `Capacitor` (T-134 — `5121bb5`)
+
+*Was:* `TCount`, `TCapacitor`, `TOn/TOffCapacitor` were ignored on every `DTrigger`, base and copies,
+because their data slots were never created; `TCapacitorFalloff` therefore never ran. dstest:
+`tools/dstest/tests/test_trigger_tcounters.nut`. `script_reload` (or re-adding the script) is needed
+after changing these parameters, as for the plain `Count` / `Capacitor`.
+
+On the §5.4 `DHitScanTrap`, without `TDelay`:
+
+```
+DHitScanTrapOn=Test;DHitScanTrapFrom=[me];DHitScanTrapTo=player
+DHitScanTrapTOn=TurnOn;DHitScanTrapTarget=<objB>;DHitScanTrapTCapacitor=2;DHitScanTrapTCount=1
+```
+
+**Run:** switch B off, send `Test` twice (player in view). **Pass:** B turns on at the second
+`Test` only (capacitor 2). Switch B off and send `Test` twice more: nothing (count 1 used up).
+Send `ResetCount` (e.g. a button with `DRelayTrapTOn=ResetCount` linked to the trap), then `Test`
+twice: B turns on again. **Old:** B turned on at the first `Test`
+and every later one.
+
+**Copies:** the same with `DHitScanTrapCopies=2`, `DHitScanTrap2On=Test2` and the parameters under
+`DHitScanTrap2…` (`DHitScanTrap2TCapacitor=2` etc.) — same pass criterion for `Test2`.
+
+**Falloff:** `DHitScanTrapTCapacitor=3;DHitScanTrapTCapacitorFalloff=1`: two `Test`s, wait > 1 s,
+one `Test` — B must stay off (one charge decayed); one more `Test` turns it on.
+
 ---
 
 ## 13. `DScript File&Blob.nut` — `dfile` / `dblob` / `dCSV`
@@ -1316,8 +1342,6 @@ came out even. Verify against the `{` recipes rather than the census.
 - **T-91 as a design property** — hardened at the known sites, but any new code mutating `_script`
   must still restore it on every exit path. `RepeatForCopies` and `DHub.OnMessage` now restore on
   every exit (section 12.4); the hand-juggled `DTrigger` sites still restore on normal paths only.
-- **T-134** — a `DTrigger`'s T-side `Count` / `Capacitor` are never initialised, so they (and
-  `TCapacitorFalloff`) are ignored; failing test in `tools/dstest/known_bugs/test_trigger_tcounters.nut`.
 - `DScript_ModdingTools.nut` has never had a line-by-line review (skipped mid-run in wave 2).
 - The undercover suite's *tracked* bugs are fixed, but the suite has no line-by-line review either.
 
