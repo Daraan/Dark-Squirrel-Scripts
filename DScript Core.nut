@@ -1686,6 +1686,7 @@ SourceObj 	  = null	//	The actual source of a message.
 				_script = name					// T-91: restore the base name if the callee throws - else every later parameter lookup on this instance is corrupt.
 				throw err
 			}
+			_script = name						// T-121/T-122: the callee may return early inside its copy pass (ExclusiveMessage, OnTimer) before the innermost reset - restore here too.
 			return false						// Not last copy
 		}
 		return true								// No Copies
@@ -2866,6 +2867,7 @@ static DHubParameters = ["DHubTOn","DHubTarget","DHubTDest","DHubCount","DHubCap
 				_script = sub_script + curCopy
 			} while(_script in baseDN && ~message().flags & 2)	// if message got blocked via ExclusiveMessage stop.
 		}
+		_script = classname		// T-102: every branch above points _script at a sub-script; OnBeginScript and OnTimer end here too.
 	}
 	
 	/* function DoOn(DN){
