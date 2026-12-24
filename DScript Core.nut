@@ -68,7 +68,7 @@ There are three categories of output prints in this file, labeled as these at th
 // Adjustable Constants are in the DConfig*.nut files.
 // ----------------------------------------------------------------
 
-const kDegToRad			= 0.01745	// DegToRad PI/180
+const kDegToRad			= 0.0174532925	// DegToRad PI/180 (T-163: was truncated to 0.01745)
 
 
 ##		|--			#	For Readability		#			--|	
@@ -189,7 +189,8 @@ DScript <- {
 //	|-- Data type functions --|
 	_IntExp 	= ::regexp(@" *-?\d+ *")
 	_FloatExp 	= ::regexp(@" *-?\d+\.\d+ *")
-	
+	_FileLocCache = {}		// T-155: '>' operator, file name -> path found by Engine.FindFileInPath. Hits only; lives until the VM reloads.
+
 	function IsNumber(d){
 		if (d[kGetFirstChar] <= '9'){					// precheck for performance. regexp is slow. '-' is < '9' 
 			if (::DScript._IntExp.match(d))
@@ -906,6 +907,7 @@ DScript <- {
 				break
 			case eDQVarType.kCampaignBlob :
 				::Quest.BinSet(name, value)
+				break										// T-124: fell into Quest.Set and skipped the QuestChange notify
 			default:
             	return ::Quest.Set(name, value, type)
 		}
@@ -1308,17 +1310,20 @@ SubVersion 	= 0.72
 				}
 				local key 	 = divide[3]
 				
-				local sref = ::string()
-				if (::Engine.FindFileInPath("install_path", divide[2], sref))	// TODO cache location, check FM
-					{
-					// TODO: use the resolved path in sref.
-					
-					}
-				else
-					{
-					return ::DScript._FormatForReturn(null, returnInArray)	// T-67: file not found - do not open an unvalidated path.
-					}
-				
+				// T-155: resolve each file name once. A miss is not cached, so a file added later is found;
+				// a cached path whose file vanished is evicted below when the open fails.
+				local locCache = ::DScript._FileLocCache
+				local sref = null
+				if (divide[2] in locCache)
+					sref = locCache[divide[2]]
+				else {
+					local found = ::string()
+					if (!::Engine.FindFileInPath("install_path", divide[2], found))	// TODO check FM
+						return ::DScript._FormatForReturn(null, returnInArray)	// T-67: file not found - do not open an unvalidated path.
+					sref = found.tostring()
+					locCache[divide[2]] <- sref
+				}
+
 				/*
 				divide >3 are optional
 				local offset	= divide[4]
@@ -1336,17 +1341,25 @@ SubVersion 	= 0.72
 						separator = divide[5][0]
 				}
 				local ofile  = ::dblob.open( sref )//divide[2],divide[1])
+				if (!ofile){													// read failed or the cached path vanished
+					if (divide[2] in locCache)
+						delete locCache[divide[2]]								// T-155: search the path again next time
+					return ::DScript._FormatForReturn(null, returnInArray)
+				}
 				local offset = 0
 				if (divide.len() > 4){
 					// offset, can be another string or hard integer.
 					if (divide[4] != ""){
-						if (divide[4][kGetFirstChar] == '#')
+						if (divide[4][kGetFirstChar] == '#'){
 							offset = divide[4].slice(kRemoveFirstChar).tointeger()
+							if (offset >= ofile.len())								// nothing can match from EOS on: the key resolves as absent
+								DPrint("Warning: Offset " + divide[4] + " is at or past the end of file " + divide[2] + " (" + ofile.len() + " bytes). Key " + key + " resolves as absent.", kDoPrint, ePrintTo.kMonolog)
+						}
 						else{
 							offset = ofile.find(divide[4])
 							#DEBUG WARNING
 							if (offset == null){
-								DPrint("Warning: Offset " + divide[4] + " not found in file " + divide[2] + "using 0 instead.", kDoPrint)
+								DPrint("Warning: Offset " + divide[4] + " not found in file " + divide[2] + ", using 0 instead.", kDoPrint, ePrintTo.kMonolog)
 								offset = 0
 							} else
 								offset++	// to start 1 behind it.
@@ -1576,11 +1589,24 @@ SubVersion 	= 0.72
 	}
 
 	#  |--  §Conditional_Debug_Print 	--|
+	_dDebugFlags = null		// DPrint memo: effective script name -> [Script]Debug value. Created per instance on first use.
+
 	function DPrint(dbgMessage = null, DoPrint = null, mode = 3) 	// default mode = ePrintTo.kMonolog | ePrintTo.kUI)
 	{
 		if (!DoPrint){
-			// Enabled via user parameter?
-			mode = DGetParamRaw((("_script" in this)? _script : GetClassName())+"Debug", false)
+			// Enabled via user parameter? userparams() never changes for an instance (API reference: parsed once,
+			// cached), so the flag is memoised per effective name - _script covers copies and DTrigger's T namespace.
+			// A <Script>Debug key written into userparams() at run time (MCP bridge) also needs `_dDebugFlags = null`.
+			local key = ("_script" in this)? _script : GetClassName()
+			if (key != null && "_dDebugFlags" in this){				// a foreign `this` (DScript.DPrint delegate) has no memo slot
+				if (!_dDebugFlags)
+					_dDebugFlags = {}								// per instance: a class-level table default would be shared
+				if (!(key in _dDebugFlags))
+					_dDebugFlags[key] <- DGetParamRaw(key + "Debug", false)
+				mode = _dDebugFlags[key]
+			}
+			else
+				mode = DGetParamRaw(key + "Debug", false)
 		}
 		if (mode){	//*magic trick*
 			if (dbgMessage)
@@ -1855,14 +1881,14 @@ SourceObj 	  = null	//	The actual source of a message.
 		local bmsg = message()
 		local mssg = bmsg.message
 		#DEBUG POINT 1
-		DPrint("\r\nStage 1 - Received a Message:\t" + mssg + " from " + bmsg.from, false, ePrintTo.kUI | ePrintTo.kMonolog)	
+		if (DPrint()) DPrint("\r\nStage 1 - Received a Message:\t" + mssg + " from " + bmsg.from, false, ePrintTo.kUI | ePrintTo.kMonolog)	
 #		|-- Get the SourceObj --|
 		SourceObj = bmsg._dFROM			// easy.
 		
 #		|--	Is the message valid? --|
 		//React to the received message? Checks if the message is in the set of specified commands.		
 		if (DGetParam(_script+"On", DGetParam("DefOn", "TurnOn", this, kReturnArray), DN, kReturnArray).find(mssg) != null){
-			DPrint("Stage 2 - Got a valid DoOn(1) message:\t"+mssg +" from "+SourceObj)					#DEBUG POINT 2a			
+			if (DPrint()) DPrint("Stage 2 - Got a valid DoOn(1) message:\t"+mssg +" from "+SourceObj)					#DEBUG POINT 2a			
 #			|--	Is a condition set? --|
 			if (DCheckCondition(DGetParamRaw(_script+"OnCondition", DGetParamRaw(_script+"Condition", true, DN), DN))){
 #				|--	Check the parameters of the script. --|
@@ -1873,7 +1899,7 @@ SourceObj 	  = null	//	The actual source of a message.
 				DPrint("Stage 2X - [On]Condition parameter evaluated to false")
 		}
 		if (DGetParam(_script+"Off", DGetParam("DefOff", "TurnOff", this, kReturnArray), DN, kReturnArray).find(mssg) != null){
-			DPrint("Stage 2 - Got a valid DoOff(0) message:\t"+mssg +" from "+SourceObj)				#DEBUG POINT 2b
+			if (DPrint()) DPrint("Stage 2 - Got a valid DoOff(0) message:\t"+mssg +" from "+SourceObj)				#DEBUG POINT 2b
 			if (DCheckCondition(DGetParamRaw(_script+"OffCondition", DGetParamRaw(_script+"Condition", true, DN), DN))){
 				if (DCheckParameters(DN, kScriptTurnOff))
 					DoOff(DN)
@@ -2011,7 +2037,7 @@ SourceObj 	  = null	//	The actual source of a message.
 			{
 				local Count = SetData(_script+"Counter",GetData(_script+"Counter")+1)
 				#DEBUG POINT 4A
-				DPrint("Stage 4A - Current Count: "+Count)
+				if (DPrint()) DPrint("Stage 4A - Current Count: "+Count)
 				if (Count > DGetParam(_script + "Count", FALSE, DN)){
 					// Over the Max abort.
 					#DEBUG POINT 4X
@@ -2089,7 +2115,7 @@ SourceObj 	  = null	//	The actual source of a message.
 		//No Delay. Execute the scripts ON or OFF functions.
 		## |-- Normal Activation --|
 		#DEBUG POINT
-		DPrint("Stage 5 - Script will be executed. Source Object was: ("+SourceObj+")")
+		if (DPrint()) DPrint("Stage 5 - Script will be executed. Source Object was: ("+SourceObj+")")
 		return true		// #NOTE #NEW: DCheckParameters does not auto start anymore.
 	}
 	

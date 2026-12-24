@@ -4,7 +4,7 @@
 // parent * R(rel), parent = player object) is an assumption - see docs/HUD_ROTATION.md.
 
 local H = DHudObject
-local TOL = 2e-3        // ~0.1 deg. kDegToRad = 0.01745 is truncated ("90" = 89.983 deg) and the gimbal
+local TOL = 2e-3        // ~0.1 deg: the gimbal
                         // branch snaps pitch to +-90 within ~0.08 deg of the pole
 
 // --- independent reference: nested matrices, written out by hand ---
@@ -69,11 +69,11 @@ DTest("MatrixToAngles round trip over a grid, incl. pitch +-90 and wrap-around",
 		local a = vector(b, p, h)
 		local back = H.MatrixToAngles(H.AnglesToMatrix(a))
 		SameRot(back, a, "round trip")
-		AssertTrue(fabs(back.y) <= 90.02, "pitch range " + Str(back))        // PI/2 / kDegToRad = 90.017
-		AssertTrue(fabs(back.x) <= 180.04 && fabs(back.z) <= 180.04, "bank/heading range " + Str(back))
+		AssertTrue(fabs(back.y) <= 90.001, "pitch range " + Str(back))       // T-163: was 90.017 with kDegToRad = 0.01745
+		AssertTrue(fabs(back.x) <= 180.001 && fabs(back.z) <= 180.001, "bank/heading range " + Str(back))
 		if (fabs(Wrap(p)) < 89 && Wrap(p) == p) {   // away from the pole the triple is unique
-			// 0.2: each 360 an angle wraps costs 360 * (1 - 0.01745 / (PI/180)) = 0.068 deg (T-163); 720 wraps twice
-			AssertTrue(fabs(Wrap(back.x - b)) < 0.2 && fabs(back.y - p) < 0.01 && fabs(Wrap(back.z - h)) < 0.2,
+			// T-163: with kDegToRad = 0.01745 each 360 wrap cost 0.068 deg (720: 0.14), so this needed 0.2
+			AssertTrue(fabs(Wrap(back.x - b)) < 0.01 && fabs(back.y - p) < 0.01 && fabs(Wrap(back.z - h)) < 0.01,
 				"same triple modulo 360: " + Str(a) + " -> " + Str(back))
 		}
 		n++
@@ -319,4 +319,12 @@ DTest("DObjectFaceTarget ExactRotation=1 applies the composed facing", function 
 	World.Send(0, viewer, "TurnOn")
 	local m = H.AnglesToMatrix(Property.Get(viewer, "PhysState", "Facing"))
 	AssertTrue(fabs(m[7] - sqrt(0.5)) < 1e-3, "+y tilted up towards the target")
+})
+
+DTest("T-163: kDegToRad is PI/180, so 90 deg is exactly a quarter turn", function () {
+	AssertTrue(fabs(kDegToRad * 180 - PI) < 1e-5, "kDegToRad * 180 = " + (kDegToRad * 180))
+	local m = H.AnglesToMatrix(vector(0, 90, 0))
+	AssertTrue(fabs(m[0]) < 1e-5, "cos(90) is " + m[0] + " (3e-4 with the truncated 0.01745)")
+	local back = H.MatrixToAngles(H.AnglesToMatrix(vector(10, 20, 30 + 720)))
+	AssertTrue(fabs(Wrap(back.z - 30)) < 0.01, "two heading wraps come back on 30, got " + Str(back))
 })
