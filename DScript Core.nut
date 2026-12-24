@@ -1649,12 +1649,17 @@ SourceObj 	  = null	//	The actual source of a message.
 	function ConstructParameters(keepExisting = false){
 			// NOTE! possible TODO: Counter, Capacitor objects will not work when created in game!
 			// Doing this on BeginScript would need some sorta lock so it only happens once. Don't really want to create a extra data slot for every script.
+		ConstructSlots(keepExisting)
+		return RepeatForCopies(::callee(), keepExisting)				#NOTE Use callee() or worst case function on child is called.
+	}
+
+	function ConstructSlots(keepExisting){
+	/* The Count/Capacitor data slots of the current _script, without the copy pass (T-134: DTrigger reuses it for its T names). */
 		local DN 	 = userparams()
 		if (DGetParam(_script+"Count",		 0,DN)	  )	{if (!keepExisting || !IsDataSet(_script+"Counter"))	SetData(_script+"Counter",		0)}	else {ClearData(_script+"Counter")} //Automatic clean up.
 		if (DGetParam(_script+"Capacitor",	 1,DN) > 1)	{if (!keepExisting || !IsDataSet(_script+"Capacitor"))	SetData(_script+"Capacitor",	0)}	else {ClearData(_script+"Capacitor")}
 		if (DGetParam(_script+"OnCapacitor", 1,DN) > 1)	{if (!keepExisting || !IsDataSet(_script+"OnCapacitor"))	SetData(_script+"OnCapacitor",	0)}	else {ClearData(_script+"OnCapacitor")}
 		if (DGetParam(_script+"OffCapacitor",1,DN) > 1)	{if (!keepExisting || !IsDataSet(_script+"OffCapacitor"))	SetData(_script+"OffCapacitor",0)}	else {ClearData(_script+"OffCapacitor")}
-		return RepeatForCopies(::callee(), keepExisting)				#NOTE Use callee() or worst case function on child is called.
 	}
 
 #	|-- Repeat caller for Copies --|
@@ -2228,6 +2233,34 @@ class DTrigger extends DRelayTrap
 			return typeof this
 	}
 
+	/* The base name and every copy name: [X, X2, ... Xn]. */
+	function ScriptNames(){
+		local cname = typeof this
+		local names = [cname]
+		local copies = DGetParam(cname + "Copies", 1, userparams()).tointeger()
+		for (local i = 2; i <= copies; i++)
+			names.append(cname + i)
+		return names
+	}
+
+	function ConstructParameters(keepExisting = false){
+		local result = base.ConstructParameters(keepExisting)	// base name and copies
+		foreach (name in ScriptNames()){						// T-134: the same slots for each T namespace (XTCounter, X2TCapacitor, ...).
+			_script = name + "T"
+			ConstructSlots(keepExisting)
+		}
+		_script = typeof this
+		return result
+	}
+
+	["On" + kResetCountMsg] = function(){
+		foreach (name in ScriptNames()){						// T-134: the T counters reset with the plain ones.
+			if (IsDataSet(name + "TCounter"))
+				SetData(name + "TCounter", 0)
+		}
+		base["On" + kResetCountMsg]()
+	}
+
 	/* T-131: the effective script name - base or copy - that a T-suffixed timer name or per-frame key
 		belongs to, or null. "X2TDelayed" -> "X2"; "XT" -> "X". Copies schedule under their own name. */
 	function TOwner(name, suffix){
@@ -2299,12 +2332,7 @@ class DTrigger extends DRelayTrap
 
 	function OnBeginScript(){
 		// Re-register per-frame T repeats after load, for the base and every copy (T-131).
-		local cname  = typeof this
-		local copies = DGetParam(cname + "Copies", 1, userparams()).tointeger()
-		if (copies < 1)
-			copies = 1									// the base always counts, even with Copies=0
-		for (local i = 1; i <= copies; i++){
-			local name = i == 1? cname : cname + i
+		foreach (name in ScriptNames()){
 			if (!IsDataSet(name + "TInfRepeat"))
 				continue
 			local data = GetData(name + "TInfRepeat")
@@ -2315,7 +2343,7 @@ class DTrigger extends DRelayTrap
 				::DHandler.PerFrame_ReRegister(this, delay)
 			}
 		}
-		_script = cname
+		_script = typeof this
 		base.OnBeginScript()
 	}
 

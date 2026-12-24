@@ -69,11 +69,9 @@ DTest("T-131: TrigProbe: a copy's TDelay with TRepeat reschedules under the copy
 	AssertEq(::gCaught[2], "Copy2On")
 })
 
-// T-134 leaves T capacitor slots uninitialised; seed the slot by hand to reach the falloff path.
 DTest("T-131: TrigProbe: a copy's TCapacitorFalloff decays the copy's T capacitor", function () {
 	local trap = PRig("TrigProbe", "Copies=2;2On=Foo;2TCapacitor=3;2TCapacitorFalloff=1;2TOn=Copy2On")
 	local inst = World.GetScript(trap, "TrigProbe")
-	inst.SetData("TrigProbe2TCapacitor", 0)
 	PFire(trap, "Foo")
 	AssertEq(inst.GetData("TrigProbe2TCapacitor"), 1, "charged once")
 	World.Advance(1.5)
