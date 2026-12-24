@@ -1151,7 +1151,7 @@ DRelayTrapCopies=2;DRelayTrap2On=Foo;DRelayTrap2TOn=TurnOff;DRelayTrap2Exclusive
 Change `DRelayTrapCopies=2` to `DRelayTrapCopies=3` and add `DRelayTrap3On=Foo;DRelayTrap3TOn=TurnOn`:
 E still only turns B off —
 an exclusive copy stops the later copies, the same way a base `ExclusiveMessage` stops all copies.
-That is kept on purpose.
+That is kept on purpose (confirmed by the author, 2026-12-24).
 
 **T-121 — copy timer.** A's Design Note:
 

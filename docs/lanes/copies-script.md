@@ -36,8 +36,8 @@ mechanism in the shared function; no return site patched.
 
 Behaviour kept and pinned by a test: an exclusive copy stops the later copies (copy 2 blocks copy 3),
 just as a base `ExclusiveMessage` stops all copies. Copies emulate later script slots. The T-122
-row asked for a decision here. I kept the current behaviour and documented it; the user may
-want to confirm.
+row asked for a decision here. I kept the current behaviour and documented it. **Confirmed by the
+user on 2026-12-24: keep it.**
 
 **`DHub.OnMessage` (`:2941` at HEAD)** — `_script = classname` as the last statement (T-102). It has no
 early return, and `OnBeginScript` / `OnTimer` both end in `OnMessage()`, so one line covers all
