@@ -397,6 +397,36 @@ first stage print it has no effect unless you also run `inst._dDebugFlags = null
 
 ---
 
+### 3.17 Empty vector and box fields (T-104, `lane/qvar-consistency`)
+
+*Was:* `<x,y,z>` and the `{(x,y,z)` box split on `,` with `split()`, which drops empty fields:
+`<1,,3>` lost its middle field (fewer than three left: an empty vector), and `<1,2,>` threw in
+`tofloat()`. The box also read positions as `ancpos[i]` / `objpos[i]`; the engine documents only
+`.x .y .z` on a vector, so it now reads them by name. Both use `DScript.SplitKeepEmpty`; an empty
+field is 0, and in the box a 0 leaves that axis unchecked.
+
+```
+DArmAttachmentPos=<1,,3>
+DArmAttachmentPos=<1,2,>
+```
+
+**Pass:** the first places the attachment at (1, 0, 3), the second at (1, 2, 0); no
+`cannot convert the string`. With the MCP bridge: `eval` of
+`DScript.SplitKeepEmpty("1,,3", ",").len()` gives 3.
+
+Box: a Marker at the origin, `@Human` A at (1, 100, 1) (far on Y only), B at (10, 0, 10), C at
+(1, 1, 1):
+
+```
+DRelayTrapOn=Test;DRelayTrapDebug=1;DRelayTrapTarget={<(5,,5):@Human
+DRelayTrapOn=Test;DRelayTrapDebug=1;DRelayTrapTarget={<(5,5,5):@Human
+```
+
+**Pass:** the first targets A and C (y unchecked), the second only C. **Old:** the first checked
+x and y (A dropped), and either form may have thrown on `ancpos[0]` — note the error text if so.
+Known, not changed: `{>(…)` drops an object that is inside the box on *any* checked axis, not only
+one inside on all of them.
+
 ## 4. `DBaseTrap` — staging and parameters
 
 Base object: a Marker with `DRelayTrap`, target = a second Marker carrying a `DRelayTrap` with

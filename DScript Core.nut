@@ -1625,21 +1625,23 @@ SubVersion 	= 0.72
 					
 				local dovec 	= head.find("(")
 				local boxlimit	= [::array(3), ::array(3)]	// nested array 2x3
+				local axes		= ["x", "y", "z"]				// T-104: a vector has no [0] [1] [2], only .x .y .z (API reference, dstest mock)
 				if (dovec){									// can't be at pos 0.
 					if (head[dovec - 1] == '>')
 						values[2] = true
 					local vend = head.find(")", dovec)
 					if (vend == null)						// tolerate a missing ')'
 						vend = pct ? pct : head.len()
-					local val = ::split(head.slice(dovec + 1, vend), ",")
+					local val = ::DScript.SplitKeepEmpty(head.slice(dovec + 1, vend), ",")	// T-104: (5,,5) keeps y in its place
 					if (val.len() > 3)
 						val.resize(3)
 					values[3] = []
 					foreach (i,v in val){					// remove 0 from the array to only iterate over the necessary parts.
-						v = ::strip(v).tofloat()
+						v = ::strip(v)
+						v = v == "" ? 0 : v.tofloat()		// an empty field is 0: that axis is not checked
 						if (v){
-							boxlimit[0][i] = ancpos[i] - v
-							boxlimit[1][i] = ancpos[i] + v
+							boxlimit[0][i] = ancpos[axes[i]] - v
+							boxlimit[1][i] = ancpos[axes[i]] + v
 							values[3].append(i)
 						}
 					}
@@ -1663,14 +1665,15 @@ SubVersion 	= 0.72
 						}
 						if (values[3]){
 							foreach (i in values[3]){ // alternatively an empty array could be checked and skipped. But seams not to be faster.
+								local p = objpos[axes[i]]
 								if (values[2]){
 									// > remove if in bbox
-									if (objpos[i] > boxlimit[0][i] && objpos[i] < boxlimit[1][i])
+									if (p > boxlimit[0][i] && p < boxlimit[1][i])
 										return false
 								}
 								else {
 									// < remove if outside
-									if (objpos[i] < boxlimit[0][i] || objpos[i] > boxlimit[1][i])
+									if (p < boxlimit[0][i] || p > boxlimit[1][i])
 										return false
 								}
 							}
@@ -1684,14 +1687,14 @@ SubVersion 	= 0.72
 			case '<':	//vector
 				// NewDark split() matches the separator as ONE literal substring, not a char set - only single-char separators actually split.
 				local ar = ::split(str.slice(1), ",")				// drop the leading '<', split on ',' alone.
+				if (ar.len() < 3 || str.find(",,") != null || str[1] == ',')	// T-104: split() dropped an empty field - <1,,3> must stay (1,0,3)
+					ar = ::DScript.SplitKeepEmpty(str.slice(1), ",")
 				if (ar.len() < 3)								// T-97: fewer than three components - the indexes below threw.
 					return ::DScript._FormatForReturn(::vector(), returnInArray)
-				local z  = ::strip(ar[2])
-				if (z == "")									// T-97: an empty third component made z[z.len()-1] throw.
-					z = "0"
-				if (z[z.len()-1] == '>')							// documented syntax <x,y,z> - drop the closing bracket.
-					z = z.slice(0, -1)
-				return ::DScript._FormatForReturn( ::vector(::strip(ar[0]).tofloat(), ::strip(ar[1]).tofloat(), z.tofloat()), returnInArray) 
+				local x = ::strip(ar[0]), y = ::strip(ar[1]), z = ::strip(ar[2])
+				if (z != "" && z[z.len()-1] == '>')				// documented syntax <x,y,z> - drop the closing bracket.
+					z = ::strip(z.slice(0, -1))
+				return ::DScript._FormatForReturn( ::vector(x == "" ? 0.0 : x.tofloat(), y == "" ? 0.0 : y.tofloat(), z == "" ? 0.0 : z.tofloat()), returnInArray)	// an empty component is 0
 			case '#':	//needed for +#ID+ identification.	#NOTE: Not needed anymore but highly recommended.
 				try return ::DScript._FormatForReturn(str.slice(1).tointeger(), returnInArray)
 				catch (e) return ::DScript._FormatForReturn(str, returnInArray)		// T-196: '#x' is no number.
