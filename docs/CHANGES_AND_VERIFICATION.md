@@ -1043,6 +1043,15 @@ DObjectPanToOn=TurnOn;DObjectPanToTarget=player;DObjectPanToSpeed=3;DObjectPanTo
 | `DoOff` before any `DoOn` | Send TurnOff first | No throw |
 | T-66 `FixedTime` reachable | `DDirectorFixedTime=0` | The per-frame path runs; default (unset) behaves exactly as shipped | 
 
+**T-211 waypoint T delays (`lane/dhub-rewrite`).** On a working director with a light L:
+`OnReachedWaypoint1Target=L;OnReachedWaypoint1TDelay=1F`. **Pass:** from waypoint 1 on, L gets
+TurnOn every frame (switch it off: it comes back on at once); the ride carries on normally.
+**Old:** the repeat ran `DoOn` every frame (an error in `monolog.txt`, the ride restarts or
+stalls) and L got nothing. Then instead `OnLeavingWaypoint2TDelay=1;OnLeavingWaypoint2TRepeat=2`
+with no `Target`, but a `ScriptParams` link from the director to L with data `2`: **Pass:** L gets
+TurnOn 1, 2 and 3 s after leaving waypoint 2. **Old:** nothing. A per-frame waypoint repeat does not
+survive a save-game load (known limit). dstest: `test_director_trepeat.nut`.
+
 ### 10.2 ⚠ `DHudObject` / `DHudCompass` / `DObjectFaceTarget` / `DObjectPanTo` — basic and `ExactRotation` modes (T-160..T-166)
 
 `[Script]ExactRotation=0` (default) is basic mode: the original Euler sums, exact only for single-axis offsets.
