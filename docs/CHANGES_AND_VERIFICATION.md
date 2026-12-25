@@ -1077,6 +1077,14 @@ themselves run on after the ride and end when the next ride starts. `OnCanceledT
 **Old:** nothing (the index was lost). A user script `OnHit` (a `DTrigger` named `On…`) on the same
 object keeps its own `OnHitTDelay`. dstest: `test_director_trepeat.nut`.
 
+**T-215 waypoint messages per direction.** On a working director with lights L and M:
+`OnLeavingWaypoint2Target=L;DDirectorTOff=TurnOn;OnReachedWaypoint2Target=M;DDirectorTOn=TurnOff`,
+with L off and M on. **Pass:** on leaving waypoint 2, L goes on; on reaching it, M goes off.
+**Old:** L got TurnOff (`DDirectorTOff` was never read). Then add `OnLeavingWaypoint2TOn=TurnOff`
+`script_reload`, then enter game mode (`script_reload` sends no BeginScript): **Pass:** `monolog.txt`
+shows `WARNING: OnLeavingWaypoint2TOn is ignored - OnLeavingWaypoint2 relays as Off; use
+OnLeavingWaypoint2TOff` once per game-mode entry (also with `DDirectorCopies=2`), and the ride still turns L on. No warning in the game (`Thief2.log`). dstest: `test_director_messages.nut`.
+
 **T-212 `DObjectPanTo` per-frame T repeat (`df72e82`).** A viewer with `DObjectPanTo`,
 `DObjectPanToTarget=<obj>;DObjectPanToTOff=TurnOn;DObjectPanToOffTDest=<light L>;DObjectPanToTDelay=1F`,
 TurnOn. **Pass:** the viewer pans once and stops; from then on L gets TurnOn every frame (switch it

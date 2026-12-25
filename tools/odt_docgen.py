@@ -546,6 +546,11 @@ def sec_tweq_director() -> str:
           "|On[Reached/Leaving]Waypoint<n>Target|, or from ScriptParams links on the "
           "`DDirector` itself whose link data is the waypoint index — prefix that index "
           "with |+| for arrival only and with |-| for departure only."),
+        p("~ReachedWaypoint<n>~ and ~Canceled~ relay as On: they send "
+          "|On<msg>TOn|, else `DDirectorTOn`, else ~TurnOn~. ~LeavingWaypoint<n>~ and "
+          "~ReachedEndpoint~ relay as Off: |On<msg>TOff|, else `DDirectorTOff`, else "
+          "~TurnOff~. A key for the other direction (|OnLeavingWaypoint2TOn|) is never read; "
+          "the editor prints a warning about it when you enter game mode."),
     ])
 
 
