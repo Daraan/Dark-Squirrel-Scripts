@@ -424,7 +424,7 @@ DRelayTrapOn=Test;DRelayTrapDebug=1;DRelayTrapTarget={<(5,5,5):@Human
 
 **Pass:** the first targets A and C (y unchecked), the second only C. **Old:** the first checked
 x and y (A dropped), and either form may have thrown on `ancpos[0]` — note the error text if so.
-Known, not changed: `{>(…)` drops an object that is inside the box on *any* checked axis, not only
+Known, not changed (T-211): `{>(…)` drops an object that is inside the box on *any* checked axis, not only
 one inside on all of them.
 
 ## 4. `DBaseTrap` — staging and parameters
