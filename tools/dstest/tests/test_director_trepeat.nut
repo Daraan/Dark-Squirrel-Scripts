@@ -147,6 +147,7 @@ DTest("T-211 review: StopWaypointRepeats (the ride's DoOff) ends per-frame and t
 	r.s.StopWaypointRepeats()
 	AssertFalse(r.s.IsDataSet("OnReachedWaypoint1TInfRepeat"))
 	AssertFalse(r.s.IsDataSet("OnLeavingWaypoint1TInfRepeat"))
+	AssertFalse(r.s.IsDataSet("OnLeavingWaypoint1Idx"), "stored index cleared")
 	::gCaught = []
 	RunFrame(); World.Advance(3.0)
 	AssertEq(::gCaught.len(), 0, "nothing relays any more")

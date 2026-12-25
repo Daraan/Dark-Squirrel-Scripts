@@ -1069,15 +1069,16 @@ TurnOn every frame (switch it off: it comes back on at once); the ride carries o
 stalls) and L got nothing. Then instead `OnLeavingWaypoint2TDelay=1;OnLeavingWaypoint2TRepeat=2`
 with no `Target`, but a `ScriptParams` link from the director to L with data `2`: **Pass:** L gets
 TurnOff (leaving is the Off action) 1, 2 and 3 s after leaving waypoint 2. **Old:** nothing.
-Review fixes (`lane/dhub-rewrite`): with the first setup, save during the ride and load: **Pass:** L
+Review fixes (`4c8fbe7`): with the first setup, save during the ride and load: **Pass:** L
 keeps getting TurnOn every frame; at the end of the ride (or on cancel) it stops. **Old:** after the
-load it never came back, and without a load it never stopped. `OnCanceledTDelay=1` with a
+load it never came back, and without a load it never stopped. Repeats on `ReachedEndpoint`/`Canceled`
+themselves run on after the ride and end when the next ride starts. `OnCanceledTDelay=1` with a
 `ScriptParams` link whose data is the active waypoint: **Pass:** L gets TurnOn 1 s after the cancel.
 **Old:** nothing (the index was lost). A user script `OnHit` (a `DTrigger` named `On…`) on the same
 object keeps its own `OnHitTDelay`. dstest: `test_director_trepeat.nut`.
 
-**T-212 `DObjectPanTo` per-frame T repeat (`lane/dhub-rewrite`).** A viewer with `DObjectPanTo`,
-`DObjectPanToTarget=<obj>;DObjectPanToTOff=TurnOn;DObjectPanToTDest=<light L>;DObjectPanToTDelay=1F`,
+**T-212 `DObjectPanTo` per-frame T repeat (`df72e82`).** A viewer with `DObjectPanTo`,
+`DObjectPanToTarget=<obj>;DObjectPanToTOff=TurnOn;DObjectPanToOffTDest=<light L>;DObjectPanToTDelay=1F`,
 TurnOn. **Pass:** the viewer pans once and stops; from then on L gets TurnOn every frame (switch it
 off: it comes back on at once). **Old:** the viewer kept re-starting the pan every frame and L got
 nothing. dstest: `test_pan_trepeat.nut`.
