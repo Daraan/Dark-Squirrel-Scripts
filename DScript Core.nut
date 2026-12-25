@@ -1455,7 +1455,7 @@ SubVersion 	= 0.72
 				// Objects native name.
 				if (divide.len() == 3){
 					// [1] Object, [2] objnames or objdesc
-					if (divide[2].tolower() == "objnames" || divide[2].tolower() == "objdescs")			// TODO no OBJDESC need another field.
+					if (divide[1] != "" && (divide[2].tolower() == "objnames" || divide[2].tolower() == "objdescs"))	// T-117: >>objnames has no object. TODO no OBJDESC need another field.
 						return ::DScript._FormatForReturn(::Data.GetObjString(::DScript.StringToObjID(DCheckString(divide[1])), divide[2]), returnInArray)
 					else
 						DPrint("ERROR: File operator '>' wrong format", kDoPrint, ePrintTo.kMonolog | ePrintTo.kUI)
