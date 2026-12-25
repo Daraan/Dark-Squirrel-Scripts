@@ -2357,8 +2357,8 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 		ClearData(_script + "InfRepeat")
 		if (typeof data == "string" && (data.find("F") == 0 || data.find("F") == 1))	// per-frame registration ("F<key>" / "<action>F<key>")
 			::DHandler.PerFrame_DeRegister(this)
-		else if (typeof data == "string")
-			::DHandler.PerMidFrame_DeRegister(this)			// T-112: every-frame registration - was never deregistered.
+		else if (typeof data == "string" && ::DHandler.IsRegistered(this) == 'M')
+			::DHandler.PerMidFrame_DeRegister(this)			// T-112: every-frame registration - was never deregistered. Only if there is one (malformed data threw here).
 		else if (IsDataSet(_script + "DelayTimer"))
 			KillTimer(ClearData(_script + "DelayTimer"))
 		return true
@@ -2637,6 +2637,8 @@ class DTrigger extends DRelayTrap
 			else
 				ScriptAction = kScriptTurnOn
 		}
+		else
+			ScriptAction = ScriptAction? kScriptTurnOn : kScriptTurnOff	// a bool (DDirector) never equals 1/0, and "trueF…" broke the repeat data
 		local entry = _script
 		_TModus = true
 		local OnOff = ScriptAction? "On" : "Off"						// String form for parameter names and DRelayMessages.
@@ -2918,9 +2920,9 @@ class DScriptHandler extends DRelayTrap
 // |-- Others
 	function IsRegistered(instance){
 		local key = CreateHashKey(instance)
-		if (key in PerFrame_database)
+		if (PerFrame_database && key in PerFrame_database)		// either database may not exist yet
 			return 'F'						// Which DB
-		if (key in PerMidFrame_database)
+		if (PerMidFrame_database && key in PerMidFrame_database)
 			return 'M'
 		return FALSE
 	}
