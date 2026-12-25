@@ -397,7 +397,7 @@ first stage print it has no effect unless you also run `inst._dDebugFlags = null
 
 ---
 
-### 3.17 Empty vector and box fields (T-104, `lane/qvar-consistency`)
+### 3.17 Empty vector and box fields (T-104, `83e7716`)
 
 *Was:* `<x,y,z>` and the `{(x,y,z)` box split on `,` with `split()`, which drops empty fields:
 `<1,,3>` lost its middle field (fewer than three left: an empty vector), and `<1,2,>` threw in
@@ -1522,7 +1522,7 @@ screen as well).
 
 ---
 
-### 13.3 `>` empty fields skip a field (T-117, `lane/qvar-consistency`)
+### 13.3 `>` empty fields skip a field (T-117, `a5e5eef` + follow-up)
 
 *Was:* `split(str, ">")` dropped every empty field and only the leading one was put back, so
 the documented form with an empty offset collapsed: in `>strings/>testfile.txt>Line:>>1,0` the
@@ -1545,6 +1545,9 @@ DRelayTrapOn=Test;DRelayTrapDebug=1;DRelayTrapTarget=>strings/>testfile.txt>Sing
 **Pass:** the first resolves `rest of line`, the second `quoted`, and the monolog has no
 `Offset … not found` warning. **Old:** `Warning: Offset 1,0 not found`, and null.
 Regression check: `>strings/>testfile.txt>Line:>#0>1,0` still resolves `rest of line`.
+`>strings/>testfile.txt>>#0` (no key), `>strings/>>Line:` (no file) and
+`>strings/>testfile.txt>Line:>#0>1,0>x` (7th field) each give the `File operator '>' wrong format`
+ERROR and null.
 
 ## 14. ⚠ Persistence chain (`DPersistentSave*`, `cDSaveHandler`)
 
