@@ -424,8 +424,27 @@ DRelayTrapOn=Test;DRelayTrapDebug=1;DRelayTrapTarget={<(5,5,5):@Human
 
 **Pass:** the first targets A and C (y unchecked), the second only C. **Old:** the first checked
 x and y (A dropped), and either form may have thrown on `ancpos[0]` — note the error text if so.
-Known, not changed (T-213): `{>(…)` drops an object that is inside the box on *any* checked axis, not only
-one inside on all of them.
+`{>(…)` box: see 3.18 (T-213).
+
+### 3.18 `{>` box keeps what is outside on any axis (T-213)
+
+*Was:* `{>(x,y,z)` dropped an object as soon as it was inside on **one** checked axis, so it kept
+only objects outside on every axis — an object at (1, 0, 100) next to a `(5,5,5)` box was dropped.
+Now `{>` drops an object only when it is inside on every checked axis (inside the box); an axis
+written as 0 or left empty is not checked and counts as inside. `{<` is unchanged: inside on every
+checked axis. Manual: "`<` and `>` represent the condition that the object is in / outside the
+sphere / box", "Values that are 0 will be ignored".
+
+A Marker at the origin; `@Human` A at (1, 0, 100), B at (1, 1, 1), C at (10, 10, 10), D at (1, 100, 1):
+
+```
+DRelayTrapOn=Test;DRelayTrapDebug=1;DRelayTrapTarget={>(5,5,5):@Human
+DRelayTrapOn=Test;DRelayTrapDebug=1;DRelayTrapTarget={>(5,,5):@Human
+DRelayTrapOn=Test;DRelayTrapDebug=1;DRelayTrapTarget={<(5,5,5):@Human
+```
+
+**Pass:** the first targets A, C and D; the second A and C (y unchecked: D is inside the x/z slab);
+the third only B. **Old:** the first targeted only C.
 
 ## 4. `DBaseTrap` — staging and parameters
 
@@ -1676,6 +1695,7 @@ Verify by inspection / absence of regressions only.
 | `tools/latin1_patch.py`, `tools/dsedit.py`, `tools/check_files.py` | `4853709`, `7fe0007` | Run `python3 tools/check_files.py --base <ref>` after any `.nut` edit. The two byte-safe editors were removed on 2026-12-24 when Core became UTF-8 (T-93) |
 | `kDegToRad = 0.0174532925` (T-163) | `08c9311` | Was 0.01745: "90" was 89.983° inside the matrix maths. Invisible in play; HUD recipes in [`HUD_ROTATION.md`](HUD_ROTATION.md) cover it |
 | Lost characters restored in `DScript File&Blob.nut` | `4853709` | 6× U+FFFD repaired from `backup/` (a fold-marker banner and one comment). Comments only, no code |
+| Manual: `>` begin,end form written `>>skip,end` (T-214) | `efc0678` (`tools/odt_docgen.py`) | The manual showed `>Path>File>Keyname>>#skip,#end`; a literal `#` reaches `tointeger()` and throws. The ODT now shows `>>skip,end` and says to write plain numbers (`>>3,0`). Open the regenerated `DScript0.81.odt` and search for `skip,end` |
 
 ---
 
