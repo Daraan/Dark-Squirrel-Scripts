@@ -174,6 +174,15 @@ DTest("T-202: [|set|] outside an expression returns the set, no slot left behind
 	foreach (k, v in ::DScript._tempstore) AssertFalse(::startswith(k, "_Ref"), "left behind: " + k)
 })
 
+DTest("T-202 review: a set operator inside an expression gets the [|set|] itself, not a slot name", function () {
+	local arch = World.NewArchetype("DstExprCons")
+	local o1 = World.NewObj(arch), o2 = World.NewObj(arch)
+	local r = Rig()
+	local one = Expr(r.s, "_+[|@DstExprCons|]+[me]_")		// was: 'expected array' throw in +; a set operand reads as one object
+	AssertTrue([o1, o2, r.obj].find(one) != null, "got " + one)
+	foreach (k, v in ::DScript._tempstore) AssertFalse(::startswith(k, "_Ref"), "left behind: " + k)
+})
+
 DTest("T-203: Operation=0 resets the QVar (the manual's corrected example)", function () {
 	Quest.Set("dstest_reset", 5)
 	local t = World.NewObj("Marker")

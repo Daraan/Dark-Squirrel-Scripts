@@ -90,6 +90,7 @@ enum ePrintTo						// DPrint mode options. bitwise.
 
 // Used during string analysis
 const kReturnArray 		= true		// DGetParam and DCheckString
+const kSlotRef			= 0.0		// T-202: returnInArray of the expression scanner - falsy (single value), but a float: [|set|] then returns a _tempstore slot name. Not 0: FALSE is 0.
 const kGetFirstChar 	= 0			// semi Magic numbers in string analysis.
 const kRemoveFirstChar	= 1
 
@@ -763,7 +764,7 @@ DScript <- {
 						break
 				}
 				data.append(str.slice(start, at))
-				local token = ::DBasics.DCheckString.call(environment, str.slice(at + 1, end == null ? len : end))
+				local token = ::DBasics.DCheckString.call(environment, str.slice(at + 1, end == null ? len : end), kSlotRef)
 				if (typeof token == "string" && ::startswith(token, "_Ref") && ::DScript._tempstore.rawin(token))
 					refs.append(token)
 				data.append(token)
@@ -1239,10 +1240,7 @@ SubVersion 	= 0.72
 					local end = str.find("|]")
 					if (end){
 						local result = ::callee()(::strip(str.slice(2,end)), kReturnArray)
-						local lvl = 2, caller = ::getstackinfos(2)					// T-202: only the expression scanner wants the slot name
-						while (caller && (caller.func == "DCheckString" || caller.func == "call"))	// skip our own recursion ([copy], [message]) and the scanner's native .call
-							caller = ::getstackinfos(++lvl)
-						if (!caller || caller.func != "CheckAndCompileExpression")
+						if (typeof returnInArray != "float")						// T-202: only the expression scanner (kSlotRef, passed on by [copy], [message], ...) wants the slot name
 							return ::DScript._FormatForReturn(result, returnInArray)
 						for (local i = 0; true;i++){
 							if ("_Ref"+self+"_"+i in ::DScript._tempstore)
