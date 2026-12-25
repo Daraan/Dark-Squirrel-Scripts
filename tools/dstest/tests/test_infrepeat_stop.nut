@@ -52,6 +52,23 @@ PBoth("T-123: OffCondition still gates the stop", function (cls) {
 	AssertTrue(PIsData(trap, cls, "InfRepeat"))
 })
 
+class TrigProbe extends DTrigger {
+	function DoOn(DN)  { TriggerMessages("On", DN) }
+	function DoOff(DN) { TriggerMessages("Off", DN) }
+}
+
+DTest("T-123: DTrigger T side - TurnOff stops TRepeat=-1 even when TCount is used up", function () {
+	local trap = PRig("TrigProbe", "TCount=1;TDelay=1;TRepeat=-1;TOn=BaseOn")
+	PFire(trap, "TurnOn")
+	World.Advance(2.5)
+	AssertEq(::gCaught.len(), 2)
+	PFire(trap, "TurnOff")
+	World.Advance(3.0)
+	AssertEq(::gCaught.len(), 2, "T repeat must have stopped")
+	AssertFalse(PIsData(trap, "TrigProbe", "TInfRepeat"))
+	AssertEq(PData(trap, "TrigProbe", "TCounter"), 1, "the stop does not burn a T charge")
+})
+
 // A per-frame registration posts DoUpdates, which reposts itself forever; see test_perframe_stop.nut.
 PBoth("T-123: per-frame repeat - TurnOff stops it even when Count is used up", function (cls) {
 	local trap = PRig(cls, "Count=1;Delay=1F")
