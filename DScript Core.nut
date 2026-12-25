@@ -1239,6 +1239,11 @@ SubVersion 	= 0.72
 					local end = str.find("|]")
 					if (end){
 						local result = ::callee()(::strip(str.slice(2,end)), kReturnArray)
+						local lvl = 2, caller = ::getstackinfos(2)					// T-202: only the expression scanner wants the slot name
+						while (caller && (caller.func == "DCheckString" || caller.func == "call"))	// skip our own recursion ([copy], [message]) and the scanner's native .call
+							caller = ::getstackinfos(++lvl)
+						if (!caller || caller.func != "CheckAndCompileExpression")
+							return ::DScript._FormatForReturn(result, returnInArray)
 						for (local i = 0; true;i++){
 							if ("_Ref"+self+"_"+i in ::DScript._tempstore)
 								continue

@@ -158,6 +158,22 @@ DTest("T-201 (F-G1): a nested evaluation on another object keeps the outer expre
 	foreach (k, v in ::DScript._tempstore) AssertFalse(::startswith(k, "_Ref"), "left behind: " + k)
 })
 
+DTest("T-202: [|set|] outside an expression returns the set, no slot left behind", function () {
+	local arch = World.NewArchetype("DstExprPlain")
+	local o1 = World.NewObj(arch), o2 = World.NewObj(arch)
+	local r = Rig("DRelayTrapX=\"[|@DstExprPlain|]\"")
+	local all = r.s.DCheckString(r.s.DGetParamRaw("DRelayTrapX"), true)
+	AssertEq(typeof all, "array")
+	AssertEq(all.len(), 2)
+	AssertTrue(all.find(o1) != null && all.find(o2) != null)
+	AssertTrue(r.s.DGetParam("DRelayTrapX") == o1 || r.s.DGetParam("DRelayTrapX") == o2, "single value: one of the set")
+	foreach (k, v in ::DScript._tempstore) AssertFalse(::startswith(k, "_Ref"), "left behind: " + k)
+	// the scanner still gets a slot, also through [copy]
+	AssertEq(Expr(r.s, "_[|@DstExprPlain|]_.len()"), 2)
+	AssertEq(Expr(r.s, "_[copy]DRelayTrapX_.len()"), 2, "[copy] of a [|set|] inside an expression")
+	foreach (k, v in ::DScript._tempstore) AssertFalse(::startswith(k, "_Ref"), "left behind: " + k)
+})
+
 DTest("T-203: Operation=0 resets the QVar (the manual's corrected example)", function () {
 	Quest.Set("dstest_reset", 5)
 	local t = World.NewObj("Marker")
