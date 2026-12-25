@@ -793,7 +793,9 @@ def sec_known_issues() -> str:
           "offset. Before, the empty field vanished and the fields after it moved up one "
           "place. Unverified in DromEd."),
         p("''Vectors''\n\tA closing |>| is accepted: |<0.6, 0, -70>| and |<0.6, 0, -70| "
-          "both parse."),
+          "both parse. An empty component is 0 and keeps its place: |<1,,3>| is "
+          "|(1, 0, 3)|; it used to lose the middle field. In a |{| box, |(5,,5)| leaves "
+          "the y axis unchecked. Unverified in DromEd."),
         p("''HUD and facing rotation''\n\t`DHudObject`, `DHudCompass`, `DObjectFaceTarget` "
           "and `DObjectPanTo` take |{ExactRotation}=1| to compose rotations exactly; the "
           "default 0 keeps the original arithmetic. Unverified in DromEd."),
