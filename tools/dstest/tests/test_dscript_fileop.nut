@@ -172,3 +172,11 @@ DTest("'>' an empty file or key field, or a 7th field, is a format error (T-117)
 	AssertEq(s.DCheckString(">strings/>" + f + ">Name>#0>1,0>x"), null, "7 non-empty fields")
 	AssertEq(UICount("wrong format"), ui + 4, "one ERROR each")
 })
+
+DTest("'>' objnames with an empty object field is a format error, not a script error (T-117 F-1)", function () {
+	local s = Rig()
+	local ui = UICount("wrong format")
+	AssertEq(s.DCheckString(">>objnames"), null)
+	AssertEq(s.DCheckString(">>objdescs"), null)
+	AssertEq(UICount("wrong format"), ui + 2, "one ERROR each")
+})
