@@ -1077,7 +1077,7 @@ themselves run on after the ride and end when the next ride starts. `OnCanceledT
 **Old:** nothing (the index was lost). A user script `OnHit` (a `DTrigger` named `On…`) on the same
 object keeps its own `OnHitTDelay`. dstest: `test_director_trepeat.nut`.
 
-**T-215 waypoint messages per direction.** On a working director with lights L and M:
+**T-215 waypoint messages per direction** (c74fb7b). On a working director with lights L and M:
 `OnLeavingWaypoint2Target=L;DDirectorTOff=TurnOn;OnReachedWaypoint2Target=M;DDirectorTOn=TurnOff`,
 with L off and M on. **Pass:** on leaving waypoint 2, L goes on; on reaching it, M goes off.
 **Old:** L got TurnOff (`DDirectorTOff` was never read). Then add `OnLeavingWaypoint2TOn=TurnOff`
