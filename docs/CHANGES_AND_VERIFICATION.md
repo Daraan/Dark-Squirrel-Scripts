@@ -514,6 +514,22 @@ the engine four times whether Count/Capacitor slots existed, and every per-frame
 
 **Old:** the same traces. A difference is the regression to look for.
 
+### 4.9 The inverse message always stops an infinite repeat (T-123, `lane/dhub-rewrite`)
+
+```
+DRelayTrapOn=TurnOn;DRelayTrapDelay=1;DRelayTrapRepeat=-1;DRelayTrapCount=1;DRelayTrapDebug=1
+```
+
+**Run:** TurnOn (uses the only charge, starts the repeat), wait for two repeats, then TurnOff.
+**Pass:** "Stage 5X - Infinite Repeat has been stopped." and no more TurnOn; no Stage 4A/4X line
+for the TurnOff. **Old:** Stage 4X swallowed the TurnOff and the repeat ran forever.
+
+Repeat with `DRelayTrapCapacitor=2` instead of `Count` (two TurnOns start it; one TurnOff stops
+it, no Stage 3 line), with `DRelayTrapDelay=3F` instead of `Delay=1` (per-frame repeat), and with
+`DRelayTrapOffCondition=0`: **Pass** for the last one: Stage 2X, the repeat goes on — a Condition
+still gates the stop on purpose. `FailChance` is skipped the same way (dstest only:
+`tests/test_infrepeat_stop.nut`).
+
 ---
 
 ## 5. `DRelayTrap` / `DTrigger`
