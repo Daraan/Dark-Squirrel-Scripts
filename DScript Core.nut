@@ -1666,19 +1666,21 @@ SubVersion 	= 0.72
 							if (values[0]){if (dist < values[1]) return false}
 									 else {if (dist > values[1]) return false}
 						}
-						if (values[3]){
-							foreach (i in values[3]){ // alternatively an empty array could be checked and skipped. But seams not to be faster.
+						if (values[3] && values[3].len()){		// the box is the last check
+							if (values[2]){
+								// > keep if outside the box: outside on at least one checked axis. An unchecked axis counts as inside (T-213).
+								foreach (i in values[3]){
+									local p = objpos[axes[i]]
+									if (p <= boxlimit[0][i] || p >= boxlimit[1][i])
+										return true
+								}
+								return false
+							}
+							// < remove if outside on any checked axis
+							foreach (i in values[3]){
 								local p = objpos[axes[i]]
-								if (values[2]){
-									// > remove if in bbox
-									if (p > boxlimit[0][i] && p < boxlimit[1][i])
-										return false
-								}
-								else {
-									// < remove if outside
-									if (p < boxlimit[0][i] || p > boxlimit[1][i])
-										return false
-								}
+								if (p < boxlimit[0][i] || p > boxlimit[1][i])
+									return false
 							}
 						}
 						return true
