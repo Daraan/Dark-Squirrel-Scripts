@@ -36,6 +36,7 @@ DTest("<x,y,z>: an empty component is 0 and stays on its axis (T-104)", function
 	local s = Rig()
 	Vec(s.DCheckString("<1,,3>"), 1.0, 0.0, 3.0, "<1,,3>")
 	Vec(s.DCheckString("<,2,3>"), 0.0, 2.0, 3.0, "<,2,3>")
+	Vec(s.DCheckString("<,1,2,3>"), 0.0, 1.0, 2.0, "<,1,2,3>: leading empty with three tokens left (the str[1] == ',' re-split)")
 	Vec(s.DCheckString("<1,2,>"), 1.0, 2.0, 0.0, "<1,2,> (threw before)")
 	Vec(s.DCheckString("<1,2,"), 1.0, 2.0, 0.0, "<1,2,")
 	Vec(s.DCheckString("<,,>"), 0.0, 0.0, 0.0, "<,,>")
