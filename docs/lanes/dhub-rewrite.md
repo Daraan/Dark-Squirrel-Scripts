@@ -279,4 +279,5 @@ Each has a recommendation; Phase 2 follows the recommendation unless told otherw
 ## 6. Out of scope
 
 `DBaseTrap`/`DTrigger` throw paths (lane K), QVar paths (lane J), `DelayMax`, and T-123 (inverse
-message vs exhausted Count). An entry has no inverse message, so T-123 does not apply to DHub.
+message vs exhausted Count). An entry has no inverse message, so T-123 does not apply to DHub. (T-123 was fixed later on this
+branch, `4c86f98`.)
