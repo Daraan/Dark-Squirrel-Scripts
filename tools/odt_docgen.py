@@ -159,6 +159,15 @@ REPLACEMENTS = [
      '<text:span text:style-name="T1054">. A non-numeric suffix aborts the copy pass '
      'instead of corrupting the script name.</text:span>', 1),
 
+    # --- > operator begin,end form: plain numbers, a literal # throws (T-214) ----------
+    ('<text:span text:style-name="T985">&gt;&gt;#skip,#end </text:span>',
+     '<text:span text:style-name="T985">&gt;&gt;skip,end </text:span>', 1),
+    ('<text:span text:style-name="T485"> when the line ends. Use an end value of 0 to read '
+     'everything until the line ends.</text:span>',
+     '<text:span text:style-name="T485"> when the line ends. Use an end value of 0 to read '
+     'everything until the line ends. Write plain numbers without # — '
+     '&gt;Path&gt;File&gt;Keyname&gt;&gt;3,0 — a # there is an error.</text:span>', 1),
+
     # --- _ operator: which underscores delimit an operand (T-181) ---------------------
     ('<text:span text:style-name="T1188"> (_Expression_)</text:span></text:p>',
      '<text:span text:style-name="T1188"> (_Expression_)</text:span></text:p>'
@@ -796,7 +805,9 @@ def sec_known_issues() -> str:
         p("''Vectors''\n\tA closing |>| is accepted: |<0.6, 0, -70>| and |<0.6, 0, -70| "
           "both parse. An empty component is 0 and keeps its place: |<1,,3>| is "
           "|(1, 0, 3)|; it used to lose the middle field. In a |{| box, |(5,,5)| leaves "
-          "the y axis unchecked. Unverified in DromEd."),
+          "the y axis unchecked. |{>(x,y,z)| now keeps every object outside the box; it used "
+          "to drop one that was inside on any single axis, so it kept only objects outside on "
+          "all of them. Unverified in DromEd."),
         p("''HUD and facing rotation''\n\t`DHudObject`, `DHudCompass`, `DObjectFaceTarget` "
           "and `DObjectPanTo` take |{ExactRotation}=1| to compose rotations exactly; the "
           "default 0 keeps the original arithmetic. Unverified in DromEd."),

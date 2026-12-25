@@ -68,3 +68,24 @@ DTest("{(x,,z) box: an empty field leaves that axis unchecked (T-104; box indexe
 	AssertEq(outside.len(), 1, "> keeps what is outside the x/z box")
 	AssertContains(outside, farX)
 })
+
+DTest("{>(x,y,z) keeps what is outside on any checked axis; {< keeps what is inside on all (T-213)", function () {
+	local s = Rig()
+	Object.Teleport(s.self, vector(0, 0, 0), vector())
+	local zOnly = World.NewObj("Marker"), inBox = World.NewObj("Marker"), allOut = World.NewObj("Marker"), yOnly = World.NewObj("Marker")
+	Object.Teleport(zOnly, vector(1, 0, 100), vector())		// outside on z only
+	Object.Teleport(inBox, vector(1, 1, 1), vector())
+	Object.Teleport(allOut, vector(10, 10, 10), vector())
+	Object.Teleport(yOnly, vector(1, 100, 1), vector())		// outside on y only
+	local set = "+#" + zOnly + "+#" + inBox + "+#" + allOut + "+#" + yOnly
+	local out = s.DCheckString("{>(5,5,5):" + set, kReturnArray)
+	AssertEq(out.len(), 3, "everything but the object inside the box")
+	AssertContains(out, zOnly); AssertContains(out, allOut); AssertContains(out, yOnly)
+	local inside = s.DCheckString("{<(5,5,5):" + set, kReturnArray)
+	AssertEq(inside.len(), 1, "< unchanged: inside on every axis")
+	AssertContains(inside, inBox)
+	local slab = s.DCheckString("{>(5,,5):" + set, kReturnArray)
+	AssertEq(slab.len(), 2, "y unchecked counts as inside: yOnly is not outside")
+	AssertContains(slab, zOnly); AssertContains(slab, allOut)
+	AssertEq(s.DCheckString("{>(0,0,0):" + set, kReturnArray).len(), 4, "no checked axis: no box, nothing dropped")
+})
