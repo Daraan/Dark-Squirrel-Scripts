@@ -94,7 +94,7 @@ H-1 is gone with the explicit loop; dstest and the engine's older Squirrel now r
 
 ## For the coordinator
 
-- Review of `28783ae` handled: F-G1 fixed as T-201, F-G2/F-G3/F-G4 fixed, F-G5 is row T-202 (open;
+- Review of `28783ae` handled: F-G1 fixed as T-201, F-G2/F-G3/F-G4 fixed, F-G5 is row T-202 (fixed on `lane/dhub-rewrite`;
   §12.7 pass criterion softened), F-G6 noted above, F-G7 done (T-180 Fix cell; `#0` example is
   T-203). H-4 (mock `vector._tostring` overflow) is in the Group Q note.
 - T-203 grew a code fix: `{OffOperation}=0` was broken as well, because `Operation=0` arrives as
