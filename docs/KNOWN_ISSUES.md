@@ -52,7 +52,7 @@ yet, or the review found smaller problems than the ones below.
 | `DRay` particle-count scaling | The scaling maths is self-cancelling, so the particle count never changes. The lifetime-scaling path (`Scaling=1`) was repaired separately and is in the unverified list below. |
 | `DAutoTxtRepl` subtables | Always overwritten; the `#` → 0 range is not handled, and a cell with two `[`…`]` groups only removes the tokens of the last one. |
 | Vector components | `split()` drops empty fields, so an omitted middle component shifts the rest onto the wrong axis — `<1,,3>` parses as `(1,3,0)`. Write all three. |
-| `>` operator | Interior empty fields (`>>`) are collapsed the same way. No FM-relative resolution. |
+| `>` operator | No FM-relative resolution. |
 | `Copies` above 9 | Now parses, but nothing has confirmed the higher suffixes behave. `DTeleportStatic` is still read under a hard-coded name (T-100). |
 | `DHudCompass` while leaning (T-162) | In the default mode the compass may tilt the wrong way while you lean; `ExactRotation=1` keeps it level instead. Which one is right is unknown until tested in DromEd. |
 | `DObjectPanTo` with a large `Offset` (T-165) | In the default (basic) mode an `Offset` beyond ±180 pans the long way round. Use `ExactRotation=1` or keep offsets within ±180. |
