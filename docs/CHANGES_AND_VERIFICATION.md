@@ -1676,6 +1676,7 @@ Verify by inspection / absence of regressions only.
 | `tools/latin1_patch.py`, `tools/dsedit.py`, `tools/check_files.py` | `4853709`, `7fe0007` | Run `python3 tools/check_files.py --base <ref>` after any `.nut` edit. The two byte-safe editors were removed on 2026-12-24 when Core became UTF-8 (T-93) |
 | `kDegToRad = 0.0174532925` (T-163) | `08c9311` | Was 0.01745: "90" was 89.983° inside the matrix maths. Invisible in play; HUD recipes in [`HUD_ROTATION.md`](HUD_ROTATION.md) cover it |
 | Lost characters restored in `DScript File&Blob.nut` | `4853709` | 6× U+FFFD repaired from `backup/` (a fold-marker banner and one comment). Comments only, no code |
+| Manual: `>` begin,end form written `>>skip,end` (T-214) | this commit (`tools/odt_docgen.py`) | The manual showed `>Path>File>Keyname>>#skip,#end`; a literal `#` reaches `tointeger()` and throws. The ODT now shows `>>skip,end` and says to write plain numbers (`>>3,0`). Open the regenerated `DScript0.81.odt` and search for `skip,end` |
 
 ---
 

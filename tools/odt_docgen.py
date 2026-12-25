@@ -159,6 +159,15 @@ REPLACEMENTS = [
      '<text:span text:style-name="T1054">. A non-numeric suffix aborts the copy pass '
      'instead of corrupting the script name.</text:span>', 1),
 
+    # --- > operator begin,end form: plain numbers, a literal # throws (T-214) ----------
+    ('<text:span text:style-name="T985">&gt;&gt;#skip,#end </text:span>',
+     '<text:span text:style-name="T985">&gt;&gt;skip,end </text:span>', 1),
+    ('<text:span text:style-name="T485"> when the line ends. Use an end value of 0 to read '
+     'everything until the line ends.</text:span>',
+     '<text:span text:style-name="T485"> when the line ends. Use an end value of 0 to read '
+     'everything until the line ends. Write plain numbers without # — '
+     '&gt;Path&gt;File&gt;Keyname&gt;&gt;3,0 — a # there is an error.</text:span>', 1),
+
     # --- _ operator: which underscores delimit an operand (T-181) ---------------------
     ('<text:span text:style-name="T1188"> (_Expression_)</text:span></text:p>',
      '<text:span text:style-name="T1188"> (_Expression_)</text:span></text:p>'
