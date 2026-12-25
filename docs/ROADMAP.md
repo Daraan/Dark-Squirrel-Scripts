@@ -54,10 +54,10 @@ was worked through by lanes A, B, G, H and I. Still open in `DScript Core.nut`:
 | QVar read/write consistency | T-182 (`_DoQVarChecks` bare `kMonolog`), T-183 (`$` shared-bin fallback), T-184 (`$` in `>` paths), T-192 (`DeleteQVar` of `kNonScalarCampaign`), T-200 (`SetQVar` scalar-campaign `BinGetTable` without `BinExists`) | nothing; one lane, test-first. T-187 first if it changes the model |
 | Handler lifecycle | T-191 (overlays registered before the handler), T-199 (per-frame bookkeeping) | **DromEd answers**: are all constructors run before the first `BeginScript` (T-191); the per-frame questions in the review (T-199) |
 | `DHub` | T-40 rewrite done (`lane/dhub-rewrite`, pending DromEd); T-210 `DelayMax` deferred | DromEd |
-| `[\|…\|]` outside expressions | T-202 | nothing |
+| `[\|…\|]` outside expressions | ~~T-202~~ done (`66e50ef`, pending DromEd) | — |
 | `DTrigQVar` copies without `Name` | T-204 | **author decision** (filter or inherit) |
 | Release check | T-186: `SendMessage` must return null without a reply (CHANGES §12.8) | **DromEd**, release blocker |
-| Older open core rows | T-104, T-117 (see 1.2), T-123 (design question), T-149 (deferred) | — |
+| Older open core rows | T-104, T-117 (see 1.2), T-149 (deferred) | — |
 
 ## Phase 2 — Core is efficient (P2)
 

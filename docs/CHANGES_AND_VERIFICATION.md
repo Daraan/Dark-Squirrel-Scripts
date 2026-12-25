@@ -514,6 +514,27 @@ the engine four times whether Count/Capacitor slots existed, and every per-frame
 
 **Old:** the same traces. A difference is the regression to look for.
 
+### 4.9 The inverse message always stops an infinite repeat (T-123, `4c86f98`)
+
+```
+DRelayTrapOn=TurnOn;DRelayTrapDelay=1;DRelayTrapRepeat=-1;DRelayTrapCount=1;DRelayTrapDebug=1
+```
+
+**Run:** TurnOn (uses the only charge, starts the repeat), wait for two repeats, then TurnOff.
+**Pass:** "Stage 5X - Infinite Repeat has been stopped." and no more TurnOn; no Stage 4A/4X line
+for the TurnOff. **Old:** Stage 4X swallowed the TurnOff and the repeat ran forever.
+
+Repeat with `DRelayTrapCapacitor=2` instead of `Count` (two TurnOns start it; one TurnOff stops
+it, no Stage 3 line), with `DRelayTrapDelay=3F` instead of `Delay=1` (per-frame repeat), and with
+`DRelayTrapOffCondition=0`: **Pass** for the last one: Stage 2X, the repeat goes on — a Condition
+still gates the stop on purpose. `FailChance` is skipped the same way, and a `DTrigger`'s T side
+(`TCount`/`TCapacitor`/`TFailChance` with `TRepeat=-1`) too (dstest only: `tests/test_infrepeat_stop.nut`).
+
+Review fix: a `DTrigger` subclass that passes a **bool** to `TriggerMessages` (only `DDirector` does, and
+its T repeats do not relay anyway — T-211) no longer treats a repeated same action as the stop, and
+no longer throws (`attempt to delete a slot from a null` with `TDelay=1F`, `cannot convert the
+string` with `TDelay=1;TRepeat=-1`). dstest only (`BoolTrig` in `test_infrepeat_stop.nut`).
+
 ---
 
 ## 5. `DRelayTrap` / `DTrigger`
@@ -1267,7 +1288,7 @@ and every later one.
 **Falloff:** `DHitScanTrapTCapacitor=3;DHitScanTrapTCapacitorFalloff=1`: two `Test`s, wait > 1 s,
 one `Test` — B must stay off (one charge decayed); one more `Test` turns it on.
 
-### 12.7 Expression path — `_` operator (T-180, T-181, T-185, T-188, T-201, T-203; `2973513`, `4fab4f9`, `3862cdc`, `4e13c15`, `lane/expression-path`)
+### 12.7 Expression path — `_` operator (T-180, T-181, T-185, T-188, T-201, T-202, T-203; `2973513`, `4fab4f9`, `3862cdc`, `4e13c15`, `66e50ef`, `lane/expression-path`)
 
 Setup for all four: QVars `qa = 5` and `goal_state_0 = 3` (e.g. `DTrapSetQVar` on a button, or
 `quest_create_mis qa 5`). A marker with `DRelayTrap`, `[ScriptName]Debug=1`, a `ControlDevice` link
@@ -1299,8 +1320,7 @@ returns 3.
 
 **T-188 `_tempstore`.** `DRelayTrapOn=Test;DRelayTrapCondition=_[\|@Marker\|]_.len() > 0` — fire
 it 20 times, then print `DScript._tempstore.len()` (MCP bridge `eval`, or a `DCompileTrap`).
-**Pass:** 1 (only `THIS`) — unless some script on the map reads `[\|…\|]` outside an `_`
-expression, which still leaves one slot per read (T-202). **Old:** 21 — one `_Ref…` slot more per
+**Pass:** 1 (only `THIS`). **Old:** 21 — one `_Ref…` slot more per
 evaluation, so a per-frame `Condition` with `[\|…\|]` grew without bound.
 
 **T-201 nested evaluation on another object.** dstest only (`T-201 (F-G1)` in
@@ -1309,6 +1329,15 @@ another object's `_` parameter, e.g. via a custom script calling `other.DGetPara
 `Condition`. If such a setup exists: **Pass:** the outer expression keeps its own `[\|…\|]` result
 and `self`. **Old:** the inner evaluation wiped the outer slot (read as a string) and left `self`
 on the other object.
+
+**T-202 `[\|…\|]` outside an expression.** Two `Marker`s with a `ControlDevice` link from the trap,
+`DRelayTrapOn=Test;DRelayTrapTDest=[\|&ControlDevice\|]` (a plain parameter, no `_`). Fire it, then
+print `DScript._tempstore.len()` (MCP bridge `eval`). **Pass:** both markers get TurnOn (`TDest` is read as an
+array; a single-value read gives one object of the set, like every other set operator) and the
+store length is 1. **Old:** no TurnOn (the trap got the string `"_Ref<id>_0"`), and one `_Ref…` slot
+more per fire. Inside an expression a set operator now gets the set too: `DRelayTrapCondition=_+[\|@Marker\|]+[me]_`
+evaluates (one object, truthy) — **Old:** `parameter 1 has an invalid type 'string'`. dstest: both `T-202` tests in
+`test_dscript_expression.nut`. Pre-release engine check: §12.8, next to T-186.
 
 **T-203 `Operation=0`.** `DTrapSetQVarName=qa;DTrapSetQVarOperation=0`, `qa = 5`, TurnOn.
 **Pass:** `qa` is 0. **Old:** nothing written — the integer 0 counted as "no Operation".
@@ -1344,6 +1373,11 @@ and once for an object whose only script is a **non-DScript script that does not
 stock `StdButton`/`TrapRelay`). **Pass:** both print `null`. **Fail:** `integer` — then every plain
 object drops out of `//` sets: revert the `/` operator to keeping all replies and give the blocking
 reply a value that cannot be confused with "no reply".
+
+**Engine check for T-202 (review, before a release).** `d.call("eval",
+"DScript.CheckAndCompileExpression(::DHandler, \"_[|@Marker|]_.len()\")")`. **Pass:** the number of
+Markers in the mission (an integer). **Fail:** a compile error such as `expected ')'` — the scanner's
+`kSlotRef` marker (a float constant) did not reach the `[|` branch, and every `_[|…|]_` is broken.
 
 **Per-frame Off repeat (T-189, `f5f3866`).** A: `DRelayTrapDelay="1F"`. **Run:** send `TurnOff` —
 B is turned off every frame (turn it on with a second button: it goes off at once). Send `TurnOff`

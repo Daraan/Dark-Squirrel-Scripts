@@ -90,6 +90,7 @@ enum ePrintTo						// DPrint mode options. bitwise.
 
 // Used during string analysis
 const kReturnArray 		= true		// DGetParam and DCheckString
+const kSlotRef			= 0.0		// T-202: returnInArray of the expression scanner - falsy (single value), but a float: [|set|] then returns a _tempstore slot name. Not 0: FALSE is 0.
 const kGetFirstChar 	= 0			// semi Magic numbers in string analysis.
 const kRemoveFirstChar	= 1
 
@@ -763,7 +764,7 @@ DScript <- {
 						break
 				}
 				data.append(str.slice(start, at))
-				local token = ::DBasics.DCheckString.call(environment, str.slice(at + 1, end == null ? len : end))
+				local token = ::DBasics.DCheckString.call(environment, str.slice(at + 1, end == null ? len : end), kSlotRef)
 				if (typeof token == "string" && ::startswith(token, "_Ref") && ::DScript._tempstore.rawin(token))
 					refs.append(token)
 				data.append(token)
@@ -1239,6 +1240,8 @@ SubVersion 	= 0.72
 					local end = str.find("|]")
 					if (end){
 						local result = ::callee()(::strip(str.slice(2,end)), kReturnArray)
+						if (typeof returnInArray != "float")						// T-202: only the expression scanner (kSlotRef, passed on by [copy], [message], ...) wants the slot name
+							return ::DScript._FormatForReturn(result, returnInArray)
 						for (local i = 0; true;i++){
 							if ("_Ref"+self+"_"+i in ::DScript._tempstore)
 								continue
@@ -2244,6 +2247,19 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 			if (DPrint()) DPrint("Stage 5 - Script will be executed. Source Object was: ("+SourceObj+")")
 			return true
 		}
+	# |-- 	Stop an infinite repeat		--|
+		// T-123: the inverse message ends a running infinite repeat (timer or per-frame) before
+		// FailChance, Capacitor or Count can swallow it. [On/Off]Condition was checked by the caller.
+		if (DGetParamRaw(_script+"Delay", false, DN) && IsDataSet(_script + "InfRepeat")){	// no Delay, no repeat: skip the engine call
+			local started = GetData(_script + "InfRepeat")
+			if (typeof started == "string")										// "<action>F<key>" (T-70); a legacy "F<key>" was started by On (T-189).
+				started = started[kGetFirstChar] == '0'? kScriptTurnOff : kScriptTurnOn
+			if (started != ScriptAction){
+				DPrint("Stage 5X - Infinite Repeat has been stopped.")
+				DStopInfRepeat(DN)
+				return 0
+			}
+		}
 	# |-- 		Fail Chance before		--|
 		if (DGetParam(_script+"FailChance", FALSE, DN) > 0){
 			// yah I call this twice, but as it used vary rarely saves variable for all others.
@@ -2304,28 +2320,9 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 				&& !(IsDataSet(_script+"InfRepeat") && GetData(_script+"InfRepeat") == ScriptAction)){	// T-38: a same-action infinite repeat is handled (kept) below - do not kill its timer here.
 				KillTimer(GetData(_script+"DelayTimer"))	// TODO: BUG CHECK - exclusive Delay and inf repeat, does it cancel without restart?
 			}
-			## Stop Infinite Repeat
-			if (IsDataSet(_script + "InfRepeat")){
-				// Inverse Command received => end repeat and clean up.
-				// Same command received will do nothing.
-				// for per Frame Delay if the message is off.
-				if (doPerNFrames){
-					local started = GetData(_script+"InfRepeat")		// T-189: "<action>F<key>" (T-70); a legacy "F<key>" was started by On.
-					if (((typeof started == "string" && started[kGetFirstChar] == '0')? kScriptTurnOff : kScriptTurnOn) != ScriptAction){
-						::DHandler.PerFrame_DeRegister(this)
-						ClearData(_script+"InfRepeat")
-					}
-					return 0
-				}
-				else 
-				if (GetData(_script+"InfRepeat") != ScriptAction){
-					#DEBUG POINT 5X
-					DPrint("Stage 5X - Infinite Repeat has been stopped.")
-					ClearData(_script+"InfRepeat")
-					KillTimer(ClearData(_script+"DelayTimer"))
-				}
-				return 0													// All inf repeat actions are done.
-			}
+			## Same command while an infinite repeat runs: nothing to do (the inverse one stopped it above, T-123).
+			if (IsDataSet(_script + "InfRepeat"))
+				return 0
 			## |-- Start Delay Timer --|
 			// DBaseFunction will handle activation when received.
 			#DEBUG POINT 5B
@@ -2360,8 +2357,8 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 		ClearData(_script + "InfRepeat")
 		if (typeof data == "string" && (data.find("F") == 0 || data.find("F") == 1))	// per-frame registration ("F<key>" / "<action>F<key>")
 			::DHandler.PerFrame_DeRegister(this)
-		else if (typeof data == "string")
-			::DHandler.PerMidFrame_DeRegister(this)			// T-112: every-frame registration - was never deregistered.
+		else if (typeof data == "string" && ::DHandler.IsRegistered(this) == 'M')
+			::DHandler.PerMidFrame_DeRegister(this)			// T-112: every-frame registration - was never deregistered. Only if there is one (malformed data threw here).
 		else if (IsDataSet(_script + "DelayTimer"))
 			KillTimer(ClearData(_script + "DelayTimer"))
 		return true
@@ -2640,6 +2637,8 @@ class DTrigger extends DRelayTrap
 			else
 				ScriptAction = kScriptTurnOn
 		}
+		else
+			ScriptAction = ScriptAction? kScriptTurnOn : kScriptTurnOff	// a bool (DDirector) never equals 1/0, and "trueF…" broke the repeat data
 		local entry = _script
 		_TModus = true
 		local OnOff = ScriptAction? "On" : "Off"						// String form for parameter names and DRelayMessages.
@@ -2921,9 +2920,9 @@ class DScriptHandler extends DRelayTrap
 // |-- Others
 	function IsRegistered(instance){
 		local key = CreateHashKey(instance)
-		if (key in PerFrame_database)
+		if (PerFrame_database && key in PerFrame_database)		// either database may not exist yet
 			return 'F'						// Which DB
-		if (key in PerMidFrame_database)
+		if (PerMidFrame_database && key in PerMidFrame_database)
 			return 'M'
 		return FALSE
 	}
