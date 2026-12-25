@@ -1,6 +1,7 @@
 // T-195: DTrigQVar's name filter was a substring test ("alarm" also reacted to QVar
 // "a"), a non-matching base returned before the copy pass (so its copies never ran),
 // and a script without Name / TrapQVar threw in OnBeginScript.
+// T-204 (user decision: option C): a script or copy without a valid name never fires.
 
 dofile("tools/dstest/tests/_params_rig.nut", true)
 
@@ -63,12 +64,27 @@ DTest("T-195: no Name and no TrapQVar does not throw", function () {
 	AssertEq(err, null)
 })
 
-DTest("T-195: a copy without a Name of its own is not filtered", function () {
-	Quest.Set("t195_shared", 0)
-	Rig("DTrigQVarName=t195_shared;" + COPY)
-	Quest.Set("t195_shared", 1)
+DTest("T-204: a copy without a Name of its own never fires", function () {
+	Quest.Set("t204_alarm", 0); Quest.Set("t204_door", 0)
+	Rig("DTrigQVarCopies=3;DTrigQVarName=t204_alarm;DTrigQVarCondition=\"_NEW > 0\""
+		+ ";DTrigQVar2Condition=\"_NEW > 0\";DTrigQVar2TOn=Copy2On"
+		+ ";DTrigQVar3Name=t204_door;DTrigQVar3Condition=\"_NEW > 0\";DTrigQVar3TOn=Copy3On")
+	Quest.Set("t204_door", 1)
 	World.Pump()
-	AssertEq(Caught(), "TurnOn,Copy2On")
+	AssertEq(Caught(), "Copy3On", "bug: copy 2 (no Name) reacted to copy 3's QVar")
+	::gCaught = []
+	Quest.Set("t204_alarm", 1)
+	World.Pump()
+	AssertEq(Caught(), "TurnOn", "bug: copy 2 (no Name) reacted to the base's QVar")
+})
+
+DTest("T-204: a base without a Name never fires through a copy's QVar", function () {
+	Quest.Set("t204_door2", 0)
+	Rig("DTrigQVarCopies=2;DTrigQVarCondition=\"_NEW > 0\";DTrigQVar2Name=t204_door2;DTrigQVar2Condition=\"_NEW > 0\";DTrigQVar2TOn=Copy2On")
+	::gCaught = []
+	Quest.Set("t204_door2", 1)
+	World.Pump()
+	AssertEq(Caught(), "Copy2On", "bug: the base (no Name) reacted to copy 2's QVar")
 })
 
 DTest("T-195: a base without Condition does not stop its copies (review F-2)", function () {

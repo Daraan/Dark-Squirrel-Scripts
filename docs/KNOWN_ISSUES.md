@@ -43,7 +43,6 @@ yet, or the review found smaller problems than the ones below.
 | Script / feature | What happens |
 |---|---|
 | `DHub` | Rewritten in this release (T-40), but nothing in it has run in DromEd yet. A message named like a parameter (`Delay`, `Count`, …) cannot have an entry; `DHubCopies` is not supported — use numbered entries `DHub<Msg>2=…`; `DelayMax` is not implemented (T-210). Inside an entry string, keys an entry does not read (`To=`, `On=`, typos) are ignored with an editor error. `DHub.DGetStringParam` is stricter since T-194: write `Key=Value` with no space before the `=` (`"On = b"` returns the default). |
-| `DTrigQVar` copy without its own `Name` (T-204) | A copy (`Copies`) with no `Name` and no `TrapQVar` reacts to every QVar that the base script and the other copies on the same object listen to. Give every copy its own `Name`. |
 | `set dhelp` | Empty stub. So is the hello banner — it is gated behind a version higher than this one. |
 | `DRayAttach`, `DArmAttachmentUseObject` modes 2 and 3 | Documented but not implemented / labelled experimental by the author. |
 | `DSubInventory` auto-remove-when-empty | Implemented, then deliberately discontinued. |
