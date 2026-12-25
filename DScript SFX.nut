@@ -371,6 +371,8 @@ class DObjectPanTo extends DTrigger
 
 #	|-- Message Handlers --|
 	function FrameUpdate(script = null){
+		if (script != null && TOwner(script, "T") != null)	// T-212/T-211: a T per-frame repeat relays - this pan step hides DTrigger's FrameUpdate
+			return base.FrameUpdate(script)
 		if (!target){						// on Reload.
 			if (typeof GetData("Active") != "string")
 				ClearData("Active")			// float-interval mode: members died with the reload - let DoOn arm a fresh timer chain.
@@ -1669,51 +1671,121 @@ class DDirector extends DObjectPanTo
 	}
 
 # 	|-- Message Handlers --|
+	function WaypointTargets(mssg, leave, idx, DN){
+	/* Targets of a waypoint message: On<msg>Target > On<msg>TDest > Target > TDest > ScriptParams links whose data is idx. */
+		local cname = typeof this									// not GetClassName(): that carries a "T" in T mode
+		local targets = DGetParam("On" + mssg + "Target",
+							DGetParamRaw("On" + mssg + "TDest",
+							DGetParamRaw(cname + "Target",
+							DGetParamRaw(cname + "TDest", OBJ_NULL, DN)
+							, DN), DN), DN, kReturnArray)
+		# Check all ScriptParams links and check if their data matches the current waypoint idx.
+		if (!targets.len() || targets[0] == OBJ_NULL){	// Empty or obj 0. 				// Fallback to script params
+			targets.clear()
+			foreach(link in Link.GetAll("ScriptParams", self)){
+				local data = LinkTools.LinkGetData(link, "")
+				if (data == null || data == "")
+					continue
+				local didx = null
+				try didx = ::abs(data.tointeger()) catch(e) continue		// unrelated/non-numeric ScriptParams data
+				if (didx == idx && (data[0] >= '0' || (!leave && data[0] == '+') || (leave && data[0] == '-')))
+					targets.append(LinkDest(link))
+			}
+		}
+		return targets
+	}
+
+	function IsWaypointName(name){
+	/* T-211: the "On<msg>" names the waypoint messages relay under - only these, so another script's "On…" timers stay its own. */
+		return ::startswith(name, "OnReached") || ::startswith(name, "OnLeaving") || name == "OnCanceled"
+	}
+
+	function WaypointRepeatNames(DN){
+	/* Waypoint names with a T delay in the Design Note: "OnReachedWaypoint1TDelay" -> "OnReachedWaypoint1". */
+		local names = []
+		foreach (key, value in DN){
+			if (typeof key == "string" && ::endswith(key, "TDelay") && IsWaypointName(key.slice(0, -6)))
+				names.append(key.slice(0, -6))
+		}
+		return names
+	}
+
+	function StopWaypointRepeats(DN = null){
+	/* Ends every running waypoint T repeat (timer or per-frame): nothing sends their inverse message. */
+		local old = _script
+		try {
+			foreach (name in WaypointRepeatNames(DN? DN : userparams())){
+				_script = name + "T"
+				DStopInfRepeat()
+				ClearData(name + "Idx")
+			}
+		}
+		catch (err){
+			_script = old								// T-91
+			throw err
+		}
+		_script = old
+	}
+
+	function TOwner(name, suffix){
+	/* T-211: waypoint messages relay under "On<msg>", so their T timers and per-frame repeats are "On<msg>T…". */
+		local owner = base.TOwner(name, suffix)
+		if (owner == null && ::endswith(name, suffix) && IsWaypointName(name.slice(0, -suffix.len())))
+			owner = name.slice(0, -suffix.len())
+		return owner
+	}
+
+	function DRelayMessages(OnOff, DN = null, data = null, data2 = null, data3 = null){
+	/* Under "On<msg>" (immediately from OnMessage, or later from a T delay/repeat, T-211) the targets
+		and messages are worked out here, so every path relays to the same objects. */
+		if (!IsWaypointName(_script))
+			return base.DRelayMessages(OnOff, DN, data, data2, data3)
+		if (!DN) DN = userparams()
+		local mssg = _script.slice(2), leave = OnOff == "Off", idx = data
+		if (idx == null && IsDataSet(_script + "Idx"))				// a delayed relay: the index stored by OnMessage ...
+			idx = GetData(_script + "Idx")
+		if (idx == null){											// ... or the name's number
+			local i = mssg.len()
+			while (i > 0 && mssg[i - 1] >= '0' && mssg[i - 1] <= '9') i--
+			if (i < mssg.len()) idx = mssg.slice(i).tointeger()
+		}
+		local targets = WaypointTargets(mssg, leave, idx, DN)
+		if (!targets.len())
+			return
+		local tkey = _script + "Target", mkey = _script + "TOn"
+		local backup = (tkey in DN)? DN[tkey] : null, mbackup = (mkey in DN)? DN[mkey] : null
+		DN[tkey] <- targets 										// In case off default ScriptParams this does not exist but have to overwrite.
+		DN[mkey] <- DGetParamRaw(mkey, DGetParamRaw(typeof this + "TOn", leave? "TurnOff" : "TurnOn", DN), DN)	// raw, analysed by the base
+		local result, failed = false, err = null
+		try
+			result = base.DRelayMessages(OnOff, DN, data, data2, data3)
+		catch (e){
+			failed = true; err = e									// T-91: restore the cached Design Note first.
+		}
+		if (backup != null) DN[tkey] = backup; else delete DN[tkey]
+		if (mbackup != null) DN[mkey] = mbackup; else delete DN[mkey]
+		if (failed)
+			throw err
+		return result
+	}
+
 	function OnMessage(){
 		local mssg = message().message
 		if (::startswith(mssg, "Leaving") || ::startswith(mssg,"Reached") || mssg == "Canceled"){
 			local leave = message().data2
 			local DN 	= userparams()
-			// Target > TDest > ScriptParams analysis
-			local targets = DGetParam("On" + mssg + "Target", 
-								DGetParamRaw("On" + mssg + "TDest", 
-								DGetParamRaw(_script + "Target",
-								DGetParamRaw(_script + "TDest", OBJ_NULL, DN)
-								, DN), DN), DN, kReturnArray)
-			# Check all ScriptParams links and check if their data matches the current waypoint idx.
-			if (!targets.len() || targets[0] == OBJ_NULL){	// Empty or obj 0. 				// Fallback to script params
-				targets.clear()
-				local idx = message().data
-				foreach(link in Link.GetAll("ScriptParams", self)){
-					local data = LinkTools.LinkGetData(link, "")
-					if (data == null || data == "")
-						continue
-					local didx = null
-					try didx = ::abs(data.tointeger()) catch(e) continue		// unrelated/non-numeric ScriptParams data
-					if (didx == idx && (data[0] >= '0' || (!leave && data[0] == '+') || (leave && data[0] == '-')))
-						targets.append(LinkDest(link))
-				}
-			}
-			if (targets.len()){
-				local backup = DGetParamRaw("On" + mssg + "Target", null, DN)
-				local messages = DGetParamRaw("On" + mssg + "TOn", 
-									DGetParamRaw(_script + "TOn", leave? "TurnOff" : "TurnOn", DN)
-									, DN)
-				DN["On" + mssg + "Target"] <- targets 		// In case off default ScriptParams this does not exist but have to overwrite.
-				DN["On" + mssg + "TOn"] <- messages			// Storing this raw, will be analyzed during DRelayMessages.
+			if (WaypointTargets(mssg, leave, message().data, DN).len()){	// nothing to relay: no T gates either (as before)
 				SourceObj	 = message().data3				// Needs to be set manually.
+				if (message().data != null && ("On" + mssg + "TDelay") in DN)
+					SetData("On" + mssg + "Idx", message().data)	// for a delayed relay: Canceled/ReachedEndpoint have no number in the name
 				_script 	= "On"+ mssg
 				local failed = false, err = null
 				try
 					TriggerMessages(!leave, DN, message().data, message().data2, SourceObj)	// leave = 1 => Off, 0=>On
 				catch (e){
-					failed = true; err = e					// T-91: restore the name and the cached Design Note first.
+					failed = true; err = e					// T-91: restore the name first.
 				}
 				_script 	= GetClassName()				// Always reset.
-				if (backup)
-					DN["On" + mssg + "Target"] = backup		// In case we overwrote a setting but with empty target.
-				else
-					delete DN["On" + mssg + "Target"]
 				if (failed)
 					throw err
 			}
@@ -1746,8 +1818,10 @@ class DDirector extends DObjectPanTo
 	}
 	
 	function OnContinue(){
-		if (!Property.Get(self,"MovingTerrain","active"))			// TurnOn is received midway
-			SendMessage(self, "LeavingWaypoint" + GetData("Active"), FALSE, Path[GetData("Active")])
+		if (!Property.Get(self,"MovingTerrain","active")){			// TurnOn is received midway
+			local i = GetData("Active")
+			SendMessage(self, "LeavingWaypoint" + i, i, TRUE, Path[i])	// as in OnMovingTerrainWaypoint (the arguments were shifted: data was FALSE)
+		}
 		if (IsDataSet("Jump")){
 			ClearData("Jump")
 			Property.Set(self,"MovingTerrain","active",FALSE)
@@ -1773,6 +1847,22 @@ class DDirector extends DObjectPanTo
 				::DHandler.PerFrame_ReRegister(this, 1)
 		}
 		DN[_script + "AutoOff"] <- false
+		if (_script == GetClassName()){									// T-211: re-register per-frame waypoint T repeats after a load
+			try {
+				foreach (name in WaypointRepeatNames(DN)){
+					local delay = DGetParam(name + "TDelay", null, DN)
+					if (IsDataSet(name + "TInfRepeat") && typeof delay == "string" && delay.find("F") != null){
+						_script = name + "T"
+						::DHandler.PerFrame_ReRegister(this, delay.slice(0, delay.find("F")).tointeger())
+					}
+				}
+			}
+			catch (err){
+				_script = GetClassName()								// T-91
+				throw err
+			}
+			_script = GetClassName()
+		}
 		if (RepeatForCopies(::callee())){
 			base.OnBeginScript() 										// Active is integer so base should ignore this.
 		}
@@ -1808,7 +1898,8 @@ class DDirector extends DObjectPanTo
 	function DoOn(DN = null){	
 		if (IsDataSet("Active"))
 			return OnContinue()
-		
+
+		StopWaypointRepeats(DN)									// T-211: a new ride ends the last ride's ReachedEndpoint/Canceled repeats
 		GetPath()
 		if (DGetParam(_script + "Freelook", false)){
 			Camera.DynamicAttach(self)
@@ -1867,6 +1958,7 @@ class DDirector extends DObjectPanTo
 				}
 			}
 			else ClearData("ReachedEnd")
+			StopWaypointRepeats(DN)						// T-211: the ride is over; ReachedEndpoint/Canceled below may start their own
 			if (notcanceled)
 				SendMessage(self, "ReachedEndpoint", ClearData("Active"), TRUE, Path.top())
 			else 
