@@ -530,6 +530,11 @@ it, no Stage 3 line), with `DRelayTrapDelay=3F` instead of `Delay=1` (per-frame 
 still gates the stop on purpose. `FailChance` is skipped the same way, and a `DTrigger`'s T side
 (`TCount`/`TCapacitor`/`TFailChance` with `TRepeat=-1`) too (dstest only: `tests/test_infrepeat_stop.nut`).
 
+Review fix: a `DTrigger` subclass that passes a **bool** to `TriggerMessages` (only `DDirector` does, and
+its T repeats do not relay anyway — T-211) no longer treats a repeated same action as the stop, and
+no longer throws (`attempt to delete a slot from a null` with `TDelay=1F`, `cannot convert the
+string` with `TDelay=1;TRepeat=-1`). dstest only (`BoolTrig` in `test_infrepeat_stop.nut`).
+
 ---
 
 ## 5. `DRelayTrap` / `DTrigger`
