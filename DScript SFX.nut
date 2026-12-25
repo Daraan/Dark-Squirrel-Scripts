@@ -1717,6 +1717,7 @@ class DDirector extends DObjectPanTo
 			foreach (name in WaypointRepeatNames(DN? DN : userparams())){
 				_script = name + "T"
 				DStopInfRepeat()
+				ClearData(name + "Idx")
 			}
 		}
 		catch (err){
@@ -1897,7 +1898,8 @@ class DDirector extends DObjectPanTo
 	function DoOn(DN = null){	
 		if (IsDataSet("Active"))
 			return OnContinue()
-		
+
+		StopWaypointRepeats(DN)									// T-211: a new ride ends the last ride's ReachedEndpoint/Canceled repeats
 		GetPath()
 		if (DGetParam(_script + "Freelook", false)){
 			Camera.DynamicAttach(self)
