@@ -1330,7 +1330,9 @@ on the other object.
 print `DScript._tempstore.len()` (MCP bridge `eval`). **Pass:** both markers get TurnOn (`TDest` is read as an
 array; a single-value read gives one object of the set, like every other set operator) and the
 store length is 1. **Old:** no TurnOn (the trap got the string `"_Ref<id>_0"`), and one `_Ref…` slot
-more per fire. dstest: `T-202` in `test_dscript_expression.nut`.
+more per fire. Inside an expression a set operator now gets the set too: `DRelayTrapCondition=_+[\|@Marker\|]+[me]_`
+evaluates (one object, truthy) — **Old:** `parameter 1 has an invalid type 'string'`. dstest: both `T-202` tests in
+`test_dscript_expression.nut`. Pre-release engine check: §12.8, next to T-186.
 
 **T-203 `Operation=0`.** `DTrapSetQVarName=qa;DTrapSetQVarOperation=0`, `qa = 5`, TurnOn.
 **Pass:** `qa` is 0. **Old:** nothing written — the integer 0 counted as "no Operation".
@@ -1366,6 +1368,11 @@ and once for an object whose only script is a **non-DScript script that does not
 stock `StdButton`/`TrapRelay`). **Pass:** both print `null`. **Fail:** `integer` — then every plain
 object drops out of `//` sets: revert the `/` operator to keeping all replies and give the blocking
 reply a value that cannot be confused with "no reply".
+
+**Engine check for T-202 (review, before a release).** `d.call("eval",
+"DScript.CheckAndCompileExpression(::DHandler, \"_[|@Marker|]_.len()\")")`. **Pass:** the number of
+Markers in the mission (an integer). **Fail:** a compile error such as `expected ')'` — the scanner's
+`kSlotRef` marker (a float constant) did not reach the `[|` branch, and every `_[|…|]_` is broken.
 
 **Per-frame Off repeat (T-189, `f5f3866`).** A: `DRelayTrapDelay="1F"`. **Run:** send `TurnOff` —
 B is turned off every frame (turn it on with a second button: it goes off at once). Send `TurnOff`
