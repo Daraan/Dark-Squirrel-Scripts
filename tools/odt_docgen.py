@@ -791,7 +791,8 @@ def sec_known_issues() -> str:
         p("''File operator fields''\n\tAn empty field in the |>| operator now skips that "
           "field: |>strings/>file.txt>Key>>1,0| reads from the start of the file with no "
           "offset. Before, the empty field vanished and the fields after it moved up one "
-          "place. Unverified in DromEd."),
+          "place. So a doubled |>| now counts: |>[me]>>objnames| used to read the name and "
+          "is a format error now; write |>[me]>objnames|. Unverified in DromEd."),
         p("''Vectors''\n\tA closing |>| is accepted: |<0.6, 0, -70>| and |<0.6, 0, -70| "
           "both parse. An empty component is 0 and keeps its place: |<1,,3>| is "
           "|(1, 0, 3)|; it used to lose the middle field. In a |{| box, |(5,,5)| leaves "
