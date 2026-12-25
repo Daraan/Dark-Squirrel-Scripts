@@ -371,6 +371,8 @@ class DObjectPanTo extends DTrigger
 
 #	|-- Message Handlers --|
 	function FrameUpdate(script = null){
+		if (script != null && TOwner(script, "T") != null)	// T-212/T-211: a T per-frame repeat relays - this pan step hides DTrigger's FrameUpdate
+			return base.FrameUpdate(script)
 		if (!target){						// on Reload.
 			if (typeof GetData("Active") != "string")
 				ClearData("Active")			// float-interval mode: members died with the reload - let DoOn arm a fresh timer chain.
@@ -1699,13 +1701,6 @@ class DDirector extends DObjectPanTo
 		if (owner == null && ::startswith(name, "On") && ::endswith(name, suffix))
 			owner = name.slice(0, -suffix.len())
 		return owner
-	}
-
-	function FrameUpdate(script = null){
-	/* DObjectPanTo's FrameUpdate (the ride) hides DTrigger's: route T per-frame repeats to the relay (T-211). */
-		if (script != null && TOwner(script, "T") != null)
-			return DTrigger.FrameUpdate.call(this, script)
-		return base.FrameUpdate(script)
 	}
 
 	function DRelayMessages(OnOff, DN = null, data = null, data2 = null, data3 = null){
