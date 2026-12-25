@@ -42,6 +42,21 @@ DTest("'>' getParam2 begin,end form reads to the end of the line", function () {
 	AssertEq(s.DCheckString(">strings/>" + f + ">Line:>#0>1,4"), "rest", "length limits the read")
 })
 
+DTest("'>' an empty offset field skips the offset (T-117)", function () {
+	local s = Rig(), f = Put("skip.txt", TEXT)
+	AssertEq(s.DCheckString(">strings/>" + f + ">Line:>>1,0"), "rest of line", "begin,end form without an offset")
+	AssertEq(s.DCheckString(">strings/>" + f + ">Single>>'"), "quoted", "separator form without an offset")
+	AssertEq(s.DCheckString(">strings/>" + f + ">Line:>>1,4"), "rest")
+})
+
+DTest("'>' leading and trailing '>' keep the field numbering (T-117)", function () {
+	local s = Rig(), f = Put("edges.txt", TEXT)
+	AssertEq(s.DCheckString(">strings/>" + f + ">Name"), "Daraan", "the leading '>' is field 0")
+	AssertEq(s.DCheckString(">strings/>" + f + ">Name>"), "Daraan", "a trailing '>' adds no field")
+	AssertEq(s.DCheckString(">strings/>" + f + ">Line:>#0>1,0>"), "rest of line", "trailing '>' after begin,end")
+	AssertEq(s.DCheckString(">strings/>" + f + ">Single>>'>>"), "quoted", "several trailing '>'")
+})
+
 DTest("'>' escaped separator inside the value", function () {
 	local s = Rig(), f = Put("e.txt", TEXT)
 	AssertEq(s.DCheckString(">strings/>" + f + ">Esc"), "a\"b")

@@ -513,7 +513,7 @@ DScript <- {
 		split(s, "=;") never splits at all and hands back the whole string as a single token. This is the
 		"separator set" the call sites were written against: it breaks at EVERY character listed in
 		`separators` and, like split(), drops empty tokens - so index-pair loops over the result stay valid.
-		If you need the empty tokens kept, see DSplitSet in DScript_ModdingTools.nut. */
+		If you need the empty tokens kept, use SplitKeepEmpty. */
 		local tokens  = []
 		local current = ""
 		foreach (c in str){
@@ -528,7 +528,34 @@ DScript <- {
 			tokens.append(current)
 		return tokens
 	}
-	
+
+	function SplitKeepEmpty(str, separators){
+	/* Like SplitAny, but KEEPS the empty tokens: "a,,b" -> ["a", "", "b"], ">a" -> ["", "a"], "a>" -> ["a", ""],
+		"" -> [""]. For fields that are addressed by position, where an empty field means "skipped" (T-117, T-104).
+		One separator character walks with the native find(); a set of them goes character by character.
+		About 1 us slower than split(): on a hot path, take split() when no empty token can occur. */
+		if (separators.len() == 1){
+			local tokens = []
+			local start  = 0
+			local at	 = str.find(separators)
+			while (at != null){
+				tokens.append(str.slice(start, at))
+				start = at + 1
+				at	  = str.find(separators, start)
+			}
+			tokens.append(str.slice(start))
+			return tokens
+		}
+		local tokens = [""]
+		foreach (c in str){
+			if (separators.find(c.tochar()) != null)
+				tokens.append("")
+			else
+				tokens[tokens.len() - 1] += c.tochar()
+		}
+		return tokens
+	}
+
 	function DGetStringParamRaw(param, defaultValue, str, separators = eSeparator.kStringData){
 	/* Like the class DGetParam function but works with strings instead of a table/class.
 		T-194: a hit counts only at the start or right after the key separator ;, and right before the value separator =
@@ -1411,11 +1438,18 @@ SubVersion 	= 0.72
 			
 			case '>':		
 						// 0>1Path>2Filename>3ParamerName>4Offset>5Separator OR 6begin,7end
-						// >strings/testfile.txt>MyKey>>seperator // >strings/testfile.txt>MyVal>>1,0
-						// >strings/book>/Green.str>MyKey  // >strings/>testfile.txt>MyKey>Offset>" 	
+						// >strings/>testfile.txt>MyKey>>seperator // >strings/>testfile.txt>MyVal>>1,0  (empty 4: no offset)
+						// >strings/book>/Green.str>MyKey  // >strings/>testfile.txt>MyKey>Offset>"
 						// Offsetkey or #Offsetnumber
-				local divide = ::split(str,">")
-				divide.insert(0, "")		// split() drops the leading empty token; restore the documented 0-based field numbering.
+				local divide
+				if (str.find(">>") == null){						// no empty field: native split(), the hot path
+					divide = ::split(str, ">")
+					divide.insert(0, "")							// field [0] is the empty one before the leading '>'
+				} else {
+					divide = ::DScript.SplitKeepEmpty(str, ">")		// T-117: an empty field skips it - split() dropped it
+					while (divide.len() > 1 && divide.top() == "")	// a trailing '>' adds no field, as with split()
+						divide.pop()
+				}
 				
 				
 				// Objects native name.

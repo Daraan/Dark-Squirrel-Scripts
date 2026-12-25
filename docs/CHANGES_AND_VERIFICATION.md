@@ -260,8 +260,7 @@ DRelayTrapTarget=>strings/>nosuchfile.txt>MyKey
 **Pass:** returns null quietly, no file is opened. **Old:** wrong field indexing, and a bogus open
 attempt on the missing file.
 
-**Known limitation, not fixed:** interior empty fields (`>>`) are still collapsed by `split()`.
-Only the leading empty field was restored. Do not test `a>>b` and expect a gap.
+Interior empty fields (`>>`) were still collapsed by `split()` here; fixed by T-117, see 13.3.
 
 ### 3.10 `{` distance/box filter — radius, box, anchor (T-94, `e102993`)
 
@@ -313,12 +312,13 @@ any other vector parameter.
 
 The same class of bug was fixed in `DScript_ModdingTools.nut` in the same commit — see 3.12.
 
-### 3.12 `DAutoTxtRepl` CSV parsing — `DSplitSet` (T-94, editor only)
+### 3.12 `DAutoTxtRepl` CSV parsing — keep-empties split (T-94, editor only)
 
 *Was:* `AnalyzeCell` and `ImportCSVData` split on `",\n"` and `"{=}\n"`, i.e. multi-character
 separators that never matched. Both parsers were written for a splitter that splits at **every**
 character of the set **and keeps empty tokens** (their loops start at `i = 1` and test `!= ""`), so
-the new `DSplitSet` helper does exactly that rather than reusing `split()`.
+the new `DSplitSet` helper does exactly that rather than reusing `split()`. (T-117 moved it into Core
+as `DScript.SplitKeepEmpty`; the two call sites use that now.)
 
 Editor-only. Needs `DScript_ModdingTools.nut` loaded and a texture-replacement CSV with
 
@@ -1492,6 +1492,30 @@ screen as well).
 
 ---
 
+### 13.3 `>` empty fields skip a field (T-117, `lane/qvar-consistency`)
+
+*Was:* `split(str, ">")` dropped every empty field and only the leading one was put back, so
+the documented form with an empty offset collapsed: in `>strings/>testfile.txt>Line:>>1,0` the
+`1,0` moved into the offset slot, was searched for as an offset key, and the read fell back to the
+`"` separator. Now a string with `>>` is split by `DScript.SplitKeepEmpty`, which keeps the empty
+field. Strings without `>>` still take native `split()`. A trailing `>` still adds no field.
+
+`strings/testfile.txt`:
+
+```
+Line: rest of line
+Single 'quoted'
+```
+
+```
+DRelayTrapOn=Test;DRelayTrapDebug=1;DRelayTrapTarget=>strings/>testfile.txt>Line:>>1,0
+DRelayTrapOn=Test;DRelayTrapDebug=1;DRelayTrapTarget=>strings/>testfile.txt>Single>>'
+```
+
+**Pass:** the first resolves `rest of line`, the second `quoted`, and the monolog has no
+`Offset … not found` warning. **Old:** `Warning: Offset 1,0 not found`, and null.
+Regression check: `>strings/>testfile.txt>Line:>#0>1,0` still resolves `rest of line`.
+
 ## 14. ⚠ Persistence chain (`DPersistentSave*`, `cDSaveHandler`)
 
 This subsystem had four independently fatal bugs; nothing in it could have worked. Test it as one
@@ -1598,7 +1622,6 @@ came out even. Verify against the `{` recipes rather than the census.
 
 - **T-94 remainder** — the fourth `split()` site, `DScript_ModdingTools.nut:722`, sits inside the
   dead `/* DImportObj */` comment block and needs no fix.
-- **`>` operator** — interior empty fields (`>>`) are still collapsed by `split()`.
 - **T-91 as a design property** — hardened at the known sites, but any new code mutating `_script`
   must still restore it on every exit path. `RepeatForCopies` and `DHub.OnMessage` now restore on
   every exit (section 12.4); the hand-juggled `DTrigger` sites still restore on normal paths only.
