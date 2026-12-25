@@ -324,7 +324,9 @@ def sec_qvar() -> str:
           "not by a message."),
         param('DTrigQVarName', '',
               'The variable(s) to watch. The `+` operator works, and |*| watches every '
-              'variable. Falls back to the Trap->Quest Var property.'),
+              'variable. Falls back to the Trap->Quest Var property. A copy needs its own '
+              'Name (or the object\'s Trap->Quest Var property); without one it never fires '
+              'and an ERROR is printed at load.'),
         param('DTrigQVarCondition', '',
               'The expression that decides On against Off. Falls back to the Trap->Quest '
               'Var property. Example: |{Condition}=_(_$Alarm_) >= 2_|.'),

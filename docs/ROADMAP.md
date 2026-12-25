@@ -55,7 +55,7 @@ was worked through by lanes A, B, G, H and I. Still open in `DScript Core.nut`:
 | Handler lifecycle | T-191 (overlays registered before the handler), T-199 (per-frame bookkeeping) | **DromEd answers**: are all constructors run before the first `BeginScript` (T-191); the per-frame questions in the review (T-199) |
 | `DHub` | T-40 rewrite done (`lane/dhub-rewrite`, pending DromEd); T-210 `DelayMax` deferred | DromEd |
 | `[\|…\|]` outside expressions | ~~T-202~~ done (`66e50ef`, pending DromEd) | — |
-| `DTrigQVar` copies without `Name` | T-204 | **author decision** (filter or inherit) |
+| `DTrigQVar` copies without `Name` | ~~T-204~~ done (option C: never fires, pending DromEd) | — |
 | Release check | T-186: `SendMessage` must return null without a reply (CHANGES §12.8) | **DromEd**, release blocker |
 | Older open core rows | T-149 (deferred) | — |
 

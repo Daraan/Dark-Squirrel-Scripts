@@ -3468,7 +3468,7 @@ DefOff 	= null
 	function CheckQuest(NAME, NEW, OLD){
 		if (NAME != null){										// OnTest passes NAME = null.
 			// T-195: exact names, built like OnBeginScript's registration ("alarm" must not react to "a").
-			local listen = null										// null: no name of its own - no filter, as before.
+			local listen = null										// null: no valid name - never fires (T-204, user decision: option C).
 			foreach (n in DGetParam(_script + "Name", ::Property.Get(self,"TrapQVar"), null, kReturnArray)){
 				if (typeof n == "integer" && n != 0)				// review F-6: Name=5 is QVar "5" (0 is what an unset TrapQVar gives).
 					n = n.tostring()
@@ -3480,7 +3480,7 @@ DefOff 	= null
 				}
 				listen = false
 			}
-			if (listen == false)
+			if (!listen)
 				return RepeatForCopies(::callee(), NAME, NEW, OLD)	// T-195: not this name - the copies may still listen.
 		}
 		local DN = userparams()								// Mostly here to be accessible by CheckAndCompileExpression
@@ -3544,7 +3544,7 @@ DefOff 	= null
 			::Quest.SubscribeMsg(self, var_name, (typeof _DQVarType == "integer" && _DQVarType >= 0) ? _DQVarType : eQuestDataType.kQuestDataUnknown)
 		}
 		if (!listening)
-			DPrint("ERROR: " + _script + " has no valid QVar name. Set Name or the TrapQVar property.", kDoPrint)			#DEBUG ERROR
+			DPrint("ERROR: " + _script + " has no valid QVar name and will never fire. Set Name or the TrapQVar property.", kDoPrint)			#DEBUG ERROR
 		if (RepeatForCopies(::callee()))
 			base.OnBeginScript()
     }

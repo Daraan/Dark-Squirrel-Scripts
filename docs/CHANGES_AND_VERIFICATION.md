@@ -1464,6 +1464,12 @@ base returned before the copy pass). Set a QVar `a` to 1: **Pass:** nothing. **O
 `TurnOn` (substring match). Remove `Name` and the `TrapQVar` property: **Pass:** one ERROR line at
 script start, no exception.
 
+**`DTrigQVar` copy without a name (T-204, option C).** On A: `DTrigQVarName=alarm;DTrigQVarCondition="_NEW > 0"`,
+`DTrigQVarCopies=3;DTrigQVar2Condition="_NEW > 0";DTrigQVar2TOn=TurnOff;DTrigQVar3Name=door;DTrigQVar3Condition="_NEW > 0";DTrigQVar3TOn=TurnOn`,
+no `TrapQVar` property. **Pass:** at script start one line `ERROR: DTrigQVar2 has no valid QVar name
+and will never fire. …`; setting `door` to 1 sends B only copy 3's `TurnOn`, setting `alarm` to 1
+only the base's `TurnOn` — never a `TurnOff`. **Old:** copy 2 also sent `TurnOff` on both.
+
 **T-197 (`774648f`), T-198 (`9175974`):** no caller; nothing to test in DromEd.
 
 ### 12.9 QVar consistency (T-187 A + C, T-182, T-183, T-184, T-192, T-200 — `719677f` + follow-up, `lane/qvar-consistency`)
