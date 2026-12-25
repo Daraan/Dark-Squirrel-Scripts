@@ -21,7 +21,9 @@ local function Rig(dn) {
 	local dir = World.NewObj("Marker")
 	local tgt = World.NewObj("Marker")
 	World.AddScript(tgt, "TestCatcher")
-	World.SetDN(dir, ::format(dn, tgt))
+	local out = "", at
+	while ((at = dn.find("%d")) != null){ out += dn.slice(0, at) + tgt; dn = dn.slice(at + 2) }	// every %d is the target
+	World.SetDN(dir, out + dn)
 	World.AddScript(dir, "DDirector")
 	return { dir = dir, tgt = tgt, s = World.GetScript(dir, "DDirector") }
 }
@@ -45,12 +47,12 @@ DTest("T-211: timer On<msg>TDelay + TRepeat=-1 relays to the ScriptParams target
 	local r = Rig("OnLeavingWaypoint2TDelay=1;OnLeavingWaypoint2TRepeat=-1")
 	Link.Create("ScriptParams", r.dir, r.tgt)
 	LinkTools.LinkSetData(Link.GetOne("ScriptParams", r.dir), "", "2")	// waypoint index 2, both directions
-	World.Send(0, r.dir, "LeavingWaypoint2", 2, 0, r.dir)	// data3 = the waypoint object (the source)
+	World.Send(0, r.dir, "LeavingWaypoint2", 2, 1, r.dir)	// as DDirector sends it: data2 = TRUE (leave = Off), data3 = the waypoint
 	World.Pump()
 	AssertEq(::gCaught.len(), 0, "delayed")
 	World.Advance(2.5)
 	AssertEq(::gCaught.len(), 2, "relayed at 1 s and 2 s")
-	AssertEq(::gCaught[0], "TurnOn")
+	AssertEq(::gCaught[0], "TurnOff", "leaving is the Off action")
 	AssertEq(r.s._script, "DDirector")
 })
 
@@ -65,5 +67,88 @@ DTest("T-211: an undelayed waypoint relay still goes out once and leaves the Des
 	local DN = r.s.userparams()
 	AssertFalse("OnReachedWaypoint3Target" in DN, "temporary target removed")
 	AssertFalse("OnReachedWaypoint3TOn" in DN, "temporary message removed")
+	AssertEq(r.s._script, "DDirector")
+})
+
+// ---- review of de92033
+
+class OnHit extends DTrigger {
+	function DoOn(DN) { TriggerMessages(1, DN) }
+}
+
+local function OnHitRig(withDirector) {
+	::gCaught = []
+	local obj = World.NewObj("Marker"), tgt = World.NewObj("Marker")
+	World.AddScript(tgt, "TestCatcher")
+	Link.Create("ControlDevice", obj, tgt)
+	World.SetDN(obj, "OnHitOn=Go;OnHitTDelay=1;OnHitTOn=Bar")
+	if (withDirector) World.AddScript(obj, "DDirector")
+	World.AddScript(obj, "OnHit")
+	World.Send(0, obj, "Go"); World.Pump()
+	World.Advance(1.5)
+}
+
+DTest("T-211 review: another script's On... T timer is not claimed by DDirector", function () {
+	OnHitRig(false)
+	AssertEq(::gCaught.len(), 1, "control: OnHit alone")
+	OnHitRig(true)
+	AssertEq(::gCaught.len(), 1, "with a DDirector on the same object")
+	AssertEq(::gCaught[0], "Bar")
+})
+
+DTest("T-211 review: a delayed Canceled relay keeps its waypoint index", function () {
+	local r = Rig("OnCanceledTDelay=1")
+	Link.Create("ScriptParams", r.dir, r.tgt)
+	LinkTools.LinkSetData(Link.GetOne("ScriptParams", r.dir), "", "4")
+	World.Send(0, r.dir, "Canceled", 4, null, r.dir); World.Pump()	// as DoOff sends it: data = the active index
+	World.Advance(1.5)
+	AssertEq(::gCaught.len(), 1, "was: no digits in the name, index lost")
+})
+
+DTest("T-211 review: a delayed relay with a two-digit waypoint index", function () {
+	local r = Rig("OnReachedWaypoint12TDelay=1")
+	Link.Create("ScriptParams", r.dir, r.tgt)
+	LinkTools.LinkSetData(Link.GetOne("ScriptParams", r.dir), "", "12")
+	World.Send(0, r.dir, "ReachedWaypoint12", 12, 0, r.dir); World.Pump()
+	r.s.ClearData("OnReachedWaypoint12Idx")							// the name's number alone must give 12, not 2
+	World.Advance(1.5)
+	AssertEq(::gCaught.len(), 1)
+})
+
+DTest("T-211 review: a user's own On<msg>TOn is used and kept", function () {
+	local r = Rig("OnReachedWaypoint5Target=%d;OnReachedWaypoint5TOn=Foo;OnReachedWaypoint5TDelay=1")
+	World.Send(0, r.dir, "ReachedWaypoint5", 5, 0, r.dir); World.Pump()
+	World.Advance(1.5)
+	AssertEq(::gCaught.len(), 1)
+	AssertEq(::gCaught[0], "Foo")
+	AssertEq(r.s.userparams()["OnReachedWaypoint5TOn"], "Foo", "still in the Design Note")
+})
+
+DTest("T-211 review: a per-frame waypoint repeat is re-registered after a load", function () {
+	local r = Rig("OnReachedWaypoint1Target=%d;OnReachedWaypoint1TDelay=1F")
+	SendNoLoop(r.dir, "ReachedWaypoint1", 1, 0, r.dir)
+	RunFrame()
+	AssertEq(::gCaught.len(), 1)
+	::DHandler.SetData("PerFrame_Active", 1)		// as in a real save: the loop flag is set (see test_trigger_copy_timer.nut)
+	World.editor = false
+	World.Reload()								// no Pump: the posted DoUpdates loop would storm
+	::DHandler.ClearData("PerFrame_Active")
+	World.Pump()
+	RunFrame(); RunFrame()
+	AssertEq(::gCaught.len(), 3, "was: lost after the load, and the stale TInfRepeat blocked re-arming")
+	AssertEq(World.GetScript(r.dir, "DDirector")._script, "DDirector")
+})
+
+DTest("T-211 review: StopWaypointRepeats (the ride's DoOff) ends per-frame and timer waypoint repeats", function () {
+	local r = Rig("OnReachedWaypoint1Target=%d;OnReachedWaypoint1TDelay=1F;OnLeavingWaypoint1Target=%d;OnLeavingWaypoint1TDelay=1;OnLeavingWaypoint1TRepeat=-1")
+	SendNoLoop(r.dir, "ReachedWaypoint1", 1, 0, r.dir)
+	SendNoLoop(r.dir, "LeavingWaypoint1", 1, 1, r.dir)
+	AssertTrue(r.s.IsDataSet("OnReachedWaypoint1TInfRepeat") && r.s.IsDataSet("OnLeavingWaypoint1TInfRepeat"))
+	r.s.StopWaypointRepeats()
+	AssertFalse(r.s.IsDataSet("OnReachedWaypoint1TInfRepeat"))
+	AssertFalse(r.s.IsDataSet("OnLeavingWaypoint1TInfRepeat"))
+	::gCaught = []
+	RunFrame(); World.Advance(3.0)
+	AssertEq(::gCaught.len(), 0, "nothing relays any more")
 	AssertEq(r.s._script, "DDirector")
 })
