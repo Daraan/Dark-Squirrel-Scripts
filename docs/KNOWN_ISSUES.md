@@ -71,7 +71,7 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | QVar writes | Most `SetQVar` calls for non-default storage types threw instead of writing; the `"` append operator discarded its result; `DTrapDeleteQVar` without an explicit `Type` failed. |
 | Mission init / cleanup | A misspelled data key made the mission-init block re-run on every load, and mission-scoped bin tables were never purged between missions. |
 | HUD / per-frame updates | After the last consumer deregistered, the per-mid-frame subsystem refused to re-attach until a save/reload. Affected `DHudObject`, `DHudCompass`, and `DObjectPanTo`'s per-frame mode. Core also hard-referenced `DHudObject` even when `DScript SFX.nut` was not shipped. |
-| `DObjectPanTo` | Removing a viewer inside its own loop skipped an element (the author's own `#BUG` note). The repair for it then made `DoOn` throw whenever every viewer already faced the target — fixed in turn. |
+| `DObjectPanTo` | Removing a viewer inside its own loop skipped an element (the author's own `#BUG` note). The repair for it then made `DoOn` throw whenever every viewer already faced the target — fixed in turn. A frame delay on its finish messages (`TDelay=1F` with `TOff`/`TSingleOff`) restarted the pan every frame and relayed nothing (T-212). |
 | `DTweqDevice` | Non-functional in both directions: the `Joints` list never split, so it built property names like `"Joint1,2,3,4,5,6AnimS"`. |
 | `DHitScanTrap` ignore set | Restoring the ignored objects baked a permanent local `RenderType` override onto every object that inherited one from its archetype. |
 | `DRenameItem` `NoRestart` | Never blocked a second countdown — the expiry path cleared the very marker it checks. |
@@ -79,7 +79,7 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | `DTrapSetQVar` multi-assignment | The `TrapQVar` property never split on `:;`, so the whole raw string was written into one QVar. |
 | `DDrunkPlayerTrap` | Fade values were corrupt after the first tick. |
 | `DAddScript` | Slot check accepted a slot holding a *different* script. |
-| `DDirector` | Crashed on TurnOff-before-TurnOn; link data conversions threw on non-numeric data. |
+| `DDirector` | Crashed on TurnOff-before-TurnOn; link data conversions threw on non-numeric data. A `TDelay` on a waypoint message (`OnReachedWaypoint1TDelay=…`) never relayed — a frame delay even restarted the ride every frame (T-211). Leaving messages are the Off action: their relay reads `On<msg>TOff`, not `TOn` (T-215, open). |
 | `cDIngameLogOverlay` | Negative-Y positioning used the wrong axis. Whether the background box still resizes is unconfirmed. |
 | Counters / capacitors | Were initialised in the editor only, so objects created at runtime never got them. |
 | `DRay` | Crashed on the **second** TurnOn in the default configuration and never destroyed the particle object it created on TurnOff. Its `Scaling=1` lifetime path wrote a property field name that did not match the one it read. |
