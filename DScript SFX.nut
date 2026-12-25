@@ -1695,10 +1695,41 @@ class DDirector extends DObjectPanTo
 		return targets
 	}
 
+	function IsWaypointName(name){
+	/* T-211: the "On<msg>" names the waypoint messages relay under - only these, so another script's "On…" timers stay its own. */
+		return ::startswith(name, "OnReached") || ::startswith(name, "OnLeaving") || name == "OnCanceled"
+	}
+
+	function WaypointRepeatNames(DN){
+	/* Waypoint names with a T delay in the Design Note: "OnReachedWaypoint1TDelay" -> "OnReachedWaypoint1". */
+		local names = []
+		foreach (key, value in DN){
+			if (typeof key == "string" && ::endswith(key, "TDelay") && IsWaypointName(key.slice(0, -6)))
+				names.append(key.slice(0, -6))
+		}
+		return names
+	}
+
+	function StopWaypointRepeats(DN = null){
+	/* Ends every running waypoint T repeat (timer or per-frame): nothing sends their inverse message. */
+		local old = _script
+		try {
+			foreach (name in WaypointRepeatNames(DN? DN : userparams())){
+				_script = name + "T"
+				DStopInfRepeat()
+			}
+		}
+		catch (err){
+			_script = old								// T-91
+			throw err
+		}
+		_script = old
+	}
+
 	function TOwner(name, suffix){
 	/* T-211: waypoint messages relay under "On<msg>", so their T timers and per-frame repeats are "On<msg>T…". */
 		local owner = base.TOwner(name, suffix)
-		if (owner == null && ::startswith(name, "On") && ::endswith(name, suffix))
+		if (owner == null && ::endswith(name, suffix) && IsWaypointName(name.slice(0, -suffix.len())))
 			owner = name.slice(0, -suffix.len())
 		return owner
 	}
@@ -1706,11 +1737,13 @@ class DDirector extends DObjectPanTo
 	function DRelayMessages(OnOff, DN = null, data = null, data2 = null, data3 = null){
 	/* Under "On<msg>" (immediately from OnMessage, or later from a T delay/repeat, T-211) the targets
 		and messages are worked out here, so every path relays to the same objects. */
-		if (!::startswith(_script, "On"))
+		if (!IsWaypointName(_script))
 			return base.DRelayMessages(OnOff, DN, data, data2, data3)
 		if (!DN) DN = userparams()
 		local mssg = _script.slice(2), leave = OnOff == "Off", idx = data
-		if (idx == null){											// a delayed relay: the waypoint index is the name's number
+		if (idx == null && IsDataSet(_script + "Idx"))				// a delayed relay: the index stored by OnMessage ...
+			idx = GetData(_script + "Idx")
+		if (idx == null){											// ... or the name's number
 			local i = mssg.len()
 			while (i > 0 && mssg[i - 1] >= '0' && mssg[i - 1] <= '9') i--
 			if (i < mssg.len()) idx = mssg.slice(i).tointeger()
@@ -1742,6 +1775,8 @@ class DDirector extends DObjectPanTo
 			local DN 	= userparams()
 			if (WaypointTargets(mssg, leave, message().data, DN).len()){	// nothing to relay: no T gates either (as before)
 				SourceObj	 = message().data3				// Needs to be set manually.
+				if (message().data != null && ("On" + mssg + "TDelay") in DN)
+					SetData("On" + mssg + "Idx", message().data)	// for a delayed relay: Canceled/ReachedEndpoint have no number in the name
 				_script 	= "On"+ mssg
 				local failed = false, err = null
 				try
@@ -1782,8 +1817,10 @@ class DDirector extends DObjectPanTo
 	}
 	
 	function OnContinue(){
-		if (!Property.Get(self,"MovingTerrain","active"))			// TurnOn is received midway
-			SendMessage(self, "LeavingWaypoint" + GetData("Active"), FALSE, Path[GetData("Active")])
+		if (!Property.Get(self,"MovingTerrain","active")){			// TurnOn is received midway
+			local i = GetData("Active")
+			SendMessage(self, "LeavingWaypoint" + i, i, TRUE, Path[i])	// as in OnMovingTerrainWaypoint (the arguments were shifted: data was FALSE)
+		}
 		if (IsDataSet("Jump")){
 			ClearData("Jump")
 			Property.Set(self,"MovingTerrain","active",FALSE)
@@ -1809,6 +1846,22 @@ class DDirector extends DObjectPanTo
 				::DHandler.PerFrame_ReRegister(this, 1)
 		}
 		DN[_script + "AutoOff"] <- false
+		if (_script == GetClassName()){									// T-211: re-register per-frame waypoint T repeats after a load
+			try {
+				foreach (name in WaypointRepeatNames(DN)){
+					local delay = DGetParam(name + "TDelay", null, DN)
+					if (IsDataSet(name + "TInfRepeat") && typeof delay == "string" && delay.find("F") != null){
+						_script = name + "T"
+						::DHandler.PerFrame_ReRegister(this, delay.slice(0, delay.find("F")).tointeger())
+					}
+				}
+			}
+			catch (err){
+				_script = GetClassName()								// T-91
+				throw err
+			}
+			_script = GetClassName()
+		}
 		if (RepeatForCopies(::callee())){
 			base.OnBeginScript() 										// Active is integer so base should ignore this.
 		}
@@ -1903,6 +1956,7 @@ class DDirector extends DObjectPanTo
 				}
 			}
 			else ClearData("ReachedEnd")
+			StopWaypointRepeats(DN)						// T-211: the ride is over; ReachedEndpoint/Canceled below may start their own
 			if (notcanceled)
 				SendMessage(self, "ReachedEndpoint", ClearData("Active"), TRUE, Path.top())
 			else 
