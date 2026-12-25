@@ -1700,6 +1700,22 @@ class DDirector extends DObjectPanTo
 		return ::startswith(name, "OnReached") || ::startswith(name, "OnLeaving") || name == "OnCanceled"
 	}
 
+	function ReportWrongTKeys(DN){
+	/* Editor only (T-215): ReachedWaypoint<n> and Canceled relay as On, LeavingWaypoint<n> and ReachedEndpoint
+		(data2 = TRUE) as Off - the other direction's On<msg>T<OnOff> key is never read. */
+		foreach (key, value in DN){
+			if (typeof key != "string")
+				continue
+			local wrong = ::endswith(key, "TOn")? "On" : ::endswith(key, "TOff")? "Off" : null
+			local name = wrong? key.slice(0, -(wrong.len() + 1)) : null
+			if (!name || !IsWaypointName(name))
+				continue
+			local relays = (::startswith(name, "OnLeaving") || name == "OnReachedEndpoint")? "Off" : "On"
+			if (relays != wrong)
+				DPrint("WARNING: " + key + " is ignored - " + name + " relays as " + relays + "; use " + name + "T" + relays, kDoPrint, ePrintTo.kMonolog | ePrintTo.kUI | ePrintTo.kLog)
+		}
+	}
+
 	function WaypointRepeatNames(DN){
 	/* Waypoint names with a T delay in the Design Note: "OnReachedWaypoint1TDelay" -> "OnReachedWaypoint1". */
 		local names = []
@@ -1752,10 +1768,10 @@ class DDirector extends DObjectPanTo
 		local targets = WaypointTargets(mssg, leave, idx, DN)
 		if (!targets.len())
 			return
-		local tkey = _script + "Target", mkey = _script + "TOn"
+		local tkey = _script + "Target", mkey = _script + "T" + OnOff	// T-215: the key the base reads for this direction
 		local backup = (tkey in DN)? DN[tkey] : null, mbackup = (mkey in DN)? DN[mkey] : null
 		DN[tkey] <- targets 										// In case off default ScriptParams this does not exist but have to overwrite.
-		DN[mkey] <- DGetParamRaw(mkey, DGetParamRaw(typeof this + "TOn", leave? "TurnOff" : "TurnOn", DN), DN)	// raw, analysed by the base
+		DN[mkey] <- DGetParamRaw(mkey, DGetParamRaw(typeof this + "T" + OnOff, "Turn" + OnOff, DN), DN)	// raw, analysed by the base
 		local result, failed = false, err = null
 		try
 			result = base.DRelayMessages(OnOff, DN, data, data2, data3)
@@ -1848,6 +1864,8 @@ class DDirector extends DObjectPanTo
 		}
 		DN[_script + "AutoOff"] <- false
 		if (_script == GetClassName()){									// T-211: re-register per-frame waypoint T repeats after a load
+			if (::IsEditor())
+				ReportWrongTKeys(DN)									// T-215: once per load, not per copy
 			try {
 				foreach (name in WaypointRepeatNames(DN)){
 					local delay = DGetParam(name + "TDelay", null, DN)
