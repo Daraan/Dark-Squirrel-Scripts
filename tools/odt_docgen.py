@@ -705,9 +705,7 @@ def sec_known_issues() -> str:
         p("''Still broken''"),
         p("\t• |set dhelp| is an empty stub, and the editor greeting is gated behind a "
           "version higher than this one, so it never appears."),
-        p("\t• The `>` file operator still collapses interior empty fields: two separators "
-          "in a row are dropped rather than returned as an empty value. There is no path "
-          "caching and no FM-relative path resolution."),
+        p("\t• The `>` file operator has no FM-relative path resolution."),
         p("\t• `DRayAttach`, and `DArmAttachmentUseObject` modes 2 and 3, are documented "
           "but unfinished — the author labels the latter experimental."),
         p("\t• `DSubInventoryRemoveIfEmpty` was implemented and then discontinued."),
@@ -790,8 +788,15 @@ def sec_known_issues() -> str:
           "or a |MissionConstants| entry of the same name, and in |_..._| a bare word that "
           "is not a local or global variable reads it instead of staying a word. "
           "Unverified in DromEd."),
+        p("''File operator fields''\n\tAn empty field in the |>| operator now skips that "
+          "field: |>strings/>file.txt>Key>>1,0| reads from the start of the file with no "
+          "offset. Before, the empty field vanished and the fields after it moved up one "
+          "place. So a doubled |>| now counts: |>[me]>>objnames| used to read the name and "
+          "is a format error now; write |>[me]>objnames|. Unverified in DromEd."),
         p("''Vectors''\n\tA closing |>| is accepted: |<0.6, 0, -70>| and |<0.6, 0, -70| "
-          "both parse."),
+          "both parse. An empty component is 0 and keeps its place: |<1,,3>| is "
+          "|(1, 0, 3)|; it used to lose the middle field. In a |{| box, |(5,,5)| leaves "
+          "the y axis unchecked. Unverified in DromEd."),
         p("''HUD and facing rotation''\n\t`DHudObject`, `DHudCompass`, `DObjectFaceTarget` "
           "and `DObjectPanTo` take |{ExactRotation}=1| to compose rotations exactly; the "
           "default 0 keeps the original arithmetic. Unverified in DromEd."),

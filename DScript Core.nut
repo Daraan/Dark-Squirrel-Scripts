@@ -514,7 +514,7 @@ DScript <- {
 		split(s, "=;") never splits at all and hands back the whole string as a single token. This is the
 		"separator set" the call sites were written against: it breaks at EVERY character listed in
 		`separators` and, like split(), drops empty tokens - so index-pair loops over the result stay valid.
-		If you need the empty tokens kept, see DSplitSet in DScript_ModdingTools.nut. */
+		If you need the empty tokens kept, use SplitKeepEmpty. */
 		local tokens  = []
 		local current = ""
 		foreach (c in str){
@@ -529,7 +529,34 @@ DScript <- {
 			tokens.append(current)
 		return tokens
 	}
-	
+
+	function SplitKeepEmpty(str, separators){
+	/* Like SplitAny, but KEEPS the empty tokens: "a,,b" -> ["a", "", "b"], ">a" -> ["", "a"], "a>" -> ["a", ""],
+		"" -> [""]. For fields that are addressed by position, where an empty field means "skipped" (T-117, T-104).
+		One separator character walks with the native find(); a set of them goes character by character.
+		About 1 us slower than split(): on a hot path, take split() when no empty token can occur. */
+		if (separators.len() == 1){
+			local tokens = []
+			local start  = 0
+			local at	 = str.find(separators)
+			while (at != null){
+				tokens.append(str.slice(start, at))
+				start = at + 1
+				at	  = str.find(separators, start)
+			}
+			tokens.append(str.slice(start))
+			return tokens
+		}
+		local tokens = [""]
+		foreach (c in str){
+			if (separators.find(c.tochar()) != null)
+				tokens.append("")
+			else
+				tokens[tokens.len() - 1] += c.tochar()
+		}
+		return tokens
+	}
+
 	function DGetStringParamRaw(param, defaultValue, str, separators = eSeparator.kStringData){
 	/* Like the class DGetParam function but works with strings instead of a table/class.
 		T-194: a hit counts only at the start or right after the key separator ;, and right before the value separator =
@@ -1414,23 +1441,30 @@ SubVersion 	= 0.72
 			
 			case '>':		
 						// 0>1Path>2Filename>3ParamerName>4Offset>5Separator OR 6begin,7end
-						// >strings/testfile.txt>MyKey>>seperator // >strings/testfile.txt>MyVal>>1,0
-						// >strings/book>/Green.str>MyKey  // >strings/>testfile.txt>MyKey>Offset>" 	
+						// >strings/>testfile.txt>MyKey>>seperator // >strings/>testfile.txt>MyVal>>1,0  (empty 4: no offset)
+						// >strings/book>/Green.str>MyKey  // >strings/>testfile.txt>MyKey>Offset>"
 						// Offsetkey or #Offsetnumber
-				local divide = ::split(str,">")
-				divide.insert(0, "")		// split() drops the leading empty token; restore the documented 0-based field numbering.
+				local divide
+				if (str.find(">>") == null){						// no empty field: native split(), the hot path
+					divide = ::split(str, ">")
+					divide.insert(0, "")							// field [0] is the empty one before the leading '>'
+				} else {
+					divide = ::DScript.SplitKeepEmpty(str, ">")		// T-117: an empty field skips it - split() dropped it
+					while (divide.len() > 1 && divide.top() == "")	// a trailing '>' adds no field, as with split()
+						divide.pop()
+				}
 				
 				
 				// Objects native name.
 				if (divide.len() == 3){
 					// [1] Object, [2] objnames or objdesc
-					if (divide[2].tolower() == "objnames" || divide[2].tolower() == "objdescs")			// TODO no OBJDESC need another field.
+					if (divide[1] != "" && (divide[2].tolower() == "objnames" || divide[2].tolower() == "objdescs"))	// T-117: >>objnames has no object. TODO no OBJDESC need another field.
 						return ::DScript._FormatForReturn(::Data.GetObjString(::DScript.StringToObjID(DCheckString(divide[1])), divide[2]), returnInArray)
 					else
 						DPrint("ERROR: File operator '>' wrong format", kDoPrint, ePrintTo.kMonolog | ePrintTo.kUI)
 					return ::DScript._FormatForReturn(null, returnInArray)
 				}
-				if (divide.len() < 4){											// T-196: '>x' - the fields below were indexed blindly.
+				if (divide.len() < 4 || divide.len() > 6 || divide[2] == "" || divide[3] == ""){	// T-196: '>x' - the fields below were indexed blindly. T-117: no file, no key, or a 7th field.
 					DPrint("ERROR: File operator '>' wrong format", kDoPrint, ePrintTo.kMonolog | ePrintTo.kUI)
 					return ::DScript._FormatForReturn(null, returnInArray)
 				}
@@ -1594,21 +1628,23 @@ SubVersion 	= 0.72
 					
 				local dovec 	= head.find("(")
 				local boxlimit	= [::array(3), ::array(3)]	// nested array 2x3
+				local axes		= ["x", "y", "z"]				// T-104: a vector has no [0] [1] [2], only .x .y .z (API reference, dstest mock)
 				if (dovec){									// can't be at pos 0.
 					if (head[dovec - 1] == '>')
 						values[2] = true
 					local vend = head.find(")", dovec)
 					if (vend == null)						// tolerate a missing ')'
 						vend = pct ? pct : head.len()
-					local val = ::split(head.slice(dovec + 1, vend), ",")
+					local val = ::DScript.SplitKeepEmpty(head.slice(dovec + 1, vend), ",")	// T-104: (5,,5) keeps y in its place
 					if (val.len() > 3)
 						val.resize(3)
 					values[3] = []
 					foreach (i,v in val){					// remove 0 from the array to only iterate over the necessary parts.
-						v = ::strip(v).tofloat()
+						v = ::strip(v)
+						v = v == "" ? 0 : v.tofloat()		// an empty field is 0: that axis is not checked
 						if (v){
-							boxlimit[0][i] = ancpos[i] - v
-							boxlimit[1][i] = ancpos[i] + v
+							boxlimit[0][i] = ancpos[axes[i]] - v
+							boxlimit[1][i] = ancpos[axes[i]] + v
 							values[3].append(i)
 						}
 					}
@@ -1632,14 +1668,15 @@ SubVersion 	= 0.72
 						}
 						if (values[3]){
 							foreach (i in values[3]){ // alternatively an empty array could be checked and skipped. But seams not to be faster.
+								local p = objpos[axes[i]]
 								if (values[2]){
 									// > remove if in bbox
-									if (objpos[i] > boxlimit[0][i] && objpos[i] < boxlimit[1][i])
+									if (p > boxlimit[0][i] && p < boxlimit[1][i])
 										return false
 								}
 								else {
 									// < remove if outside
-									if (objpos[i] < boxlimit[0][i] || objpos[i] > boxlimit[1][i])
+									if (p < boxlimit[0][i] || p > boxlimit[1][i])
 										return false
 								}
 							}
@@ -1653,14 +1690,14 @@ SubVersion 	= 0.72
 			case '<':	//vector
 				// NewDark split() matches the separator as ONE literal substring, not a char set - only single-char separators actually split.
 				local ar = ::split(str.slice(1), ",")				// drop the leading '<', split on ',' alone.
+				if (ar.len() < 3 || str.find(",,") != null || str[1] == ',')	// T-104: split() dropped an empty field - <1,,3> must stay (1,0,3)
+					ar = ::DScript.SplitKeepEmpty(str.slice(1), ",")
 				if (ar.len() < 3)								// T-97: fewer than three components - the indexes below threw.
 					return ::DScript._FormatForReturn(::vector(), returnInArray)
-				local z  = ::strip(ar[2])
-				if (z == "")									// T-97: an empty third component made z[z.len()-1] throw.
-					z = "0"
-				if (z[z.len()-1] == '>')							// documented syntax <x,y,z> - drop the closing bracket.
-					z = z.slice(0, -1)
-				return ::DScript._FormatForReturn( ::vector(::strip(ar[0]).tofloat(), ::strip(ar[1]).tofloat(), z.tofloat()), returnInArray) 
+				local x = ::strip(ar[0]), y = ::strip(ar[1]), z = ::strip(ar[2])
+				if (z != "" && z[z.len()-1] == '>')				// documented syntax <x,y,z> - drop the closing bracket.
+					z = ::strip(z.slice(0, -1))
+				return ::DScript._FormatForReturn( ::vector(x == "" ? 0.0 : x.tofloat(), y == "" ? 0.0 : y.tofloat(), z == "" ? 0.0 : z.tofloat()), returnInArray)	// an empty component is 0
 			case '#':	//needed for +#ID+ identification.	#NOTE: Not needed anymore but highly recommended.
 				try return ::DScript._FormatForReturn(str.slice(1).tointeger(), returnInArray)
 				catch (e) return ::DScript._FormatForReturn(str, returnInArray)		// T-196: '#x' is no number.

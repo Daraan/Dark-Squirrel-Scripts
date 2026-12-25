@@ -42,6 +42,22 @@ DTest("'>' getParam2 begin,end form reads to the end of the line", function () {
 	AssertEq(s.DCheckString(">strings/>" + f + ">Line:>#0>1,4"), "rest", "length limits the read")
 })
 
+DTest("'>' an empty offset field skips the offset (T-117)", function () {
+	local s = Rig(), f = Put("skip.txt", TEXT)
+	AssertEq(s.DCheckString(">strings/>" + f + ">Line:>>1,0"), "rest of line", "begin,end form without an offset")
+	AssertEq(s.DCheckString(">strings/>" + f + ">Single>>'"), "quoted", "separator form without an offset")
+	AssertEq(s.DCheckString(">strings/>" + f + ">Line:>>1,4"), "rest")
+})
+
+DTest("'>' leading and trailing '>' keep the field numbering (T-117)", function () {
+	local s = Rig(), f = Put("edges.txt", TEXT)
+	AssertEq(s.DCheckString(">strings/>" + f + ">Name"), "Daraan", "the leading '>' is field 0")
+	AssertEq(s.DCheckString(">strings/>" + f + ">Name>"), "Daraan", "a trailing '>' adds no field")
+	AssertEq(s.DCheckString(">strings/>" + f + ">Line:>#0>1,0>"), "rest of line", "trailing '>' after begin,end")
+	AssertEq(s.DCheckString(">strings/>" + f + ">Single>>'>>"), "quoted", "several trailing '>'")
+	AssertEq(s.DCheckString(">>" + f + ">Name"), "Daraan", "an empty path field")
+})
+
 DTest("'>' escaped separator inside the value", function () {
 	local s = Rig(), f = Put("e.txt", TEXT)
 	AssertEq(s.DCheckString(">strings/>" + f + ">Esc"), "a\"b")
@@ -145,4 +161,22 @@ DTest("'>' a cached path whose file vanished gives null, then heals (T-155 null 
 	AssertFalse(f in ::DScript._FileLocCache, "the dead path was evicted")
 	Put(f, TEXT)
 	AssertEq(s.DCheckString(">strings/>" + f + ">Name"), "Daraan", "found again after recreation")
+})
+
+DTest("'>' an empty file or key field, or a 7th field, is a format error (T-117)", function () {
+	local s = Rig(), f = Put("bad.txt", TEXT)
+	local ui = UICount("wrong format")
+	AssertEq(s.DCheckString(">strings/>" + f + ">>#0"), null, "empty key")
+	AssertEq(s.DCheckString(">strings/>>Name"), null, "empty file")
+	AssertEq(s.DCheckString(">strings/>" + f + ">Name>>>x"), null, "7 fields (threw: index 7)")
+	AssertEq(s.DCheckString(">strings/>" + f + ">Name>#0>1,0>x"), null, "7 non-empty fields")
+	AssertEq(UICount("wrong format"), ui + 4, "one ERROR each")
+})
+
+DTest("'>' objnames with an empty object field is a format error, not a script error (T-117 F-1)", function () {
+	local s = Rig()
+	local ui = UICount("wrong format")
+	AssertEq(s.DCheckString(">>objnames"), null)
+	AssertEq(s.DCheckString(">>objdescs"), null)
+	AssertEq(UICount("wrong format"), ui + 2, "one ERROR each")
 })
