@@ -1461,7 +1461,7 @@ SubVersion 	= 0.72
 						DPrint("ERROR: File operator '>' wrong format", kDoPrint, ePrintTo.kMonolog | ePrintTo.kUI)
 					return ::DScript._FormatForReturn(null, returnInArray)
 				}
-				if (divide.len() < 4){											// T-196: '>x' - the fields below were indexed blindly.
+				if (divide.len() < 4 || divide.len() > 6 || divide[2] == "" || divide[3] == ""){	// T-196: '>x' - the fields below were indexed blindly. T-117: no file, no key, or a 7th field.
 					DPrint("ERROR: File operator '>' wrong format", kDoPrint, ePrintTo.kMonolog | ePrintTo.kUI)
 					return ::DScript._FormatForReturn(null, returnInArray)
 				}
