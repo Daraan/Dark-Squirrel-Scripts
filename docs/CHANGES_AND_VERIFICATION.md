@@ -514,7 +514,7 @@ the engine four times whether Count/Capacitor slots existed, and every per-frame
 
 **Old:** the same traces. A difference is the regression to look for.
 
-### 4.9 The inverse message always stops an infinite repeat (T-123, `lane/dhub-rewrite`)
+### 4.9 The inverse message always stops an infinite repeat (T-123, `4c86f98`)
 
 ```
 DRelayTrapOn=TurnOn;DRelayTrapDelay=1;DRelayTrapRepeat=-1;DRelayTrapCount=1;DRelayTrapDebug=1
@@ -527,8 +527,8 @@ for the TurnOff. **Old:** Stage 4X swallowed the TurnOff and the repeat ran fore
 Repeat with `DRelayTrapCapacitor=2` instead of `Count` (two TurnOns start it; one TurnOff stops
 it, no Stage 3 line), with `DRelayTrapDelay=3F` instead of `Delay=1` (per-frame repeat), and with
 `DRelayTrapOffCondition=0`: **Pass** for the last one: Stage 2X, the repeat goes on — a Condition
-still gates the stop on purpose. `FailChance` is skipped the same way (dstest only:
-`tests/test_infrepeat_stop.nut`).
+still gates the stop on purpose. `FailChance` is skipped the same way, and a `DTrigger`'s T side
+(`TCount`/`TCapacitor`/`TFailChance` with `TRepeat=-1`) too (dstest only: `tests/test_infrepeat_stop.nut`).
 
 ---
 
@@ -1283,7 +1283,7 @@ and every later one.
 **Falloff:** `DHitScanTrapTCapacitor=3;DHitScanTrapTCapacitorFalloff=1`: two `Test`s, wait > 1 s,
 one `Test` — B must stay off (one charge decayed); one more `Test` turns it on.
 
-### 12.7 Expression path — `_` operator (T-180, T-181, T-185, T-188, T-201, T-202, T-203; `2973513`, `4fab4f9`, `3862cdc`, `4e13c15`, `lane/expression-path`)
+### 12.7 Expression path — `_` operator (T-180, T-181, T-185, T-188, T-201, T-202, T-203; `2973513`, `4fab4f9`, `3862cdc`, `4e13c15`, `66e50ef`, `lane/expression-path`)
 
 Setup for all four: QVars `qa = 5` and `goal_state_0 = 3` (e.g. `DTrapSetQVar` on a button, or
 `quest_create_mis qa 5`). A marker with `DRelayTrap`, `[ScriptName]Debug=1`, a `ControlDevice` link
