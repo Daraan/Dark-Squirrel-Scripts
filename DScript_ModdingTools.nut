@@ -261,22 +261,9 @@ delegator 	= {
 				
 			  }
 # 	|-- CSV Analysis --|
-	function DSplitSet(str, seps){
-	/* T-94: NewDark split() matches a multi-char separator as ONE literal substring, so these parsers never split.
-		This splits at EVERY single character found in seps and keeps empty tokens - the semantics the parsers below were written for. */
-		local tokens = [""]
-		foreach (c in str){
-			if (seps.find(c.tochar()) != null)
-				tokens.append("")
-			else
-				tokens[tokens.len() - 1] += c.tochar()
-		}
-		return tokens
-	}
-
 	function AnalyzeCell(cell){
 		local removethese = null
-		local sub = DSplitSet(cell, ",\n")
+		local sub = ::DScript.SplitKeepEmpty(cell, ",\n")	// T-94: split() takes ",\n" as one literal; this splits at each and keeps empties
 		if (!sub.len())								// no comma present, default, continue
 			return null
 		// local modname = sub[0]	
@@ -284,7 +271,7 @@ delegator 	= {
 		// array under the absolute indices already recorded in `removethese`, which are only applied
 		// after it - so the deferred removal ran one past the end. (The old code's own comment asked
 		// why it never gave an out-of-range error: because the broken split() never produced an empty
-		// token at all. DSplitSet made them real.)
+		// token at all. The keep-empties split made them real.)
 		for (local i = sub.len() - 1; i >= 1; i--){
 			if (sub[i] == "")
 				sub.remove(i)
@@ -349,7 +336,7 @@ delegator 	= {
 				if (cell[kGetFirstChar] == '{'){
 					// wanna replace the cell with a subtable, this is wanted for models with multiple fields.
 					local subtable = {}
-					local subcells = DSplitSet(cell, "{=}\n")	// T-94: keeps the leading empty token the i=1 loop start expects.
+					local subcells = ::DScript.SplitKeepEmpty(cell, "{=}\n")	// T-94: keeps the leading empty token the i=1 loop start expects.
 					
 					for (local i = 1; i < subcells.len(); i++){
 						if (subcells[i] != ""){
