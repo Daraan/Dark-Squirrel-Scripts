@@ -2249,6 +2249,19 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 			if (DPrint()) DPrint("Stage 5 - Script will be executed. Source Object was: ("+SourceObj+")")
 			return true
 		}
+	# |-- 	Stop an infinite repeat		--|
+		// T-123: the inverse message ends a running infinite repeat (timer or per-frame) before
+		// FailChance, Capacitor or Count can swallow it. [On/Off]Condition was checked by the caller.
+		if (DGetParamRaw(_script+"Delay", false, DN) && IsDataSet(_script + "InfRepeat")){	// no Delay, no repeat: skip the engine call
+			local started = GetData(_script + "InfRepeat")
+			if (typeof started == "string")										// "<action>F<key>" (T-70); a legacy "F<key>" was started by On (T-189).
+				started = started[kGetFirstChar] == '0'? kScriptTurnOff : kScriptTurnOn
+			if (started != ScriptAction){
+				DPrint("Stage 5X - Infinite Repeat has been stopped.")
+				DStopInfRepeat(DN)
+				return 0
+			}
+		}
 	# |-- 		Fail Chance before		--|
 		if (DGetParam(_script+"FailChance", FALSE, DN) > 0){
 			// yah I call this twice, but as it used vary rarely saves variable for all others.
@@ -2309,28 +2322,9 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 				&& !(IsDataSet(_script+"InfRepeat") && GetData(_script+"InfRepeat") == ScriptAction)){	// T-38: a same-action infinite repeat is handled (kept) below - do not kill its timer here.
 				KillTimer(GetData(_script+"DelayTimer"))	// TODO: BUG CHECK - exclusive Delay and inf repeat, does it cancel without restart?
 			}
-			## Stop Infinite Repeat
-			if (IsDataSet(_script + "InfRepeat")){
-				// Inverse Command received => end repeat and clean up.
-				// Same command received will do nothing.
-				// for per Frame Delay if the message is off.
-				if (doPerNFrames){
-					local started = GetData(_script+"InfRepeat")		// T-189: "<action>F<key>" (T-70); a legacy "F<key>" was started by On.
-					if (((typeof started == "string" && started[kGetFirstChar] == '0')? kScriptTurnOff : kScriptTurnOn) != ScriptAction){
-						::DHandler.PerFrame_DeRegister(this)
-						ClearData(_script+"InfRepeat")
-					}
-					return 0
-				}
-				else 
-				if (GetData(_script+"InfRepeat") != ScriptAction){
-					#DEBUG POINT 5X
-					DPrint("Stage 5X - Infinite Repeat has been stopped.")
-					ClearData(_script+"InfRepeat")
-					KillTimer(ClearData(_script+"DelayTimer"))
-				}
-				return 0													// All inf repeat actions are done.
-			}
+			## Same command while an infinite repeat runs: nothing to do (the inverse one stopped it above, T-123).
+			if (IsDataSet(_script + "InfRepeat"))
+				return 0
 			## |-- Start Delay Timer --|
 			// DBaseFunction will handle activation when received.
 			#DEBUG POINT 5B
