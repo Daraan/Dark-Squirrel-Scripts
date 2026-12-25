@@ -1549,6 +1549,10 @@ Regression check: `>strings/>testfile.txt>Line:>#0>1,0` still resolves `rest of 
 `>strings/>testfile.txt>Line:>#0>1,0>x` (7th field) each give the `File operator '>' wrong format`
 ERROR and null.
 
+**Behaviour change:** `>[me]>>objnames` (a doubled `>`) used to read the object name, because
+`split()` dropped the empty field. Now it is the `wrong format` ERROR; `>[me]>objnames` still reads the
+name, and `>>objnames` (no object) gives the ERROR and null, no script error.
+
 ## 14. ⚠ Persistence chain (`DPersistentSave*`, `cDSaveHandler`)
 
 This subsystem had four independently fatal bugs; nothing in it could have worked. Test it as one
