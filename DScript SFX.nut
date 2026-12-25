@@ -1669,51 +1669,92 @@ class DDirector extends DObjectPanTo
 	}
 
 # 	|-- Message Handlers --|
+	function WaypointTargets(mssg, leave, idx, DN){
+	/* Targets of a waypoint message: On<msg>Target > On<msg>TDest > Target > TDest > ScriptParams links whose data is idx. */
+		local cname = typeof this									// not GetClassName(): that carries a "T" in T mode
+		local targets = DGetParam("On" + mssg + "Target",
+							DGetParamRaw("On" + mssg + "TDest",
+							DGetParamRaw(cname + "Target",
+							DGetParamRaw(cname + "TDest", OBJ_NULL, DN)
+							, DN), DN), DN, kReturnArray)
+		# Check all ScriptParams links and check if their data matches the current waypoint idx.
+		if (!targets.len() || targets[0] == OBJ_NULL){	// Empty or obj 0. 				// Fallback to script params
+			targets.clear()
+			foreach(link in Link.GetAll("ScriptParams", self)){
+				local data = LinkTools.LinkGetData(link, "")
+				if (data == null || data == "")
+					continue
+				local didx = null
+				try didx = ::abs(data.tointeger()) catch(e) continue		// unrelated/non-numeric ScriptParams data
+				if (didx == idx && (data[0] >= '0' || (!leave && data[0] == '+') || (leave && data[0] == '-')))
+					targets.append(LinkDest(link))
+			}
+		}
+		return targets
+	}
+
+	function TOwner(name, suffix){
+	/* T-211: waypoint messages relay under "On<msg>", so their T timers and per-frame repeats are "On<msg>T…". */
+		local owner = base.TOwner(name, suffix)
+		if (owner == null && ::startswith(name, "On") && ::endswith(name, suffix))
+			owner = name.slice(0, -suffix.len())
+		return owner
+	}
+
+	function FrameUpdate(script = null){
+	/* DObjectPanTo's FrameUpdate (the ride) hides DTrigger's: route T per-frame repeats to the relay (T-211). */
+		if (script != null && TOwner(script, "T") != null)
+			return DTrigger.FrameUpdate.call(this, script)
+		return base.FrameUpdate(script)
+	}
+
+	function DRelayMessages(OnOff, DN = null, data = null, data2 = null, data3 = null){
+	/* Under "On<msg>" (immediately from OnMessage, or later from a T delay/repeat, T-211) the targets
+		and messages are worked out here, so every path relays to the same objects. */
+		if (!::startswith(_script, "On"))
+			return base.DRelayMessages(OnOff, DN, data, data2, data3)
+		if (!DN) DN = userparams()
+		local mssg = _script.slice(2), leave = OnOff == "Off", idx = data
+		if (idx == null){											// a delayed relay: the waypoint index is the name's number
+			local i = mssg.len()
+			while (i > 0 && mssg[i - 1] >= '0' && mssg[i - 1] <= '9') i--
+			if (i < mssg.len()) idx = mssg.slice(i).tointeger()
+		}
+		local targets = WaypointTargets(mssg, leave, idx, DN)
+		if (!targets.len())
+			return
+		local tkey = _script + "Target", mkey = _script + "TOn"
+		local backup = (tkey in DN)? DN[tkey] : null, mbackup = (mkey in DN)? DN[mkey] : null
+		DN[tkey] <- targets 										// In case off default ScriptParams this does not exist but have to overwrite.
+		DN[mkey] <- DGetParamRaw(mkey, DGetParamRaw(typeof this + "TOn", leave? "TurnOff" : "TurnOn", DN), DN)	// raw, analysed by the base
+		local result, failed = false, err = null
+		try
+			result = base.DRelayMessages(OnOff, DN, data, data2, data3)
+		catch (e){
+			failed = true; err = e									// T-91: restore the cached Design Note first.
+		}
+		if (backup != null) DN[tkey] = backup; else delete DN[tkey]
+		if (mbackup != null) DN[mkey] = mbackup; else delete DN[mkey]
+		if (failed)
+			throw err
+		return result
+	}
+
 	function OnMessage(){
 		local mssg = message().message
 		if (::startswith(mssg, "Leaving") || ::startswith(mssg,"Reached") || mssg == "Canceled"){
 			local leave = message().data2
 			local DN 	= userparams()
-			// Target > TDest > ScriptParams analysis
-			local targets = DGetParam("On" + mssg + "Target", 
-								DGetParamRaw("On" + mssg + "TDest", 
-								DGetParamRaw(_script + "Target",
-								DGetParamRaw(_script + "TDest", OBJ_NULL, DN)
-								, DN), DN), DN, kReturnArray)
-			# Check all ScriptParams links and check if their data matches the current waypoint idx.
-			if (!targets.len() || targets[0] == OBJ_NULL){	// Empty or obj 0. 				// Fallback to script params
-				targets.clear()
-				local idx = message().data
-				foreach(link in Link.GetAll("ScriptParams", self)){
-					local data = LinkTools.LinkGetData(link, "")
-					if (data == null || data == "")
-						continue
-					local didx = null
-					try didx = ::abs(data.tointeger()) catch(e) continue		// unrelated/non-numeric ScriptParams data
-					if (didx == idx && (data[0] >= '0' || (!leave && data[0] == '+') || (leave && data[0] == '-')))
-						targets.append(LinkDest(link))
-				}
-			}
-			if (targets.len()){
-				local backup = DGetParamRaw("On" + mssg + "Target", null, DN)
-				local messages = DGetParamRaw("On" + mssg + "TOn", 
-									DGetParamRaw(_script + "TOn", leave? "TurnOff" : "TurnOn", DN)
-									, DN)
-				DN["On" + mssg + "Target"] <- targets 		// In case off default ScriptParams this does not exist but have to overwrite.
-				DN["On" + mssg + "TOn"] <- messages			// Storing this raw, will be analyzed during DRelayMessages.
+			if (WaypointTargets(mssg, leave, message().data, DN).len()){	// nothing to relay: no T gates either (as before)
 				SourceObj	 = message().data3				// Needs to be set manually.
 				_script 	= "On"+ mssg
 				local failed = false, err = null
 				try
 					TriggerMessages(!leave, DN, message().data, message().data2, SourceObj)	// leave = 1 => Off, 0=>On
 				catch (e){
-					failed = true; err = e					// T-91: restore the name and the cached Design Note first.
+					failed = true; err = e					// T-91: restore the name first.
 				}
 				_script 	= GetClassName()				// Always reset.
-				if (backup)
-					DN["On" + mssg + "Target"] = backup		// In case we overwrote a setting but with empty target.
-				else
-					delete DN["On" + mssg + "Target"]
 				if (failed)
 					throw err
 			}
