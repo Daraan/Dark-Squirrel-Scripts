@@ -71,7 +71,7 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | QVar writes | Most `SetQVar` calls for non-default storage types threw instead of writing; the `"` append operator discarded its result; `DTrapDeleteQVar` without an explicit `Type` failed. |
 | Mission init / cleanup | A misspelled data key made the mission-init block re-run on every load, and mission-scoped bin tables were never purged between missions. |
 | HUD / per-frame updates | After the last consumer deregistered, the per-mid-frame subsystem refused to re-attach until a save/reload. Affected `DHudObject`, `DHudCompass`, and `DObjectPanTo`'s per-frame mode. Core also hard-referenced `DHudObject` even when `DScript SFX.nut` was not shipped. |
-| `DObjectPanTo` | Removing a viewer inside its own loop skipped an element (the author's own `#BUG` note). The repair for it then made `DoOn` throw whenever every viewer already faced the target — fixed in turn. |
+| `DObjectPanTo` | Removing a viewer inside its own loop skipped an element (the author's own `#BUG` note). The repair for it then made `DoOn` throw whenever every viewer already faced the target — fixed in turn. A frame delay on its finish messages (`TDelay=1F` with `TOff`/`TSingleOff`) restarted the pan every frame and relayed nothing (T-212). |
 | `DTweqDevice` | Non-functional in both directions: the `Joints` list never split, so it built property names like `"Joint1,2,3,4,5,6AnimS"`. |
 | `DHitScanTrap` ignore set | Restoring the ignored objects baked a permanent local `RenderType` override onto every object that inherited one from its archetype. |
 | `DRenameItem` `NoRestart` | Never blocked a second countdown — the expiry path cleared the very marker it checks. |
