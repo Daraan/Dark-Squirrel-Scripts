@@ -51,6 +51,8 @@ but model new scripts on the V2 classes above.
   by [`tools/odt_docgen.py`](tools/odt_docgen.py): edit the section text in that script and
   regenerate; the `.odt` itself is output. `DScript0.71.odt` is the generator's input — keep it as
   is. Where manual and code disagree, the code wins.
+  [`tools/odt_to_html.py`](tools/odt_to_html.py) turns it into the GitHub Pages site
+  (`.github/workflows/pages.yml`; output `_site/`, never committed).
 - `DOC/squirrel_script/` — the **`squirrel.osm` engine API** everything here is built on. Check it
   before assuming a primitive is DScript's rather than the engine's:
   - `Custom-API-reference*.nut` — **prefer these**: hand-improved supersets of the
