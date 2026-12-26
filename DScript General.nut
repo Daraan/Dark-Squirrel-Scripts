@@ -54,6 +54,7 @@ DefOff = null
 	}
 		
 	function ButtonPush(){
+		SourceObj = message()._dFROM		// T-248: a press bypasses DBaseFunction, which sets it for [source], [culprit] and ToQVar.
 		//Play Sound when locked and standard Event Activate sound. TODO: Check for sounds but should be fine.
 		if (Property.Get(self,"Locked")){
 			Sound.PlaySchemaAtObject(self,DGetParam(_script + "LockSound","noluck"),self)

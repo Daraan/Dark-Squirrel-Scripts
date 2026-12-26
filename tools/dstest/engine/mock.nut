@@ -336,7 +336,7 @@ _MSG_CLASS <- {
 	AIModeChange = sAIModeChangeMsg, ObjActResult = sAIObjActResultMsg,
 	DarkGameModeChange = sDarkGameModeScrMsg, PickStateChange = sPickStateScrMsg,
 	MovingTerrainWaypoint = sMovingTerrainMsg, WaypointReached = sWaypointMsg,
-	MediumTransition = sMediumTransMsg,
+	MediumTransition = sMediumTransMsg, PhysCollision = sPhysMsg,
 }
 
 // ---------------------------------------------------------------- world state
