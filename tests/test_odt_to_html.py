@@ -90,6 +90,15 @@ class OdtToHtmlTest(unittest.TestCase):
         for name in ('Parameter', 'Message', 'Example'):
             self.assertRegex(self.markup, r'\.s-%s \{ [^}]+\}' % name)
 
+    def test_underline_kinds_stay_distinct(self):
+        def rule(name):
+            return re.search(r'\.s-%s \{ ([^}]*)\}' % name, self.markup).group(1)
+
+        self.assertNotRegex(self.markup, r'\.s-[\w-]+ \{[^}]*text-decoration:')
+        self.assertIn('text-decoration-style: solid', rule('Parameter_20_Default'))
+        self.assertIn('text-decoration-style: dashed', rule('Coded_20_Soft'))
+        self.assertIn('text-decoration-style: dotted', rule('Coded_20_Hard'))
+
 
 if __name__ == '__main__':
     unittest.main()

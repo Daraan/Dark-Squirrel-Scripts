@@ -47,6 +47,9 @@ FO = ('color', 'background-color', 'font-size', 'font-weight', 'font-style', 'fo
       'padding', 'padding-left', 'padding-right', 'padding-top', 'padding-bottom',
       'border', 'border-left', 'border-right', 'border-top', 'border-bottom')
 
+UNDERLINE = {'dotted': 'dotted', 'dash': 'dashed', 'long-dash': 'dashed', 'dot-dash': 'dashed',
+             'dot-dot-dash': 'dashed', 'wave': 'wavy'}
+
 PAGE_CSS = """
 * { box-sizing: border-box; }
 body { margin: 0; display: flex; background: #fff; color: #000; }
@@ -65,7 +68,8 @@ table { border-collapse: collapse; max-width: 100%; }
 td { vertical-align: top; }
 img { max-width: 100%; height: auto; }
 .box, pre { overflow-x: auto; max-width: 100%; }
-.box, .box p { white-space: pre; }
+.box { white-space: normal; }
+.box p, pre { white-space: pre; }
 pre { background: #f6f6f6; padding: .5rem; }
 @media (max-width: 50rem) {
   body { display: block; }
@@ -129,10 +133,18 @@ class Styles:
                 css['font-family'] = self.fonts[font]
             elif family:
                 css['font-family'] = family
-            if props.get(q('style:text-underline-style'), 'none') != 'none':
+            underline = props.get(q('style:text-underline-style'))
+            strike = props.get(q('style:text-line-through-style'))
+            if underline not in (None, 'none'):
+                # Solid, dotted and dashed underlines mean different things in the manual.
                 decoration.append('underline')
-            if props.get(q('style:text-line-through-style'), 'none') != 'none':
+                css['text-decoration-style'] = UNDERLINE.get(underline, 'solid')
+                if props.get(q('style:text-underline-width')) == 'bold':
+                    css['text-decoration-thickness'] = '2px'
+            if strike not in (None, 'none'):
                 decoration.append('line-through')
+            if underline == 'none' or strike == 'none':
+                css.setdefault('text-decoration-line', 'none')
             position = props.get(q('style:text-position'), '')
             if position.startswith(('super', 'sub')):
                 css['vertical-align'] = position.split()[0]
@@ -143,7 +155,8 @@ class Styles:
             if width and props.tag == q('style:table-properties'):
                 css['width'] = width
         if decoration:
-            css['text-decoration'] = ' '.join(decoration)
+            # Longhand only: the shorthand would reset the style to solid.
+            css['text-decoration-line'] = ' '.join(decoration)
         return css
 
     def css(self) -> str:
@@ -320,8 +333,8 @@ class Converter:
         return ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
                 '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
                 '<title>DScript Documentation</title>\n<style>%s%s</style>\n</head>\n<body>\n'
-                '<nav aria-label="Contents">\n%s</nav>\n<main>\n%s</main>\n</body>\n</html>\n'
-                % (PAGE_CSS, self.styles.css(), nav, main))
+                '<nav aria-label="Contents">\n<a href="%s">Download as ODT</a><hr>\n%s</nav>\n<main>\n%s</main>\n</body>\n</html>\n'
+                % (PAGE_CSS, self.styles.css(), SRC.name, nav, main))
 
 
 def convert(source: Path, out: Path) -> None:
