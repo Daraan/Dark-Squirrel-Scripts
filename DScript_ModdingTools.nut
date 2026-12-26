@@ -533,7 +533,7 @@ delegator 	= {
 	function DoOn(DN)											// TexTable = {k=v[index i=entry] }
 	{
 		# Selection
-		type = DGetParam("DAutoTxtReplType",false,DN)
+		local type = DGetParam("DAutoTxtReplType",false,DN)		// T-255: without local this overwrote the root type()
 		if (!type)
 		{	//DetectionMode
 			if (!Property.Possessed(self,"ModelName"))
