@@ -7,8 +7,10 @@ Question: *"Can Claude create some simple NewDark `.gam` files to demonstrate ou
 `dark.gam`. Claude cannot produce a playable `.mis` from nothing, because the world geometry must
 be portalized and lit, and only DromEd does that. Claude **can** write everything else as text:
 objects, positions, scripts, Design Notes, links and quest variables, as a NewDark DML file applied
-to a tiny room that a human builds once in DromEd (about 5 minutes). A prototype is in
-[`demos/`](../../demos/README.md).
+to a tiny room built once in DromEd — by hand (about 5 minutes) or by a DromEd command script
+that starts from `new_world` (the empty default world) and that Claude can write (round 2, §7).
+That room is our template; the object database is extended by a gamesys DML (`dark.gam.dml`),
+again without shipping a `.gam`. Prototypes are in [`demos/`](../../demos/README.md).
 
 Nothing in this document has run in DromEd or the game.
 
@@ -94,6 +96,8 @@ Source: official `dbmod-sample.dml` (805 lines, read from a third-party mirror) 
 
 ### 2.3 DromEd command files
 
+*Superseded by §7.2, which confirms most of this from real toolkit scripts.*
+
 - The repo's `obj/*.cmd` files are **Windows batch files**, not DromEd scripts.
 - `run <file>` runs a command file **S**; `ifeq`/`ifneq`/`toggle` **P**; `run_sys` runs OS shell
   commands **P**; `rebuild` = build with the last settings, no dialog **P**; `build_dlg`,
@@ -122,8 +126,8 @@ Source: official `dbmod-sample.dml` (805 lines, read from a third-party mirror) 
 
 ### 2.5 Legal and community practice
 
-- Thief IP: Embracer since Aug 2022 **S**. **No** rights-holder policy on fan missions, and no
-  EULA or DromEd licence text, was found.
+- Thief IP: Embracer since Aug 2022 **S**. **No** rights-holder policy on fan missions was found.
+  The DromEd2 licence text was found in round 2 (§7.1); the game EULA was not.
 - Practice **S**: FMs ship the `.mis`, a renamed derived `.gam` when needed, `strings/`,
   `intrface/`, `obj/`, `sq_scripts/`; the player owns the game. Example: the public source repo
   of the FM "Making a Profit" (github.com/vfig/newbridge). thiefmissions.com sets no content rules
@@ -145,10 +149,11 @@ Source: official `dbmod-sample.dml` (805 lines, read from a third-party mirror) 
 
 ## 3. Recommended route
 
-**One human-built room per game + one DML per demo.**
+**One template room per game + one DML per demo** (+ an optional gamesys DML for our own archetypes).
 
-1. Human builds an empty, portalized room in DromEd once (`dsdemo.mis`, contract in
-   [`demos/README.md`](../../demos/README.md)).
+1. Build an empty, portalized room in DromEd once (`dsdemo.mis`, contract in
+   [`demos/README.md`](../../demos/README.md)) — by hand, or with `demos/cmds/build_room.cmd` +
+   `finish_room.cmd` (§7.2), driven by a human `run` or by the agent (§7.4).
 2. Claude writes each demo as `<mission>.mis.dml`: `#script "squirrel"`, a `DScriptHandler`
    marker, the demo objects with Design Notes and scripts, and the links.
 3. Ship per demo: `.mis` (room) + `.mis.dml` + `sq_scripts/` + readme. Optionally bake the DML
@@ -171,6 +176,8 @@ Two code facts shaped it:
   (`DScript SFX.nut` `DoOn`), so the DML sets `DHudObjectOn=TurnOn` and names the object.
 
 ## 4. What needs a human (in order)
+
+*Round 1 list; the full test-day plan including the command scripts and the bridge is §7.5.*
 
 1. Build the room (`demos/README.md` §1), save `dsdemo.mis` with no `DScriptHandler` object in it.
 2. Check that archetype `Button` exists in `dark.gam` (Object Hierarchy); fix the DML if not.
@@ -229,6 +236,8 @@ below, and nothing from it is used in this repo.
   `;load_file levels\template.mis` in its `StartUp.cmd` **P** — the file itself is not shipped.
   FM source repos (vfig/newbridge: Thief Gold, WTFPL; JarrodDoyle FMs: no licence) and tutorial
   demos (starforge: no terms or "package kept intact") are not usable as a redistributed base.
+- `new_world` is the "empty world with the defaults" (`build_room.cmd` starts with it). Check
+  your own install for a `levels\template.mis` on test day — the toolkit expects one there.
 - So **our template is the room we build once** (`demos/README.md` §1, by hand or by
   `build_room.cmd`), saved as `dsdemo.mis` and committed as our own content. Every further demo
   copies it and adds a DML.
@@ -246,9 +255,11 @@ Confirmed in toolkit files **P** unless marked:
 | Variables | `set <var> [val]`, `unset <var>`, `eval <var> <cmd with %s>`; NewDark `ifeq`/`ifneq`/`toggle` |
 | Auto-run | DromEd.cfg `edit_script_StartUp .\cmds\StartUp.cmd` runs on entering edit mode |
 | Key binds | `edit bind <key> "<command>"` in `.bnd`, e.g. `edit bind ins "insert_brush"` |
-| New brush | `new_brush` ("identical to the last brush selected but 2,2,2", **S**); `insert_brush` clones; toolkit `ins+ctrl "new_brush 1"` = cube |
+| New brush | `new_brush 1` = "make a cube" (toolkit bind ctrl+ins); Command Help: "identical to the last brush selected but 2,2,2" **S**; `insert_brush` clones |
+| Room brush | `brush_to_room 5` = room brush around the current one, 5% bigger (stock bind shift+ins) |
+| Light | `ambient 20` (Command Help, **S**), `relight_level 0` (stock bind ctrl+r) |
 | Air / solid / water / flood | `set_medium 1` / `0` / `2` / `3` (current brush) |
-| Move / resize / rotate | `brush_translate n`, `brush_stretch n`, `brush_rotate n`; toolkit binds n: 0 south, 1 east, 3 north, 4 west, 5 up, 2 down. Steps are relative (size of a step **U**) |
+| Move / resize / rotate | `brush_translate n`, `brush_stretch n`, `brush_rotate n`, relative steps (step size **U**). The numbers differ per command in the binds: translate 3/0 north/south, 1/4 east/west, 5/2 up/down; stretch keypad up/down = 0/3, right/left = 1/4, plus/minus = 5/2; rotate has its own set |
 | Exact position | `vm_teleport x,y,z` (camera, **S**) then `brush_to_cam 2` (NewDark, **P**) — chain untested |
 | Exact size | **no command found**; count stretch steps or type into the brush dialog |
 | Texture | `set_brush_tx`, `set_brush_def_tx` (NewDark), `cycle_face`, `load_a_texture` **S** |
@@ -260,8 +271,9 @@ Confirmed in toolkit files **P** unless marked:
 
 Consequence: geometry (box rooms, corridors as more boxes, prefabs) and the build/save cycle are
 scriptable; objects come from DML or Squirrel (`eval Object.Create(...)` via the bridge).
-`demos/cmds/build_room.cmd` is the prototype; the step size is the one unknown that the first
-run calibrates.
+Prototype: `demos/cmds/build_room.cmd` (geometry, safe to rerun) + `finish_room.cmd` (room
+brush, portalize, ambient, relight, rooms, AI databases, `save_mission dsdemo.mis`). The step size
+of `brush_stretch` is unknown; the first run calibrates it. The player start is still placed by hand.
 
 Hazards: `save_mission` may ask Yes/No after sim time has run (after game mode) **U**; the
 toolkit's `Portalize.cmd`/`Optimize.cmd` call `DoLight.cmd`, which needs `kctools.osm` — our
@@ -323,8 +335,9 @@ read `monolog.txt` there. What exists and what is missing:
 
 1. `dump_cmds cmds.txt`; keep `default.bnd`/`user.bnd`/`menus.cfg` — confirms every command name
    above for this exact build.
-2. `run .\dsdemo\build_room.cmd` step by step; calibrate the stretch count; fix the file.
-3. Place the player start and a light; save `dsdemo.mis` (the template).
+2. `run .\dsdemo\build_room.cmd`; read the brush dialog; calibrate the stretch count (rerun
+   is safe, it starts with `new_world`).
+3. Place the player start, then `run .\dsdemo\finish_room.cmd` → `dsdemo.mis` (the template).
 4. Bridge once: copy `DScript MCPBridge.nut`, `script_reload`, `DMCPBridge` on a Marker, note its id.
 5. Trigger test: add `edit bind f12 "run .\mcp.cmd"`, let the agent send F12; if blocked, try
    the menu `WM_COMMAND` route.

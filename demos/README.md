@@ -8,7 +8,8 @@ room in DromEd once; every DScript object, Design Note, script and link comes fr
 
 | File | What it is |
 |---|---|
-| `cmds/build_room.cmd` (+ `grow_*10.cmd`) | DromEd command script that builds the room below, portalizes and saves `dsdemo.mis`. Needs one calibration run. |
+| `cmds/build_room.cmd` (+ `grow_*10.cmd`) | DromEd command script, step 1: `new_world`, one air cube at the origin, stretched to the room size. No save; rerun while calibrating. |
+| `cmds/finish_room.cmd` | Step 2: room brush, portalize, `ambient 20`, relight, rooms + AI databases, `save_mission dsdemo.mis`. |
 | `dark.gam.dml` | Gamesys extension example: archetypes `DS_RelayMarker`, `DS_Handler` via `CreateArch`, no `.gam` shipped. |
 | `dsdemo.mis.dml` | Adds the demo to `dsdemo.mis`: `DScriptHandler` marker, a button (`DStdButton`), a `DRelayTrap` with a 1 s delay, a `DHudObject`, and the `ControlDevice` links between them. Loads `squirrel.osm` itself (`#script "squirrel"`). |
 
@@ -29,9 +30,9 @@ The DML hard-codes positions, so the room must match:
 4. Portalize / build, then **Save Mission** as `dsdemo.mis`.
 
 Or by script: copy `cmds/*.cmd` to `<DromEd dir>\dsdemo\`, then in edit mode
-`run .\dsdemo\build_room.cmd`. It covers steps 1 and 4 (and editor-only `light_bright`); the
-player start and an in-game light are still placed by hand. The first run calibrates the brush
-size: read the brush dialog and adjust the number of `grow_*` lines.
+`run .\dsdemo\build_room.cmd`, check size and centre in the brush dialog (adjust the number of
+`grow_*` lines, rerun), place the player start by hand, then `run .\dsdemo\finish_room.cmd`.
+Light comes from `ambient 20`.
 
 Do not add the DScript objects by hand; the DML creates them. **Before saving, make sure no
 object named `DScriptHandler` exists** (DScript creates one in the editor as soon as any DScript
