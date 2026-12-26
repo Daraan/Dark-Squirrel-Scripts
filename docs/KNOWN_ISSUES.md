@@ -43,6 +43,7 @@ yet, or the review found smaller problems than the ones below.
 | Script / feature | What happens |
 |---|---|
 | `DHub` | Rewritten in this release (T-40), but nothing in it has run in DromEd yet. A message named like a parameter (`Delay`, `Count`, …) cannot have an entry; `DHubCopies` is not supported — use numbered entries `DHub<Msg>2=…`; `DelayMax` is not implemented (T-210). Inside an entry string, keys an entry does not read (`To=`, `On=`, typos) are ignored with an editor error. `DHub.DGetStringParam` is stricter since T-194: write `Key=Value` with no space before the `=` (`"On = b"` returns the default). |
+| `DDirector` with `CycleMode` (T-247) | Throws a script error at the last waypoint instead of starting the next round. |
 | `set dhelp` | Empty stub. So is the hello banner — it is gated behind a version higher than this one. |
 | `DRayAttach`, `DArmAttachmentUseObject` modes 2 and 3 | Documented but not implemented / labelled experimental by the author. |
 | `DSubInventory` auto-remove-when-empty | Implemented, then deliberately discontinued. |
@@ -90,6 +91,7 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | `>` file operator — speed and edge cases (T-150, T-151, T-157) | Every evaluation re-opened and re-scanned its file (up to ~9 ms on a 32 KB file; now ~10–25 µs). The `#0>1,0` line form kept a Windows `\r`, so numbers did not parse. An empty file caused a script error. |
 | `DDrunkPlayerTrap` on SS2 (T-170) | Called Thief's `DrkInv` speed functions on SS2, where that service does not exist; now uses `ShockGame`. |
 | `DGoMissing` (T-217) | Frobbing the object threw at `Object.EndContact`: the MissingLoot marker was never finished and never calmed down from `blood` to `missingloot`. |
+| `DDirector` rides (T-246) | A default ride threw at a waypoint, because the camera timer overwrote the waypoint index, and any ride started over after loading a save. A ride saved mid-way with an older script version does not continue. |
 | `DDumpModels` parameters (T-171) | Read without the script-name prefix. `DDumpModelsFirst` etc. now work; the bare names still do. Its `Screenshots` mode is still broken (T-173). |
 | `DHitScanTrap` ignore set (T-172) | `DHitScanTrapIgnoreSet` is now accepted next to the old `DHitScanTrapignore_set`. |
 | `DTrapDeleteQVar` / `DScript.DeleteQVar` | Every call threw: the QVar trigger registry (`DScript.Quest`) shadows the engine's `Quest` service inside the library, and `DeleteQVar` called it unqualified (T-120). |

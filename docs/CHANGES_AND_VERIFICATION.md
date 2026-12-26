@@ -1085,8 +1085,15 @@ DObjectPanToOn=TurnOn;DObjectPanToTarget=player;DObjectPanToSpeed=3;DObjectPanTo
 load, with no other per-frame script in the mission. **Pass:** no error from
 `DDirector.OnBeginScript` at the load. With `DDirectorFixedTime=0` the ride also continues
 (per-frame updates re-registered; not for a Freelook ride, which has none). **Old:** "indexing null
-with string" at the load; a `FixedTime=0` ride froze. Watch the default ride to its end and report
-errors at a waypoint (T-246). dstest: `test_bridge_director_load.nut`.
+with string" at the load; a `FixedTime=0` ride froze. dstest: `test_bridge_director_load.nut`.
+
+**T-246 waypoint index vs. pan timer (`87be80c`).** A director with at least three waypoints,
+`OnReachedWaypoint1Target=L;OnReachedWaypoint2Target=M`, no `FixedTime` key; repeat with
+`DDirectorFixedTime=0`. **Pass:** the camera pans, L and M go on in turn, the ride ends and the
+player view returns, with no error. Save between two waypoints and load: the ride goes on from
+there (not from the start), the camera still turns, and it ends normally. Save while the ride is
+paused at a waypoint: it stays paused after the load. **Old:** "the index '<n>' does not exist" at
+a waypoint of a default ride; after a load the ride started over. dstest: `test_director_ride.nut`.
 
 **T-211 waypoint T delays (`de92033`).** On a working director with a light L:
 `OnReachedWaypoint1Target=L;OnReachedWaypoint1TDelay=1F`. **Pass:** from waypoint 1 on, L gets
