@@ -1082,7 +1082,7 @@ dstest: `test_button_source.nut`.
 
 *Was:* `[culprit]` was resolved from the sender of the last message.
 
-An AI with `DNotSuspAI` while disguised (its `AI_Team` set to 0 by `DImUndercover`). Hit it with the
+An AI with `DNotSuspAI` while disguised (its `AI_Team` set to 0 by `DImUndercover` mode 8). Hit it with the
 sword; repeat with an arrow. **Pass:** `AI_Team` returns to the old value both times. Damage from
 another AI leaves it at 0. **Engine check:** if the arrow case fails, the culprit is the arrow and it
 has no `~CulpableFor` link to the player. dstest: `test_notsusp_culprit.nut`.
