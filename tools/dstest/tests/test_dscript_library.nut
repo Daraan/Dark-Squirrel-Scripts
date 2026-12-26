@@ -25,6 +25,24 @@ DTest("GetAllDescendants walks the MetaProp hierarchy", function () {
 	AssertEq(filtered.len(), 2, "filterfunc drops b")
 })
 
+DTest("T-242: GetAllDescendants returns each object once, first-seen order", function () {
+	local mp = World.NewArchetype("DstLibIsLoot")				// meta property (negative id)
+	local treasure = World.NewArchetype("DstLibTreasure")
+	local gem = World.NewArchetype("DstLibGem", treasure)
+	Object.AddMetaProperty(treasure, mp)						// on two archetypes of one chain
+	Object.AddMetaProperty(gem, mp)
+	local g1 = World.NewObj(gem), g2 = World.NewObj(gem)
+	Object.AddMetaProperty(g1, mp)								// and on the object itself
+	local all = []
+	DScript.GetAllDescendants(mp, all)
+	AssertEq(all.len(), 2, "each gem once, not once per inheritance path")
+	AssertContains(all, g1); AssertContains(all, g2)
+	AssertEq(all[0], g1, "first-seen order: g1 (reached first via Treasure>Gem) stays first")
+	local sum = 0
+	DScript.GetAllDescendants(mp, null, true, function(id){ sum++; return false })
+	AssertEq(sum, 2, "filterfunc (LootSounds) sees each object once")
+})
+
 DTest("GetObjectName: own name, else archetype name", function () {
 	local arch = World.NewArchetype("DstLibCrate")
 	local named = World.NewObj(arch, "SpecialCrate")
