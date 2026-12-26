@@ -1024,7 +1024,7 @@ a TurnOn to `<objB>` on a hit) and put a crate between the trap and the player.
 
 ---
 
-### 9.7 `DGoMissing` marker is finished (T-217)
+### 9.7 `DGoMissing` marker is finished (T-217, `1acd840`)
 
 *Was:* `Object.EndContact` right after `Object.BeginCreate`; the `Object` service has no such method.
 
@@ -1081,7 +1081,7 @@ DObjectPanToOn=TurnOn;DObjectPanToTarget=player;DObjectPanToSpeed=3;DObjectPanTo
 | `DoOff` before any `DoOn` | Send TurnOff first | No throw |
 | T-66 `FixedTime` reachable | `DDirectorFixedTime=0` | The per-frame path runs; default (unset) behaves exactly as shipped | 
 
-**T-244 ride saved while running.** Default ride (no `DDirectorFixedTime` key), save mid-ride,
+**T-244 ride saved while running (`75e41b6`).** Default ride (no `DDirectorFixedTime` key), save mid-ride,
 load, with no other per-frame script in the mission. **Pass:** no error from
 `DDirector.OnBeginScript` at the load. With `DDirectorFixedTime=0` the ride also continues
 (per-frame updates re-registered; not for a Freelook ride, which has none). **Old:** "indexing null
@@ -1549,7 +1549,7 @@ delete it with `DTrapDeleteQVarType=-3`. **Pass:** `Quest.BinExists("<name>")` i
 
 ---
 
-### 12.10 `DMCPBridge` polls in game mode (T-243)
+### 12.10 `DMCPBridge` polls in game mode (T-243, `75e41b6`)
 
 *Was:* `OnBeginScript` read `_script` (only `DBaseTrap` has it) and threw before registering.
 
