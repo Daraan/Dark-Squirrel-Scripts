@@ -1642,6 +1642,24 @@ class DDirector extends DObjectPanTo
 	Path 		= null
 	DefOff		= null
 	
+	/* T-246: data "Waypoint" is the ride: the waypoint index, set while a ride runs. "Active" belongs to DObjectPanTo
+		(pan timer handle / per-frame key), which overwrites and clears it - the two must not share a slot. */
+
+	function FrameUpdate(script = null){
+		if (Viewers || (script != null && TOwner(script, "T") != null))
+			return base.FrameUpdate(script)
+		if (!IsDataSet("Waypoint"))
+			return
+		// After a load: the pan members are gone. Restore them and the pan timer without restarting the ride (DoOn).
+		local DN = userparams()
+		if (DGetParam(_script + "FixedTime", true, DN)){
+			DN[_script + "Interval"] <- 1.0/30
+			ClearData("Active")							// FixedTime=0 keeps it: the per-frame entry is re-registered in OnBeginScript
+		}
+		base.DoOn(DN)
+		SetNextTarget(Path[GetData("Waypoint")])
+	}
+	
 	function GetPath(){
 		Path = [LinkDest(Link.GetOne("TPathInit",self))]
 		::DScript.ObjectsInPath("TPath", Path)
@@ -1664,7 +1682,7 @@ class DDirector extends DObjectPanTo
 				speed 	= DGetParam(_script + "PanSpeed", 3)
 			}
 			else {
-				target = Path[GetData("Active")+1]	// face the next marker.
+				target = Path[GetData("Waypoint")+1]	// face the next marker.
 				speed  = DGetParam(_script + "PanSpeed", 3)
 			}
 		}
@@ -1810,7 +1828,7 @@ class DDirector extends DObjectPanTo
 	}
 	
 	function OnMovingTerrainWaypoint(){
-		local index = SetData("Active", GetData("Active")+1)
+		local index = SetData("Waypoint", GetData("Waypoint")+1)
 		SendMessage(self, "ReachedWaypoint" + index, index, FALSE, Path[index])
 		# Check if end.
 		if (index == Path.len() -1){
@@ -1835,7 +1853,7 @@ class DDirector extends DObjectPanTo
 	
 	function OnContinue(){
 		if (!Property.Get(self,"MovingTerrain","active")){			// TurnOn is received midway
-			local i = GetData("Active")
+			local i = GetData("Waypoint")
 			SendMessage(self, "LeavingWaypoint" + i, i, TRUE, Path[i])	// as in OnMovingTerrainWaypoint (the arguments were shifted: data was FALSE)
 		}
 		if (IsDataSet("Jump")){
@@ -1845,8 +1863,8 @@ class DDirector extends DObjectPanTo
 			local nextobj = LinkDest(destlink)
 			Object.Teleport(self, vector(), vector(), nextobj)
 			Link.Destroy(destlink)
-			if (IsDataSet("Active") && GetData("Active")+2 < Path.len())								// case we jumped to last.
-				Link.Create("TPathNext", self, Path[GetData("Active")+2])
+			if (IsDataSet("Waypoint") && GetData("Waypoint")+2 < Path.len())								// case we jumped to last.
+				Link.Create("TPathNext", self, Path[GetData("Waypoint")+2])
 			else
 				return
 			if (!OnMovingTerrainWaypoint())
@@ -1857,7 +1875,7 @@ class DDirector extends DObjectPanTo
 	
 	function OnBeginScript(){
 		local DN = userparams()
-		if (IsDataSet("Active")){
+		if (IsDataSet("Waypoint")){
 			GetPath()
 			if (!DGetParam(_script + "FixedTime", true, DN) && !DGetParam(_script + "Freelook", false, DN))	// Else handled via base timer, or a Freelook ride (no updates). T-244: the default is FixedTime (DoOn); a missing key re-registered a timer ride per frame and threw on a null database
 				::DHandler.PerFrame_ReRegister(this, 1)
@@ -1887,7 +1905,7 @@ class DDirector extends DObjectPanTo
 	}
 	
 	function OnCameraDetach(){
-		if (IsDataSet("Active")){
+		if (IsDataSet("Waypoint")){
 			if (DGetParam(_script + "AllowCancel") != 2){
 				if (DGetParam(GetClassName() + "Freelook", false))
 					Camera.DynamicAttach(self)
@@ -1905,7 +1923,7 @@ class DDirector extends DObjectPanTo
 	}
 	
 	function OnDarkGameModeChange(){
-		if (message().resuming && IsDataSet("Active") && DGetParam(_script + "AllowCancel")){
+		if (message().resuming && IsDataSet("Waypoint") && DGetParam(_script + "AllowCancel")){
 			DoOff(userparams(), false)
 		}
 		if (RepeatForCopies(::callee()))
@@ -1914,14 +1932,14 @@ class DDirector extends DObjectPanTo
 	
 # 	|-- On / Off --|
 	function DoOn(DN = null){	
-		if (IsDataSet("Active"))
+		if (IsDataSet("Waypoint"))
 			return OnContinue()
 
 		StopWaypointRepeats(DN)									// T-211: a new ride ends the last ride's ReachedEndpoint/Canceled repeats
 		GetPath()
 		if (DGetParam(_script + "Freelook", false)){
 			Camera.DynamicAttach(self)
-			SetData("Active", -1)
+			SetData("Waypoint", -1)
 		}
 		else
 		{
@@ -1929,11 +1947,12 @@ class DDirector extends DObjectPanTo
 			if (DGetParam(_script + "FixedTime", true)){	// T-66: branch was forced with true|| - per-frame path now reachable via FixedTime=0; default keeps the shipped fixed-time behavior.
 				DN[_script + "Interval"] <- 1.0/30			// Slow it down to ~0,033 seconds.
 				base.DoOn(DN)
-				SetData("Active", -1)
+				SetData("Waypoint", -1)
 			}
 			else 
 			{
-				SetData("Active", -1)
+				SetData("Waypoint", -1)
+				SetData("Active", -1)					// keeps base.DoOn from registering its own Interval
 				::DHandler.PerFrame_Register(this, 1)
 				base.DoOn(DN)
 			}
@@ -1962,7 +1981,7 @@ class DDirector extends DObjectPanTo
 			// Link.Destroy(Link.GetOne("TPathInit", self))
 			// Link.Create("TPathInit", self, Path.top())
 			// DoOn(DN)
-			SetData("Active", -2)
+			SetData("Waypoint", -2)
 			OnMovingTerrainWaypoint()
 		}
 		else 
@@ -1977,11 +1996,12 @@ class DDirector extends DObjectPanTo
 			}
 			else ClearData("ReachedEnd")
 			StopWaypointRepeats(DN)						// T-211: the ride is over; ReachedEndpoint/Canceled below may start their own
+			ClearData("Active")							// ends the pan timer chain
 			if (notcanceled)
-				SendMessage(self, "ReachedEndpoint", ClearData("Active"), TRUE, Path.top())
+				SendMessage(self, "ReachedEndpoint", ClearData("Waypoint"), TRUE, Path.top())
 			else 
 			{
-				SendMessage(self, "Canceled", GetData("Active"), null, Path[ClearData("Active")])
+				SendMessage(self, "Canceled", GetData("Waypoint"), null, Path[ClearData("Waypoint")])
 			}
 			Link.Destroy(Link.GetOne("TPathNext", self))
 			Object.Teleport(self, vector(), vector(), Path[0])
