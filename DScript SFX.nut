@@ -1855,11 +1855,23 @@ class DDirector extends DObjectPanTo
 		Property.Set(self,"MovingTerrain","active", TRUE);
 	}
 	
+	function LockPlayer(lock){
+	/* T-233: NewDark 1.28+ Camera.LockMovement keeps the player from walking off while the camera rides. Opt-in
+		(kDDirectorLockMovement) until DromEd confirms what it locks. Not with Freelook or AllowCancel=2, where the player
+		is meant to look or cancel. Unlocks unconditionally: unlocking an unlocked camera is assumed harmless. */
+		if (!::getconsttable().kDDirectorLockMovement || !::DScript.HasEngine("Camera.LockMovement"))
+			return
+		if (lock && (DGetParam(_script + "Freelook", false) || DGetParam(_script + "AllowCancel") == 2))
+			return
+		::Camera.LockMovement(lock)
+	}
+
 	function OnBeginScript(){
 		local DN = userparams()
 		if (IsDataSet("Active")){
+			LockPlayer(true)											// T-233: a save may not keep the lock
 			GetPath()
-			if (!(_script + "FixedTime" in DN))							// Else handled via base timer
+			if (!DGetParam(_script + "FixedTime", true, DN))			// Else handled via base timer. T-240: the default is FixedTime (DoOn); a missing key re-registered a timer ride per frame and threw on a null database
 				::DHandler.PerFrame_ReRegister(this, 1)
 		}
 		DN[_script + "AutoOff"] <- false
@@ -1939,6 +1951,7 @@ class DDirector extends DObjectPanTo
 			}
 		}
 		# HACK Player
+		LockPlayer(true)
 		Quest.Set("HIDE_UI_ELEMENTS",255)
 		Link.Create("Contains",::PlayerID, -1)							// #HACK this disables the inventory by invalid item.
 		if (!Property.Possessed(self,"CameraOverlay")){					// If a custom overlay is present use it.
@@ -1992,6 +2005,7 @@ class DDirector extends DObjectPanTo
 			::DHandler.PerFrame_DeRegister(this)
 			
 			# Restore Player
+			LockPlayer(false)
 			Quest.Delete("HIDE_UI_ELEMENTS")
 			::Camera.ForceCameraReturn()
 			::Link.Destroy(::Link.GetOne("Contains",::PlayerID, -1))

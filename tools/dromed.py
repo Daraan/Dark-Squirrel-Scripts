@@ -76,7 +76,10 @@ class Dromed:
         else:
             raise BridgeTimeout(
                 "no ack for seq %d after %.1fs. Is DromEd in game mode with an "
-                "object carrying DMCPBridge?" % (seq, deadline_len)
+                "object carrying DMCPBridge? In edit mode the request waits until "
+                "someone types 'script_test <bridge objid>' (NewDark 1.28+: "
+                "'script_ping' with message MCPPoll should do too); it then runs, "
+                "so do not resend it." % (seq, deadline_len)
             )
 
         frame = p.extract_frame(self._log_since(offset), seq)
