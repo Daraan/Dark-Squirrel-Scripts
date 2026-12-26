@@ -46,7 +46,8 @@ Confidence tags: **P** primary (spec, source code, NewDark doc text, a file read
   `L$<Rel>` = 14 bytes `{u32 linkId; i32 src; i32 dst; u16 rel}`; `LD$<Rel>` link data;
   `BRLIST` = brushes. kc-specs lists 66 chunk names (`BRHEAD`, `BRLIST`, `DARKMISS`, `OBJ_MAP`,
   `WREXT`, `ROOM_DB`, `AI_ROOM_DB`, `AIPATH`, `TXLIST`, `FAMILY`, `Relations`, …). Which chunk
-  lives in which file type: **not found** **U**.
+  lives in which file type, record layouts, `.vbr` brush groups and a brush writer: measured on
+  real files in [`TAGFILE-FORMAT.md`](TAGFILE-FORMAT.md).
 - **Derived data** **P** (`modders_notes.txt`, Build dialog): Portalize (worldrep + lighting),
   Lighting, Rooms, Pathfinding. Shipped "stripped" missions play without brushes, so the engine
   runs from the compiled data, not from `BRLIST` **P/S**.

@@ -270,6 +270,9 @@ d.log_tail(50, grep="ERROR")             # works even when the bridge is dead
 Offline, without DromEd: `python tools/mis_info.py <file.mis> [--all]` lists the gamesys, whether
 the worldrep is built, and object ids, names and positions — use it before writing a mission DML
 (demo missions: [`docs/research/DEMO-MISSIONS.md`](docs/research/DEMO-MISSIONS.md), `demos/`).
+`--chunks`, `--brushes`, `--links` show more; `tools/tagfile_write.py` rewrites tag files
+byte-exactly and writes a box-room `.vbr`. Format spec:
+[`docs/research/TAGFILE-FORMAT.md`](docs/research/TAGFILE-FORMAT.md).
 
 Needs a human once: copy the bridge into `sq_scripts/`, `script_reload`, add `DMCPBridge` to a
 Marker. In **game mode** it polls by itself; in **edit mode** nothing ticks, so each request needs
