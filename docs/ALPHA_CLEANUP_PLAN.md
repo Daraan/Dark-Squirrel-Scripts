@@ -9,10 +9,10 @@
 >
 > | Commit | Contents |
 > |---|---|
-> | `29f3bb7` | Batch 1a — prints in `DScript Core.nut` |
-> | `f284495` | Batch 1b–1d — prints in SFX, File&Blob, ModdingTools |
-> | `2ca17b2` | Batch 2 — config dedupe, `.gitignore` |
-> | `0d5e540` | Batch 4 — `KNOWN_ISSUES.md`, README, stale comments |
+> | `1cb3d71` | Batch 1a — prints in `DScript Core.nut` |
+> | `a44cdd3` | Batch 1b–1d — prints in SFX, File&Blob, ModdingTools |
+> | `e51b4c0` | Batch 2 — config dedupe, `.gitignore` |
+> | `fc9e2aa` | Batch 4 — `KNOWN_ISSUES.md`, README, stale comments |
 >
 > **Deviations from the plan as written, and why:**
 > - Three print sites the plan did not list were included, same defect class: `DTrapSetQVar`'s two

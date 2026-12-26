@@ -7,7 +7,7 @@ Re-run after any change to the hot path and compare against this.
 bash tools/dstest/run_tests.sh bench.nut
 ```
 
-- **Date:** 2026-12-23, commit `bb24237` + this bench (DScript code identical to `5004c93`).
+- **Date:** 2026-12-23, commit `092d681` + this bench (DScript code identical to `441d15b`).
 - **Machine:** WSL2 Ubuntu 24.04 on an Intel Core Ultra 7 258V laptop; `sq` = Squirrel 3.2
   (tag `v3.2`, built by `get_sq.sh`).
 - **Method:** [`bench.nut`](bench.nut) sends N = 10 000 `TurnOn` messages per scenario
@@ -18,16 +18,16 @@ bash tools/dstest/run_tests.sh bench.nut
 
 ## After lane I — hot path T-145..T-148 (`lane/hot-path`)
 
-2026-12-24, same machine. The bench gained `IsDataSet`/`GetData` columns and two rows (`4788d2b`):
+2026-12-24, same machine. The bench gained `IsDataSet`/`GetData` columns and two rows (`3d90d8e`):
 a `DBaseTrap` subclass with no Design Note, and a per-frame repeat (`Delay=1F`) driven through
 `FrameUpdate` the way `DScriptHandler.OnDoUpdates` does it (one call per row "message").
 
 This session's machine speed swung ~2x between runs, so the timings below are **interleaved A/B**:
-5 rounds, each running the `1deb189` core, the P-1 commit `d01cb99` and the P-5 commit `9707a8a`
-back to back; medians with min–max. A second 8-round A/B of `d01cb99` vs `9707a8a` gave the same
+5 rounds, each running the `02f781a` core, the P-1 commit `605ef7c` and the P-5 commit `ebd8f3b`
+back to back; medians with min–max. A second 8-round A/B of `605ef7c` vs `ebd8f3b` gave the same
 picture. **Compare later optimisations against the last column, A/B in one session.**
 
-| Scenario | `1deb189` µs | `d01cb99` (P-3+P-2+P-1) µs | `9707a8a` (+P-5) µs | `userparams` | `DGetParam` | `DGetParamRaw` | `DCheckString` | `IsDataSet` | `GetData` |
+| Scenario | `02f781a` µs | `605ef7c` (P-3+P-2+P-1) µs | `ebd8f3b` (+P-5) µs | `userparams` | `DGetParam` | `DGetParamRaw` | `DCheckString` | `IsDataSet` | `GetData` |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|
 | `DBaseTrap` subclass, typical DN | 22.5 (21.3–27.2) | 25.2 (20.6–30.3) | 22.4 (19.0–24.4) | 2 | 10 | 3 | 13 | 4 → **0** | 1 |
 | `DRelayTrap`, typical DN | 73.7 (69.4–84.1) | 75.0 (69.6–110.9) | 85.8 (74.9–131.5) | 3 | 14 | 6 | 18 | 4 → **0** | 1 |
@@ -36,8 +36,8 @@ picture. **Compare later optimisations against the last column, A/B in one sessi
 | per-frame repeat, `FrameUpdate` | 1.5 (1.1–1.8) | 0.4 (0.3–0.8) | 0.5 (0.4–1.7) | 1 | 0 | 0 | 0 | 1 → **0** | 1 → **0** |
 | `DCheckString` plain string (`bench_fileio.nut`) | 0.6 (0.5–1.3) | 0.5 (0.5–2.3) | 0.2 (0.2–0.4) | | | | | | |
 
-- **Base against final, paired.** A third run, 10 interleaved rounds of `1deb189` against the
-  final core (`d906679`), on an even noisier machine. Median of the per-round ratio new/base:
+- **Base against final, paired.** A third run, 10 interleaved rounds of `02f781a` against the
+  final core (`fa54698`), on an even noisier machine. Median of the per-round ratio new/base:
   `DBaseTrap` typical 0.83, `DRelayTrap` typical 0.69, `DBaseTrap` no DN 0.62, `DRelayTrap` no DN
   0.62, per-frame 0.32. Single rounds ranged from 0.3 to 1.9, so read the keyed rows as "not
   slower", not as a measured gain.
@@ -45,7 +45,7 @@ picture. **Compare later optimisations against the last column, A/B in one sessi
   ~20–25 % faster in the 5-round table. The typical-DN rows have keys, so their lookup counts do not
   change. They pay up to five `DIsKeyless` memo hits per message, and were not slower in either A/B.
   The `DRelayTrap` typical median in the last column is one noisy run; the 8-round A/B of
-  `d01cb99` against `9707a8a` gave 86.0 against 85.8.
+  `605ef7c` against `ebd8f3b` gave 86.0 against 85.8.
 - **T-146 (P-2, slot mask):** `IsDataSet` 4 → 0 per message on every row. Under `sq` the mock's
   `IsDataSet` is a table lookup, so the gain hides in the noise; in the engine each is a call into
   the data service.
@@ -59,11 +59,11 @@ picture. **Compare later optimisations against the last column, A/B in one sessi
 ## After T-142 — DPrint debug-flag memo + guarded stage prints (`lane/core-followups`)
 
 Same machine and method, 2026-12-24. This session's machine ran ~30 % faster than the table
-below, so compare against the "before" column measured in the same session (`b00c449`, no
+below, so compare against the "before" column measured in the same session (`bfad74f`, no
 DScript change yet), not against the older table. **Compare later optimisations against the
 last column.**
 
-| Scenario | before µs/msg (3 runs) | memo only `cd34c6f` (3 runs) | memo + guards `325f943` (5 runs) | `userparams` | `DGetParam` | `DGetParamRaw` | `DCheckString` | effects/msg |
+| Scenario | before µs/msg (3 runs) | memo only `5028ab5` (3 runs) | memo + guards `8dbecda` (5 runs) | `userparams` | `DGetParam` | `DGetParamRaw` | `DCheckString` | effects/msg |
 |---|---|---|---|---:|---:|---:|---:|---:|
 | `DBaseTrap` subclass, typical DN | 61.8 / 65.2 / 59.0 | 51.0 / 52.5 / 52.4 | 46.6 / 48.1 / 44.2 / 46.1 / 44.6 | 6 → **2** | 10 | 7 → **3** | 13 | 1 |
 | `DRelayTrap`, typical DN | 175.4 / 186.6 / 162.8 | 146.9 / 151.5 / 157.8 | 148.5 / 148.2 / 153.0 / 152.6 / 151.7 | 8 → **3** | 14 | 11 → **6** | 18 | 4 |
@@ -77,7 +77,7 @@ last column.**
 - The memo rests on `userparams()` being fixed for an instance's lifetime, as the API reference
   states. Confirm in DromEd with `DPerformanceTest` (ROADMAP 2.3).
 
-## Current baseline — after the T-29 fix (commit `39386f5`, 3 runs)
+## Current baseline — after the T-29 fix (commit `c85002d`, 3 runs)
 
 Same machine and method. The relay now applies every `+` entry, so its effects and
 `DCheckString` count went up — a behaviour change, not a regression. **Compare optimisations
@@ -176,7 +176,7 @@ bash tools/dstest/run_tests.sh bench_fileio.nut
 - `.str` resources never reach `File&Blob`: `>…>name.str>key` goes straight to the engine's
   `Data.GetString`. Its row is DScript's own overhead only.
 
-### Before — commit `375fee2` (lane C baseline)
+### Before — commit `d703323` (lane C baseline)
 
 | Path | µs/eval | opens/eval |
 |---|---:|---:|
@@ -212,7 +212,7 @@ What the numbers say:
 - `dblob("…")` built from a string pays an interpreted per-byte `writen` and then scans
   again, although the constructor already held the string.
 
-### After — commit `a334efc` (lane C), 3 runs
+### After — commit `db68776` (lane C), 3 runs
 
 Steady state: `bench_fileio.nut` now runs each path twice before timing (see "one-off costs").
 The machine was busier than for the baseline: in interleaved old/new runs the unchanged cold
@@ -241,18 +241,18 @@ The other rows (`DCheckString` floor 0.4–0.5, `.str` 2.2–2.5, fresh `dblob(s
 
 What changed:
 
-- **`dblob.open` caches each file by full path** (`b30657c`). A `>` evaluation is now one
+- **`dblob.open` caches each file by full path** (`22dd98f`). A `>` evaluation is now one
   `open`+`len` check, a native copy of the bytes, and native `string.find`/`slice` — flat
   ~10–25 µs whatever the file size. One-off costs per file: the 1st evaluation scans as before,
   the 2nd builds the string form once (the `_joinBytes` row), every later one is the table.
-- **Native value reads on a warm blob** (`fac41ba`): `getParam`/`getParam2` take the value with
+- **Native value reads on a warm blob** (`bf314c7`): `getParam`/`getParam2` take the value with
   one `find`+`slice` when the range holds no `\`, integer `find` and `tostring()` answer from
   the cached string.
-- **`_joinBytes` ~1.3x** (`8510eaf`): byte→char table, 16-byte leaves, iterative merge.
+- **`_joinBytes` ~1.3x** (`36165a9`): byte→char table, 16-byte leaves, iterative merge.
 - **Invalidation:** file length, checked on every open. A same-length edit is only seen after
   `script_reload` (pinned in `tools/sqtest/test_open.nut`).
 
-### T-155 — path cache (`42a6eb8`, `lane/core-followups`)
+### T-155 — path cache (`8133173`, `lane/core-followups`)
 
 `>` now remembers `Engine.FindFileInPath`'s answer per file name. Under `sq` the saving is the
 mock's existence check (one `fopen`), and this run was too noisy to show it: 1 KB `>` rows went

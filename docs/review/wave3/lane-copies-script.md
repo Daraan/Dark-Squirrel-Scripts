@@ -1,7 +1,7 @@
 # Review — lane A, `lane/copies-script`
 
-**Reviewed:** `b00c449..d5bc74b` (9 commits; HEAD `d5bc74b` when the review started and when it ended).
-**Scope grew past the brief:** besides the two lines of `010a7a1` the range holds round 2 (`d1145a1`: `DTrigger` T handlers for copies, `DeRegisterAll` rewrite, `DTrigger.RepeatForCopies` removed) and round 3 (`5121bb5`: T-side Count/Capacitor slots). All of it was reviewed.
+**Reviewed:** `bfad74f..96e04cd` (9 commits; HEAD `96e04cd` when the review started and when it ended).
+**Scope grew past the brief:** besides the two lines of `403fdda` the range holds round 2 (`2ec9e0a`: `DTrigger` T handlers for copies, `DeRegisterAll` rewrite, `DTrigger.RepeatForCopies` removed) and round 3 (`41fbe35`: T-side Count/Capacitor slots). All of it was reviewed.
 
 ## Verdict: **merge**
 
@@ -9,9 +9,9 @@ No blocking finding. One follow-up worth a row (F-1, not introduced by this lane
 
 ## Process note — the lane worktree was modified for about a minute
 
-My mutation run was meant to use a copy under WSL `/tmp`. WSL had restarted in between and wiped `/tmp`, the `cd` into the copy failed, and the script went on in the lane worktree itself. For roughly one minute `DScript Core.nut` there held the `b00c449` version and then two single-line mutations. It was restored from a copy taken in the same run.
+My mutation run was meant to use a copy under WSL `/tmp`. WSL had restarted in between and wiped `/tmp`, the `cd` into the copy failed, and the script went on in the lane worktree itself. For roughly one minute `DScript Core.nut` there held the `bfad74f` version and then two single-line mutations. It was restored from a copy taken in the same run.
 
-- Checked afterwards: `git status` clean, `git diff` empty, HEAD still `d5bc74b`.
+- Checked afterwards: `git status` clean, `git diff` empty, HEAD still `96e04cd`.
 - If the lane session ran dstest in that minute, it may have seen failures that were mine. Re-run before trusting such a result.
 
 ## What I ran
@@ -20,21 +20,21 @@ All under dstest (stock Squirrel 3.2, mock engine). Not the engine. sqtest and t
 
 | Check | Result |
 |---|---|
-| Full dstest suite at `d5bc74b` | 17 files, 17 ok |
-| Lane tests against the `b00c449` Core | `test_copies_stale_script` 11 of 11 fail; `test_trigger_copy_timer` 9 fail, 4 pass (the two controls, "no registration", "other objects untouched"); `test_trigger_tcounters` 7 of 7 fail. Matches the lane report |
+| Full dstest suite at `96e04cd` | 17 files, 17 ok |
+| Lane tests against the `bfad74f` Core | `test_copies_stale_script` 11 of 11 fail; `test_trigger_copy_timer` 9 fail, 4 pass (the two controls, "no registration", "other objects untouched"); `test_trigger_tcounters` 7 of 7 fail. Matches the lane report |
 | HEAD without the `_script = name` line (`:1694`) | the 10 T-121/T-122 tests fail, the DHub test passes |
 | HEAD without the `_script = classname` line (`:2925`) | only the DHub T-102 test fails |
-| True-when-done, `Copies=3` | `OnMessage` runs once from `BeginScript` and once from `ResetCount`, same as at `b00c449` |
+| True-when-done, `Copies=3` | `OnMessage` runs once from `BeginScript` and once from `ResetCount`, same as at `bfad74f` |
 | Throw inside copy 2 | `_script` back on the class name |
-| `DeRegisterAll`, base + copy registered | 2 entries, 0 left (`b00c449`: 1 left) |
-| `DHub`: unknown message, `<x>ResetCount`, `<x>StopRepeat`, `StopRepeat`, `ResetCount`, `TurnOn` | `_script == "DHub"` after each (`b00c449`: `DHubTurnOn`, `DHubTurnOn2`) |
+| `DeRegisterAll`, base + copy registered | 2 entries, 0 left (`bfad74f`: 1 left) |
+| `DHub`: unknown message, `<x>ResetCount`, `<x>StopRepeat`, `StopRepeat`, `ResetCount`, `TurnOn` | `_script == "DHub"` after each (`bfad74f`: `DHubTurnOn`, `DHubTurnOn2`) |
 | `DTrigger` subclass whose name ends in `T` | plain `Delay` and `TDelay` both work |
 | `DTrigger` copy: delayed T **Off**; exclusive copy 2 with `TDelay`, `Copies=3` | relays the copy's `TOff`; copy 3 silent, base still answers |
 | `ScriptNames()` with `Copies=0`, `"3"`, `2.0` | 1, 3, 2 names |
 
 ## The points you asked about
 
-**Return paths around the new reset.** The reset sits in `RepeatForCopies` after `func.acall`, so it covers every early return of a callee inside a copy frame. The outermost frame enters with `_script` already on the class name, so an early return there changes nothing. All 15 call sites call it as their last statement, or as the condition of a final `if (RepeatForCopies(…)) base.X()` whose body runs only in the innermost frame (Core `:1653`, `:1725`, `:1747`, `:1845`, `:1896`, `:3117`, `:3142`; `File&Blob` `:967`, `:1254`; `General` `:728`; `SFX` `:238`, `:1246`, `:1293`, `:1764`, `:1791`), so no outer frame reads `_script` after it. Restoring to `name` instead of the value on entry matches what the normal path already left behind at `b00c449`.
+**Return paths around the new reset.** The reset sits in `RepeatForCopies` after `func.acall`, so it covers every early return of a callee inside a copy frame. The outermost frame enters with `_script` already on the class name, so an early return there changes nothing. All 15 call sites call it as their last statement, or as the condition of a final `if (RepeatForCopies(…)) base.X()` whose body runs only in the innermost frame (Core `:1653`, `:1725`, `:1747`, `:1845`, `:1896`, `:3117`, `:3142`; `File&Blob` `:967`, `:1254`; `General` `:728`; `SFX` `:238`, `:1246`, `:1293`, `:1764`, `:1791`), so no outer frame reads `_script` after it. Restoring to `name` instead of the value on entry matches what the normal path already left behind at `bfad74f`.
 
 **`DHub`.** `OnMessage` has no `return`; `OnBeginScript` and `OnTimer` end in `OnMessage()`. One line covers the three. `RepeatForCopies` inside `DBaseFunction` does not disturb a sub-script name: `DHubCopies` is unset, and if set the non-numeric suffix takes the `catch → return true` exit.
 
@@ -51,7 +51,7 @@ All under dstest (stock Squirrel 3.2, mock engine). Not the engine. sqtest and t
 ## Findings
 
 ### F-1 — P2 — a throw inside `TriggerMessages` leaves the script in T mode for good
-- **Where:** `DScript Core.nut:2358-2374` (`DTrigger.TriggerMessages`). Present at `b00c449` too; not a regression.
+- **Where:** `DScript Core.nut:2358-2374` (`DTrigger.TriggerMessages`). Present at `bfad74f` too; not a regression.
 - **Cause:** `_TModus = true` and `_script += "T"` are undone on the normal paths only. After a throw, `GetClassName()` returns `<Script>T`, so every later `RepeatForCopies` computes `name = <Script>T` and never puts `_script` back.
 - **Failing case:** `TrigProbe` with `TOn=Relayed;TCondition="_nothere.foo"`. The first `TurnOn` throws "the index 'foo' does not exist". Afterwards `_script == "TrigProbeT"`, `_TModus == true`. A second `TurnOn` relays nothing. The script now reads `<Script>TOn` as its **On** list, so it reacts to its own output message `Relayed`.
 - **Why it matters here:** the lane report declines try/catch at these sites "without a failing case". This is one, and a Design Note typo is enough to reach it.

@@ -1,6 +1,6 @@
 # Lane I — hot path (`DScript Core.nut`)
 
-Branch `lane/hot-path`, from integration tip `1deb189` (lane A and lane B merged). Source: the
+Branch `lane/hot-path`, from integration tip `02f781a` (lane A and lane B merged). Source: the
 "Performance of the per-message path" section (P-1..P-5) of
 [`review/wave3/core-2026-12-24.md`](../review/wave3/core-2026-12-24.md), ROADMAP 2.2,
 [`tools/dstest/BENCH.md`](../../tools/dstest/BENCH.md). All code changes are in `DScript Core.nut`.
@@ -10,23 +10,23 @@ Nothing here has run in DromEd.
 
 | Commit | Ticket | What |
 |---|---|---|
-| `4788d2b` | — | bench: `IsDataSet`/`GetData` columns, a no-DN `DBaseTrap` row, a per-frame `FrameUpdate` row |
-| `8b5d508` | — | `tests/test_hotpath.nut`: 16 characterization tests for keyless scripts, green on `1deb189` |
-| `2a6fbb3` | T-145 | P-3 keyless fast path + 3 pin tests |
-| `95c6b55` | — | 5 characterization tests for Count/Capacitor slots (save/load, copies, T side, game-mode script) |
-| `277718a` | T-146 | P-2 slot mask + 2 tests |
-| `a5e19ab` | — | 8 characterization tests for per-frame repeats (On, Off, restart, save/load, DTrigger T side) |
-| `d01cb99` | T-147 | P-1 per-frame action memo + pin |
-| `9707a8a` | T-148 | P-5 plain-value early return + characterization and pin |
-| `d906679` | T-145 | Fix found in self-review: `DIsKeyless` threw on `_script == null` (a subclass without `base.constructor`), where `1deb189` printed "_script NOT SET!" and still acted; pinned |
-| `f7dc7a1`, `4ed3fbc` | — | Docs: `OPEN_TASKS.md` Group L3 (T-145..T-149), `ROADMAP.md` 2.2, `KNOWN_ISSUES.md`, `CHANGES_AND_VERIFICATION.md` §4.8, `BENCH.md`, this report |
+| `3d90d8e` | — | bench: `IsDataSet`/`GetData` columns, a no-DN `DBaseTrap` row, a per-frame `FrameUpdate` row |
+| `af8d7dc` | — | `tests/test_hotpath.nut`: 16 characterization tests for keyless scripts, green on `02f781a` |
+| `b2c9d8f` | T-145 | P-3 keyless fast path + 3 pin tests |
+| `a8033ff` | — | 5 characterization tests for Count/Capacitor slots (save/load, copies, T side, game-mode script) |
+| `019b4f1` | T-146 | P-2 slot mask + 2 tests |
+| `66c43c9` | — | 8 characterization tests for per-frame repeats (On, Off, restart, save/load, DTrigger T side) |
+| `605ef7c` | T-147 | P-1 per-frame action memo + pin |
+| `ebd8f3b` | T-148 | P-5 plain-value early return + characterization and pin |
+| `fa54698` | T-145 | Fix found in self-review: `DIsKeyless` threw on `_script == null` (a subclass without `base.constructor`), where `02f781a` printed "_script NOT SET!" and still acted; pinned |
+| `0e4ce22`, `0cb08f4` | — | Docs: `OPEN_TASKS.md` Group L3 (T-145..T-149), `ROADMAP.md` 2.2, `KNOWN_ISSUES.md`, `CHANGES_AND_VERIFICATION.md` §4.8, `BENCH.md`, this report |
 
 After the review (`review-lane-i.md`, verdict merge, all P3):
 
 | Commit | What |
 |---|---|
-| `4504280` | Merge of integration `83610e9` (lanes G and H). Two Core hunks, both sides kept: in `DCheckString` the P-5 letter return, then lane H's T-196 one-character guard, then the switch; in `DBaseFunction` the ExclusiveMessage line keeps the keyless skip and gets T-196's `DCheckCondition(…, false)` |
-| `29b0d1e` | F-1: `keyless` is re-checked before the Off branch too (a `DoOn` may write keys), plus tests for keys written by `DoOn`/`DoOff` (ExclusiveMessage, OffCondition). F-2: test for the `!slots` guard of the Stage-5 early return |
+| `c36e56b` | Merge of integration `c9e6d8c` (lanes G and H). Two Core hunks, both sides kept: in `DCheckString` the P-5 letter return, then lane H's T-196 one-character guard, then the switch; in `DBaseFunction` the ExclusiveMessage line keeps the keyless skip and gets T-196's `DCheckCondition(…, false)` |
+| `e212ad8` | F-1: `keyless` is re-checked before the Off branch too (a `DoOn` may write keys), plus tests for keys written by `DoOn`/`DoOff` (ExclusiveMessage, OffCondition). F-2: test for the `!slots` guard of the Stage-5 early return |
 | (this) | F-3/F-4 notes: this report and T-40 in `OPEN_TASKS.md` |
 
 Order as asked: P-3, P-2, P-1, then P-5. P-4 deferred (T-149). The reviewer recommends keeping P-5.
@@ -130,7 +130,7 @@ Order as asked: P-3, P-2, P-1, then P-5. P-4 deferred (T-149). The reviewer reco
 
 Full table in `BENCH.md`, section "After lane I". Interleaved A/B, 5 rounds, medians:
 
-| Scenario | `1deb189` | final | call counts that changed |
+| Scenario | `02f781a` | final | call counts that changed |
 |---|---:|---:|---|
 | `DRelayTrap`, no DN | 31.0 µs | 24.7 µs | `DGetParam` 12→2, `DGetParamRaw` 6→0, `DCheckString` 12→4, `userparams` 3→2, `IsDataSet` 4→0 |
 | `DBaseTrap`, no DN | 14.5 µs | 10–11 µs | `DGetParam` 8→2, `DGetParamRaw` 3→0, `DCheckString` 8→2, `IsDataSet` 4→0 |
@@ -141,17 +141,17 @@ Full table in `BENCH.md`, section "After lane I". Interleaved A/B, 5 rounds, med
 
 "Pays" was decided before measuring: counted calls removed, and no timing worse than the noise.
 The machine's speed swung ~2x between runs this session, so only interleaved runs are compared.
-A final 10-round paired A/B of `1deb189` against `d906679` (median of per-round ratios new/base):
+A final 10-round paired A/B of `02f781a` against `fa54698` (median of per-round ratios new/base):
 typical `DBaseTrap` 0.83 and `DRelayTrap` 0.69, no-DN rows 0.62, per-frame 0.32. Rounds ranged
 from 0.3 to 1.9, so the keyed rows count as "not slower", not as a measured gain.
 
 **P-5 is kept against the "keep only what pays" rule**, because it gives no gain on the message
-rows beyond the noise. It is 3 lines and 3x faster in isolation. Drop `9707a8a` if you disagree;
+rows beyond the noise. It is 3 lines and 3x faster in isolation. Drop `ebd8f3b` if you disagree;
 nothing depends on it.
 
 ## Tests
 
-- `tools/dstest/tests/test_hotpath.nut`, 38 tests (one is the `d906679` pin).
+- `tools/dstest/tests/test_hotpath.nut`, 38 tests (one is the `fa54698` pin).
   - Characterization, committed green on the unchanged core before each change: keyless (no DN,
     another script's keys, keyless copy and keyless base, class `DefOn` list with `DefOff=null`,
     only `Debug`, DTrigger with only `TDelay`, keys written at run time, ExclusiveMessage,
@@ -167,7 +167,7 @@ nothing depends on it.
 - The per-frame restart test stops through `DStopInfRepeat()`, not through a message, because
   lane H owns the message stop rules.
 - After the review: 4 more tests (F-1 ×3, F-2), 42 in all. Each fails under its mutation.
-- After the merge and the review fixes (WSL, dstest run per file): dstest 28/28 files (hotpath 42), `--load-only` OK, sqtest all passed, Python unittest OK, `check_files.py --base 83610e9` clean. `known_bugs/` as on integration: `test_hud_compass_lean` 0/1, `test_infrepeat_stop` 0/2.
+- After the merge and the review fixes (WSL, dstest run per file): dstest 28/28 files (hotpath 42), `--load-only` OK, sqtest all passed, Python unittest OK, `check_files.py --base c9e6d8c` clean. `known_bugs/` as on integration: `test_hud_compass_lean` 0/1, `test_infrepeat_stop` 0/2.
 - **DHub `StopRepeat` (review F-4).** It clears `<entry>InfRepeat` without deregistering a
   per-frame repeat. This is pre-existing, and DHub is non-functional (T-40).
   - Before T-147 the next frame read the missing data and ran On, so an Off repeat flipped to On.
@@ -178,8 +178,8 @@ nothing depends on it.
   - `--load-only`: OK.
   - sqtest: all passed.
   - `python -m unittest discover -s tests -t .`: OK.
-  - `check_files.py --base 1deb189`: clean.
-- `known_bugs/` is unchanged from `1deb189`: `test_hud_compass_lean` (0/1) and
+  - `check_files.py --base 02f781a`: clean.
+- `known_bugs/` is unchanged from `02f781a`: `test_hud_compass_lean` (0/1) and
   `test_infrepeat_stop` (0/2) are red, as before.
 
 ## Overlap with the parallel lanes

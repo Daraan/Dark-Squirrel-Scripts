@@ -1,5 +1,5 @@
 // Lane I (hot path): characterization of the per-message path for scripts whose Design Note
-// has few or no keys of their own. Written green against the unoptimised core (1deb189), so
+// has few or no keys of their own. Written green against the unoptimised core (02f781a), so
 // P-3 (keyless fast path), P-2 (slot mask) and P-1 (FrameUpdate action) must keep it green.
 
 dofile("tools/dstest/tests/_params_rig.nut", true)
@@ -315,7 +315,7 @@ DTest("P-5: a plain value returns before the operator switch (no _FormatForRetur
 })
 
 // A subclass that skips base.constructor has _script = null: it must still reach DoOn (and the
-// "_script NOT SET!" warning) as on 1deb189, not throw in the P-3/P-2 helpers.
+// "_script NOT SET!" warning) as on 02f781a, not throw in the P-3/P-2 helpers.
 class NoCtorProbe extends DBaseTrap {
 	constructor() {}
 	function DoOn(DN) { ::gCaught.append("TurnOn") }
@@ -370,5 +370,5 @@ DTest("F-2: keyless name with a stray Capacitor slot takes the full path", funct
 	s._dSlots = null									// as for a name ConstructSlots never saw
 	s.SetData("ProbeTrapCapacitor", 0)
 	PFire(trap); PFire(trap)
-	AssertEq(Seq(), "", "Capacitor slot without a threshold aborts, as on 1deb189")
+	AssertEq(Seq(), "", "Capacitor slot without a threshold aborts, as on 02f781a")
 })

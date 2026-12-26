@@ -262,7 +262,7 @@ attempt on the missing file.
 
 Interior empty fields (`>>`) were still collapsed by `split()` here; fixed by T-117, see 13.3.
 
-### 3.10 `{` distance/box filter — radius, box, anchor (T-94, `e102993`)
+### 3.10 `{` distance/box filter — radius, box, anchor (T-94, `dfdfb55`)
 
 *Was:* the header was parsed with `split(str, "><(,%")`. NewDark's `split()` matches the separator
 as **one literal substring**, not a character set, so that call never split anything and the whole
@@ -343,7 +343,7 @@ DRelayTrapCopies=2;DRelayTrap2Debug=1;DRelayTrapOn=Test
 
 **Pass:** only copy 2 prints. **Old:** the copy-specific flag was ignored.
 
-### 3.14 `&%anchor%LinkKind` re-anchor (T-28, `dd41a1a`)
+### 3.14 `&%anchor%LinkKind` re-anchor (T-28, `69d3287`)
 
 *Was:* the branch passed the char literal `'%'` to `DivideAtNext`, whose `str.find()` needs a
 string — every `&%…%` value threw a type error.
@@ -358,7 +358,7 @@ object its own `ControlDevice` link to a different object C.
 **Pass:** the resolved target set is B only (not C). **Old:** "parameter 1 has an invalid type
 'integer'" in monolog, no relay.
 
-### 3.15 `+` combine operator keeps its first entry (T-29, `5a54e52`)
+### 3.15 `+` combine operator keeps its first entry (T-29, `d0d2615`)
 
 *Was:* `::split(str, "+")` already drops the leading empty token, and the code then removed index 0
 anyway — the first real entry was lost, so `"+A+B"` resolved to `B` only.
@@ -375,7 +375,7 @@ silently skipped. The fix strips index 0 only when it is an empty token, so this
 whether or not the engine's `split()` keeps empties — that premise is still settled only by T-20's
 check (3.4). The leading `+` is required: `#3+#5` is not a list and resolves to `3`.
 
-### 3.16 Debug flag memo and guarded stage prints (T-142, `cd34c6f` + `325f943`)
+### 3.16 Debug flag memo and guarded stage prints (T-142, `5028ab5` + `8dbecda`)
 
 *Was:* with Debug off, every activation still looked the flag up through `userparams()` 4–5
 times and built the Stage 1/2/4A/5 strings before `DPrint` dropped them. The flag is now looked
@@ -397,7 +397,7 @@ first stage print it has no effect unless you also run `inst._dDebugFlags = null
 
 ---
 
-### 3.17 Empty vector and box fields (T-104, `83e7716`)
+### 3.17 Empty vector and box fields (T-104, `4df25a8`)
 
 *Was:* `<x,y,z>` and the `{(x,y,z)` box split on `,` with `split()`, which drops empty fields:
 `<1,,3>` lost its middle field (fewer than three left: an empty vector), and `<1,2,>` threw in
@@ -559,11 +559,11 @@ the engine four times whether Count/Capacitor slots existed, and every per-frame
    an Off repeat running; a `DTrigger` subclass with `TDelay=1F` relays TurnOff per frame for a
    TurnOff.
 5. **Speed.** `DPerformanceTest` (ROADMAP 2.3) on a no-Design-Note `DRelayTrap`: expect it faster
-   than at `1deb189`; a keyed one no slower.
+   than at `02f781a`; a keyed one no slower.
 
 **Old:** the same traces. A difference is the regression to look for.
 
-### 4.9 The inverse message always stops an infinite repeat (T-123, `4c86f98`)
+### 4.9 The inverse message always stops an infinite repeat (T-123, `4b683ee`)
 
 ```
 DRelayTrapOn=TurnOn;DRelayTrapDelay=1;DRelayTrapRepeat=-1;DRelayTrapCount=1;DRelayTrapDebug=1
@@ -818,7 +818,7 @@ Nothing registers a `DQVarHandler`; the live path is `DScript.Quest.QuestChange`
 **Pass:** QVar change notifications still reach `DTrigQVar` (covered by 7.4). Nothing else to test —
 the deleted line never ran.
 
-### 7.9 `DeleteQVar` reaches the engine `Quest` service (T-120, `e3104a2`)
+### 7.9 `DeleteQVar` reaches the engine `Quest` service (T-120, `0b6c61a`)
 
 *Was:* inside the `DScript` table a bare `Quest` resolves to `DScript.Quest` — the QVar trigger
 registry — so `DeleteQVar` threw "the index 'BinExists' does not exist" on every call, with or
@@ -834,7 +834,7 @@ deleter once, the setter once more.
 **Pass:** no exception, and the last set starts from an unset QVar (TestVar = 1, not 3).
 **Old:** the throw above, QVar untouched.
 
-### 7.10 Campaign-blob QVars notify and are stored once (T-124, `3daabfa`)
+### 7.10 Campaign-blob QVars notify and are stored once (T-124, `e87b4e0`)
 
 *Was:* `SetQVar`'s `kCampaignBlob` case had no `break`. It also wrote the blob via
 `Quest.Set`, and its `return` skipped `DScript.Quest.QuestChange`.
@@ -871,7 +871,7 @@ Exercised through the operators, but each has a direct probe:
 | `DGetStringParamRaw` | null compare instead of `>= 0` | a sub-parameter at index 0 of a value string | found |
 | `_tempstore.APPEND` | array/string branches return the appended result | a compiled expression using APPEND | returns the appended value, not null |
 
-**T-216 `CONTAINED()` in expressions** (d9d1a39). A chest C holding an object I (Contains link), a light L,
+**T-216 `CONTAINED()` in expressions** (f020b76). A chest C holding an object I (Contains link), a light L,
 and a trap with `DRelayTrapCondition="_CONTAINED(<I>,<C>)";DRelayTrapTarget=<L>` (object ids).
 TurnOn. **Pass:** L goes on; after removing the Contains link (and `script_reload`) it stays off.
 Then `_CONTAINED(<I>)` (any container). **Pass:** L goes on while I is in any container. This one
@@ -1024,7 +1024,7 @@ a TurnOn to `<objB>` on a hit) and put a crate between the trap and the player.
 
 ---
 
-### 9.7 `DGoMissing` marker is finished (T-217, `1acd840`)
+### 9.7 `DGoMissing` marker is finished (T-217, `21d88c6`)
 
 *Was:* `Object.EndContact` right after `Object.BeginCreate`; the `Object` service has no such method.
 
@@ -1081,13 +1081,13 @@ DObjectPanToOn=TurnOn;DObjectPanToTarget=player;DObjectPanToSpeed=3;DObjectPanTo
 | `DoOff` before any `DoOn` | Send TurnOff first | No throw |
 | T-66 `FixedTime` reachable | `DDirectorFixedTime=0` | The per-frame path runs; default (unset) behaves exactly as shipped | 
 
-**T-244 ride saved while running (`75e41b6`).** Default ride (no `DDirectorFixedTime` key), save mid-ride,
+**T-244 ride saved while running (`410d199`).** Default ride (no `DDirectorFixedTime` key), save mid-ride,
 load, with no other per-frame script in the mission. **Pass:** no error from
 `DDirector.OnBeginScript` at the load. With `DDirectorFixedTime=0` the ride also continues
 (per-frame updates re-registered; not for a Freelook ride, which has none). **Old:** "indexing null
 with string" at the load; a `FixedTime=0` ride froze. dstest: `test_bridge_director_load.nut`.
 
-**T-246 waypoint index vs. pan timer (`87be80c`).** A director with at least three waypoints,
+**T-246 waypoint index vs. pan timer (`7bf8e11`).** A director with at least three waypoints,
 `OnReachedWaypoint1Target=L;OnReachedWaypoint2Target=M`, no `FixedTime` key; repeat with
 `DDirectorFixedTime=0`. **Pass:** the camera pans, L and M go on in turn, the ride ends and the
 player view returns, with no error. Save between two waypoints and load: the ride goes on from
@@ -1095,14 +1095,14 @@ there (not from the start), the camera still turns, and it ends normally. Save w
 paused at a waypoint: it stays paused after the load. **Old:** "the index '<n>' does not exist" at
 a waypoint of a default ride; after a load the ride started over. dstest: `test_director_ride.nut`.
 
-**T-211 waypoint T delays (`de92033`).** On a working director with a light L:
+**T-211 waypoint T delays (`ab8878a`).** On a working director with a light L:
 `OnReachedWaypoint1Target=L;OnReachedWaypoint1TDelay=1F`. **Pass:** from waypoint 1 on, L gets
 TurnOn every frame (switch it off: it comes back on at once); the ride carries on normally.
 **Old:** the repeat ran `DoOn` every frame (an error in `monolog.txt`, the ride restarts or
 stalls) and L got nothing. Then instead `OnLeavingWaypoint2TDelay=1;OnLeavingWaypoint2TRepeat=2`
 with no `Target`, but a `ScriptParams` link from the director to L with data `2`: **Pass:** L gets
 TurnOff (leaving is the Off action) 1, 2 and 3 s after leaving waypoint 2. **Old:** nothing.
-Review fixes (`4c8fbe7`): with the first setup, save during the ride and load: **Pass:** L
+Review fixes (`263c72f`): with the first setup, save during the ride and load: **Pass:** L
 keeps getting TurnOn every frame; at the end of the ride (or on cancel) it stops. **Old:** after the
 load it never came back, and without a load it never stopped. Repeats on `ReachedEndpoint`/`Canceled`
 themselves run on after the ride and end when the next ride starts. `OnCanceledTDelay=1` with a
@@ -1110,7 +1110,7 @@ themselves run on after the ride and end when the next ride starts. `OnCanceledT
 **Old:** nothing (the index was lost). A user script `OnHit` (a `DTrigger` named `On…`) on the same
 object keeps its own `OnHitTDelay`. dstest: `test_director_trepeat.nut`.
 
-**T-215 waypoint messages per direction** (c74fb7b). On a working director with lights L and M:
+**T-215 waypoint messages per direction** (d549f13). On a working director with lights L and M:
 `OnLeavingWaypoint2Target=L;DDirectorTOff=TurnOn;OnReachedWaypoint2Target=M;DDirectorTOn=TurnOff`,
 with L off and M on. **Pass:** on leaving waypoint 2, L goes on; on reaching it, M goes off.
 **Old:** L got TurnOff (`DDirectorTOff` was never read). Then add `OnLeavingWaypoint2TOn=TurnOff`
@@ -1118,7 +1118,7 @@ with L off and M on. **Pass:** on leaving waypoint 2, L goes on; on reaching it,
 shows `WARNING: OnLeavingWaypoint2TOn is ignored - OnLeavingWaypoint2 relays as Off; use
 OnLeavingWaypoint2TOff` once per game-mode entry (also with `DDirectorCopies=2`), and the ride still turns L on. No warning in the game (`Thief2.log`). dstest: `test_director_messages.nut`.
 
-**T-212 `DObjectPanTo` per-frame T repeat (`df72e82`).** A viewer with `DObjectPanTo`,
+**T-212 `DObjectPanTo` per-frame T repeat (`11faa45`).** A viewer with `DObjectPanTo`,
 `DObjectPanToTarget=<obj>;DObjectPanToTOff=TurnOn;DObjectPanToOffTDest=<light L>;DObjectPanToTDelay=1F`,
 TurnOn. **Pass:** the viewer pans once and stops; from then on L gets TurnOn every frame (switch it
 off: it comes back on at once). **Old:** the viewer kept re-starting the pan every frame and L got
@@ -1128,7 +1128,7 @@ nothing. dstest: `test_pan_trepeat.nut`.
 
 `[Script]ExactRotation=0` (default) is basic mode: the original Euler sums, exact only for single-axis offsets.
 `ExactRotation=1` composes rotation matrices, so multi-axis `Rotation`, `Spin` and `Offset` come out right.
-This replaces the `866bf63` behaviour, which made `DHudObject` stop following the view.
+This replaces the `37d551d` behaviour, which made `DHudObject` stop following the view.
 Nothing has run in DromEd; the full A/B recipe (probes P1-P3, steps A-F) is in [`HUD_ROTATION.md`](HUD_ROTATION.md#dromed-ab-recipe).
 
 ### 10.3 `DHudObject` / `DHudCompass` — other fixes
@@ -1270,7 +1270,7 @@ every later parameter lookup on that instance was wrong.
 **Pass:** the exception surfaces, and the *next* message on that object still resolves parameters
 under the base name. **Old:** the object stayed poisoned until reload.
 
-**`DTrigger` T side (`b3a0007`):** on the §5.4 `DHitScanTrap` add
+**`DTrigger` T side (`c2a6b34`):** on the §5.4 `DHitScanTrap` add
 `DHitScanTrapTCondition=_nothere.foo` and send `Test` twice (player in view). **Pass:** both `Test`s log the same
 error (`the index 'foo' does not exist`) — the trap still reads its own parameters. **Old:** only
 the first logged it; afterwards the trap was stuck in T mode, read `DHitScanTrapTOn` as its On list
@@ -1300,7 +1300,7 @@ are left to the T-40 rewrite (section 15).
 every exit path, including error paths. T-91 was hardened at the known sites, not eliminated as a
 class of bug.
 
-### 12.4 `_script` restored after a copy returns early (T-121, T-122 — `010a7a1`)
+### 12.4 `_script` restored after a copy returns early (T-121, T-122 — `403fdda`)
 
 *Was:* `RepeatForCopies` put `_script` back on the base name only when the callee threw. A copy
 pass that *returned* early — `ExclusiveMessage` in `DBaseFunction`, the `Delay` and
@@ -1339,7 +1339,7 @@ on at that first frob. **Old:** the first `TurnOn` after the copy's timer was sw
 second one worked. Repeat with `DRelayTrap2Capacitor=3;DRelayTrap2CapacitorFalloff=1` instead of
 the `Delay` (press E once, wait for the falloff tick, frob C): same pass criterion.
 
-### 12.5 `DTrigger` copies keep their T-side timing; script end clears every per-frame entry (T-131, T-133 — `d1145a1`)
+### 12.5 `DTrigger` copies keep their T-side timing; script end clears every per-frame entry (T-131, T-133 — `2ec9e0a`)
 
 *Was:* a copy's T timers (`<Script>2TDelayed`) were matched by nobody, a copy's per-frame T repeat
 ran the script's own action and relayed the default `TurnOn`, and neither was re-registered after a
@@ -1368,7 +1368,7 @@ repeat stopped.
 MCP bridge: `eval` `Object.Destroy(<trap id>)`). **Pass:** no monolog errors in the following frames. **Old:** the copy's
 (and any T-side) entry stayed in the handler and kept calling `FrameUpdate` on the ended script.
 
-### 12.6 `DTrigger` T-side `Count` / `Capacitor` (T-134 — `5121bb5`)
+### 12.6 `DTrigger` T-side `Count` / `Capacitor` (T-134 — `41fbe35`)
 
 *Was:* `TCount`, `TCapacitor`, `TOn/TOffCapacitor` were ignored on every `DTrigger`, base and copies,
 because their data slots were never created; `TCapacitorFalloff` therefore never ran. dstest:
@@ -1399,7 +1399,7 @@ and every later one.
 **Falloff:** `DHitScanTrapTCapacitor=3;DHitScanTrapTCapacitorFalloff=1`: two `Test`s, wait > 1 s,
 one `Test` — B must stay off (one charge decayed); one more `Test` turns it on.
 
-### 12.7 Expression path — `_` operator (T-180, T-181, T-185, T-188, T-201, T-202, T-203; `2973513`, `4fab4f9`, `3862cdc`, `4e13c15`, `66e50ef`, `lane/expression-path`)
+### 12.7 Expression path — `_` operator (T-180, T-181, T-185, T-188, T-201, T-202, T-203; `8b11385`, `8b72b41`, `9a5a923`, `e693b75`, `057c702`, `lane/expression-path`)
 
 Setup for all four: QVars `qa = 5` and `goal_state_0 = 3` (e.g. `DTrapSetQVar` on a button, or
 `quest_create_mis qa 5`). A marker with `DRelayTrap`, `[ScriptName]Debug=1`, a `ControlDevice` link
@@ -1459,7 +1459,7 @@ dstest: `test_operator_guards.nut`, `test_pingback_reply.nut`, `test_perframe_st
 `test_failchance.nut`, `test_trigqvar_names.nut`, `test_timer_keyvalue.nut`. Setup for all: trap A
 `ControlDevice`-linked to a light B; a button sends `TurnOn` / `TurnOff` to A.
 
-**Empty values (T-196, `577dad4`, `c3cae00`).** A: `DRelayTrap`, `DRelayTrapCondition=$alarm;DRelayTrapOnCondition=`.
+**Empty values (T-196, `9c32b12`, `19b4d5c`).** A: `DRelayTrap`, `DRelayTrapCondition=$alarm;DRelayTrapOnCondition=`.
 **Run:** `script_reload`. **Pass:** one `ERROR: DRelayTrapOnCondition is empty. Write a value, [null], or
 remove the key.` line in `monolog.txt` (and on screen), before any message. Press the button: B stays
 off, no exception (an empty condition blocks its direction). **Old:** no report; `the index '0' does
@@ -1467,11 +1467,11 @@ not exist` on every message. Then set `DRelayTrapExclusiveMessage=;DRelayTrapDeb
 the same ERROR line at reload, and no `ExclusiveMessage: Message has been blocked.` line per message.
 In the shipped game (`IsEditor()` false) nothing is reported.
 
-**Bare operators (T-196, `969c4cc`).** A: `DRelayTrapTarget=>x` (also try `[copy]nothere`). **Run:**
+**Bare operators (T-196, `70aa13d`).** A: `DRelayTrapTarget=>x` (also try `[copy]nothere`). **Run:**
 press the button. **Pass:** one `ERROR: File operator '>' wrong format` (or `WARNING: [copy] …`)
 line, no exception, no relay. **Old:** an exception on every message.
 
-**`\` ping-back reply (T-186, `cfc2469`).** Object P with `DRelayTrap` and
+**`\` ping-back reply (T-186, `21b6a1f`).** Object P with `DRelayTrap` and
 `OnDPingBack=\&ControlDevice`, `ControlDevice`-linked to B. A: `DRelayTrapTarget=//<P>`. **Run:**
 press the button. **Pass:** B turns on; P itself gets no `TurnOn`. **Old:** `TurnOn` went to the
 objects 92, 38, 67, … (the characters of the reply) and to P. **Also check (needs DromEd):** A with
@@ -1490,15 +1490,15 @@ reply a value that cannot be confused with "no reply".
 Markers in the mission (an integer). **Fail:** a compile error such as `expected ')'` — the scanner's
 `kSlotRef` marker (a float constant) did not reach the `[|` branch, and every `_[|…|]_` is broken.
 
-**Per-frame Off repeat (T-189, `f5f3866`).** A: `DRelayTrapDelay="1F"`. **Run:** send `TurnOff` —
+**Per-frame Off repeat (T-189, `a00afe3`).** A: `DRelayTrapDelay="1F"`. **Run:** send `TurnOff` —
 B is turned off every frame (turn it on with a second button: it goes off at once). Send `TurnOff`
 again: still repeating. Send `TurnOn`. **Pass:** the repeat stops (B stays on when switched on).
 **Old:** `TurnOn` was ignored and the second `TurnOff` stopped it.
 
-**`FailChance` (T-193, `ad6f95a`).** Statistical; dstest counts it exactly. In DromEd only:
+**`FailChance` (T-193, `24e7a56`).** Statistical; dstest counts it exactly. In DromEd only:
 `FailChance=100` still blocks every message, `FailChance=-100` too.
 
-**`DTrigQVar` names (T-195, `5fc01ce`).** A: `DTrigQVar`, `DTrigQVarName=alarm;DTrigQVarCondition="_NEW > 0"`,
+**`DTrigQVar` names (T-195, `3b07487`).** A: `DTrigQVar`, `DTrigQVarName=alarm;DTrigQVarCondition="_NEW > 0"`,
 `DTrigQVarCopies=2;DTrigQVar2Name=door;DTrigQVar2Condition="_NEW > 0";DTrigQVar2TOn=TurnOff`.
 Set QVar `door` to 1 (a `DTrapSetQVar`). **Pass:** B gets `TurnOff` (copy 2). **Old:** nothing (the
 base returned before the copy pass). Set a QVar `a` to 1: **Pass:** nothing. **Old:** B got
@@ -1511,9 +1511,9 @@ no `TrapQVar` property. **Pass:** at script start one line `ERROR: DTrigQVar2 ha
 and will never fire. …`; setting `door` to 1 sends B only copy 3's `TurnOn`, setting `alarm` to 1
 only the base's `TurnOn` — never a `TurnOff`. **Old:** copy 2 also sent `TurnOff` on both.
 
-**T-197 (`774648f`), T-198 (`9175974`):** no caller; nothing to test in DromEd.
+**T-197 (`91498e5`), T-198 (`187e825`):** no caller; nothing to test in DromEd.
 
-### 12.9 QVar consistency (T-187 A + C, T-182, T-183, T-184, T-192, T-200 — `719677f` + follow-up, `lane/qvar-consistency`)
+### 12.9 QVar consistency (T-187 A + C, T-182, T-183, T-184, T-192, T-200 — `c762ed2` + follow-up, `lane/qvar-consistency`)
 
 dstest: `test_qvar_consistency.nut`. Setup: trap S `DTrapSetQVar`, a button sends `TurnOn` to S;
 trap R `DRelayTrap`, `ControlDevice`-linked to a light B, with `DRelayTrapDebug=1`. Read values with
@@ -1532,7 +1532,7 @@ Then `Operation=hello`: **Pass:** one ERROR line, `qmix` still 6.
 R's button. **Pass:** B turns on; the debug lines show the condition true. **Old:** `$qf` printed
 `WARNING f was not found. Returning 0` (first letter lost) and the condition failed.
 
-**Old save with both copies.** Only if a save from before `719677f` wrote a float onto an integer
+**Old save with both copies.** Only if a save from before `c762ed2` wrote a float onto an integer
 QVar: load it, read `$name` — **Pass:** the integer value. Write the QVar once; the handler copy is
 gone (`d.call("eval", "DHandler.IsDataSet(\"qvar_<name>\")")` → `false`).
 
@@ -1556,7 +1556,7 @@ delete it with `DTrapDeleteQVarType=-3`. **Pass:** `Quest.BinExists("<name>")` i
 
 ---
 
-### 12.10 `DMCPBridge` polls in game mode (T-243, `75e41b6`)
+### 12.10 `DMCPBridge` polls in game mode (T-243, `410d199`)
 
 *Was:* `OnBeginScript` read `_script` (only `DBaseTrap` has it) and threw before registering.
 
@@ -1614,7 +1614,7 @@ shows on the next fire. Edit it again keeping the length: the old value shows un
 then refill it at the original cached length: the refill shows at once.
 
 **Out-of-range `#offset`.** Read `>strings/>test.txt>Key>#9999` three times in a row. Expect the
-parameter absent every time; before `34cf543` the first evaluation returned the value.
+parameter absent every time; before `0d88e1f` the first evaluation returned the value.
 
 **T-151 CRLF line form.** Save `strings/test.txt` with Windows line endings containing
 `Num: 7`. Read it with `>strings/>test.txt>Num:>#0>1,0` (e.g. as a `Count` or `Delay` value) and
@@ -1627,7 +1627,7 @@ in `monolog.txt`.
 **T-103.** Not reachable through `>` in normal use: it needs a key that starts with the
 separator. Covered by sqtest only.
 
-### 13.2 `>` path cache, read guard, offset warning (T-155, T-141, T-140 — `42a6eb8`)
+### 13.2 `>` path cache, read guard, offset warning (T-155, T-141, T-140 — `8133173`)
 
 Same `strings/test.txt` (`Key "v"`) and `DRelayTrap` as 13.1.
 
@@ -1642,7 +1642,7 @@ Same `strings/test.txt` (`Key "v"`) and `DRelayTrap` as 13.1.
 **Old:** the same values — this is a speed change (one engine path search per evaluation saved).
 Step 2 would not reach the guard before, because the path was searched every time.
 
-**T-140 offset warning** (`42a6eb8`, monolog-only and `>=` since `0927344`).
+**T-140 offset warning** (`8133173`, monolog-only and `>=` since `7f4a947`).
 `>strings/>test.txt>Key>#9999`: absent as in 13.1, plus a "Warning: Offset #9999 is at or past
 the end of file test.txt" line in `monolog.txt` for every evaluation, and **no** text on screen.
 `#<file length in bytes>` warns too; `#0` must not warn. `>strings/>test.txt>Key>NoSuchKey`
@@ -1651,7 +1651,7 @@ screen as well).
 
 ---
 
-### 13.3 `>` empty fields skip a field (T-117, `a5e5eef` + follow-up)
+### 13.3 `>` empty fields skip a field (T-117, `775ae71` + follow-up)
 
 *Was:* `split(str, ">")` dropped every empty field and only the leading one was put back, so
 the documented form with an empty offset collapsed: in `>strings/>testfile.txt>Line:>>1,0` the
@@ -1725,7 +1725,7 @@ rather than printed unconditionally).
 
 ---
 
-## 15. `DHub` — rewritten (T-40, `c9ce8a0`; T-194, `8a67ddd`)
+## 15. `DHub` — rewritten (T-40, `4d33fb4`; T-194, `21f7a3a`)
 
 Design and decisions: [`docs/lanes/dhub-rewrite.md`](lanes/dhub-rewrite.md). dstest:
 `tests/test_dhub.nut` (42 tests). Nothing below has run in DromEd.
@@ -1753,7 +1753,7 @@ DHubFrame="TOn=F;Delay=5F";DHubCondition="1==1";DHubTOn=TurnOn;DHubCnt="==";DHub
 | 10 | Change `DHubBar` to `"TOn=A;Condition=_nothere.foo"`, send `Bar`, then `Qux` | A script error for `Bar`; `Qux` still works | `_script` stayed on `DHubBar` |
 | 11 | MCP `eval`: `DHub.DGetStringParam.call(::DHandler, "On", "def", "TOn=a;On=b")` | `"b"` (T-194). Note: `"On = b"` (space before `=`) now gives `"def"`, it gave `" b"` | `"def"` |
 | 12 | Change `DHubBar` to `"TOn=A;To=player"`, `script_reload` | Editor ERROR "DHubBar: To is not a DHub entry parameter, ignored." | Silently ignored |
-| 13 | `DHubBar="TOn=Qux;Target=[me];PostMessage=0;ExclusiveMessage=1";DHubBar2="TOn=B";DHubQux="TOn=C"`, send `Bar` | `objB` gets `C` only; `Bar2` does not run (review F-1, `0121cca`) | `C`, `B` |
+| 13 | `DHubBar="TOn=Qux;Target=[me];PostMessage=0;ExclusiveMessage=1";DHubBar2="TOn=B";DHubQux="TOn=C"`, send `Bar` | `objB` gets `C` only; `Bar2` does not run (review F-1, `b38d207`) | `C`, `B` |
 
 ---
 
@@ -1763,15 +1763,15 @@ Verify by inspection / absence of regressions only.
 
 | Change | Commit | Check |
 |---|---|---|
-| Debug prints stripped from Core | `29f3bb7` | Monolog is quiet during normal play. `DCheckString`, the hottest function in the framework, no longer prints unconditionally. `DTrapSetQVar`'s "Setting x to y" now honours `[Script]Debug` instead of writing an on-screen message in the shipped game |
-| Debug prints stripped from SFX / File&Blob / ModdingTools | `f284495` | Same. `DPersistentSaveTrap` no longer writes "Event Data is" to the screen. The stray top-level snippet at the end of `DScript_ModdingTools.nut` (which printed "yes"/"nope" on every compile) is gone |
-| Config layers deduped | `2ca17b2` | `enum eDAutoTxtRepl` is declared once (was twice in the const table); `gDModTable`/`gDTexTable` are built once per load. `kReplyMessage` lives only in `DSConfigFix.nut`. Texture replacement still works |
-| `.gitignore` fixed | `2ca17b2` | `backup/` and `obj/` are ignored (they used backslashes and were not) |
-| Comment corrections | `0d5e540` | No code touched. Notably: `DBaseTrapBlockMessage=` never existed — the real parameter is `ExclusiveMessage`; and `DHitScanTrap`'s raycast comment now documents the API-11 integer flags the code actually depends on |
-| `tools/latin1_patch.py`, `tools/dsedit.py`, `tools/check_files.py` | `4853709`, `7fe0007` | Run `python3 tools/check_files.py --base <ref>` after any `.nut` edit. The two byte-safe editors were removed on 2026-12-24 when Core became UTF-8 (T-93) |
-| `kDegToRad = 0.0174532925` (T-163) | `08c9311` | Was 0.01745: "90" was 89.983° inside the matrix maths. Invisible in play; HUD recipes in [`HUD_ROTATION.md`](HUD_ROTATION.md) cover it |
-| Lost characters restored in `DScript File&Blob.nut` | `4853709` | 6× U+FFFD repaired from `backup/` (a fold-marker banner and one comment). Comments only, no code |
-| Manual: `>` begin,end form written `>>skip,end` (T-214) | `efc0678` (`tools/odt_docgen.py`) | The manual showed `>Path>File>Keyname>>#skip,#end`; a literal `#` reaches `tointeger()` and throws. The ODT now shows `>>skip,end` and says to write plain numbers (`>>3,0`). Open the regenerated `DScript0.81.odt` and search for `skip,end` |
+| Debug prints stripped from Core | `1cb3d71` | Monolog is quiet during normal play. `DCheckString`, the hottest function in the framework, no longer prints unconditionally. `DTrapSetQVar`'s "Setting x to y" now honours `[Script]Debug` instead of writing an on-screen message in the shipped game |
+| Debug prints stripped from SFX / File&Blob / ModdingTools | `a44cdd3` | Same. `DPersistentSaveTrap` no longer writes "Event Data is" to the screen. The stray top-level snippet at the end of `DScript_ModdingTools.nut` (which printed "yes"/"nope" on every compile) is gone |
+| Config layers deduped | `e51b4c0` | `enum eDAutoTxtRepl` is declared once (was twice in the const table); `gDModTable`/`gDTexTable` are built once per load. `kReplyMessage` lives only in `DSConfigFix.nut`. Texture replacement still works |
+| `.gitignore` fixed | `e51b4c0` | `backup/` and `obj/` are ignored (they used backslashes and were not) |
+| Comment corrections | `fc9e2aa` | No code touched. Notably: `DBaseTrapBlockMessage=` never existed — the real parameter is `ExclusiveMessage`; and `DHitScanTrap`'s raycast comment now documents the API-11 integer flags the code actually depends on |
+| `tools/latin1_patch.py`, `tools/dsedit.py`, `tools/check_files.py` | `7b1d1b5`, `cf96e65` | Run `python3 tools/check_files.py --base <ref>` after any `.nut` edit. The two byte-safe editors were removed on 2026-12-24 when Core became UTF-8 (T-93) |
+| `kDegToRad = 0.0174532925` (T-163) | `e9ae424` | Was 0.01745: "90" was 89.983° inside the matrix maths. Invisible in play; HUD recipes in [`HUD_ROTATION.md`](HUD_ROTATION.md) cover it |
+| Lost characters restored in `DScript File&Blob.nut` | `7b1d1b5` | 6× U+FFFD repaired from `backup/` (a fold-marker banner and one comment). Comments only, no code |
+| Manual: `>` begin,end form written `>>skip,end` (T-214) | `f97acde` (`tools/odt_docgen.py`) | The manual showed `>Path>File>Keyname>>#skip,#end`; a literal `#` reaches `tointeger()` and throws. The ODT now shows `>>skip,end` and says to write plain numbers (`>>3,0`). Open the regenerated `DScript0.81.odt` and search for `skip,end` |
 
 ---
 
@@ -1779,7 +1779,7 @@ Verify by inspection / absence of regressions only.
 
 ### 17.1 Head of the branch
 
-The newest change is `e102993` — the T-94 sweep for the remaining multi-character `split()`
+The newest change is `dfdfb55` — the T-94 sweep for the remaining multi-character `split()`
 separator sites: the `{` distance-filter header (section 3.10) and the two `DAutoTxtRepl` CSV
 parsers (section 3.12). `check_files.py` reports a raw bracket-census drift on `DScript Core.nut`
 from that commit; it is comment and string bytes only, and a comment-and-string-aware balance check

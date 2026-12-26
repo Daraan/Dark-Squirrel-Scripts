@@ -1,8 +1,8 @@
 # Lane J — QVar consistency
 
-Branch `lane/qvar-consistency`, from `kepler/explore-current-project-state` @ `3b188aa`.
+Branch `lane/qvar-consistency`, from `kepler/explore-current-project-state` @ `2833f3f`.
 Source: [`review/wave3/core-2026-12-24.md`](../review/wave3/core-2026-12-24.md), T-182, T-183,
-T-184, T-187, T-192, T-200. Code commits `719677f` and `2b4f7c8` (follow-up after review); test file
+T-184, T-187, T-192, T-200. Code commits `c762ed2` and `4b8904e` (follow-up after review); test file
 `tools/dstest/tests/test_qvar_consistency.nut` (33 tests; the first 25 all red before the fix except the four
 that guard unchanged behaviour).
 
@@ -39,7 +39,7 @@ does.
 - Applies to `[auto]` and the scalar types. An explicit `-1`/`-2` used to fork too; it is replaced
   by `kQuestDataUnknown`, as the `[auto]` path already did, and `GetQVar` with `-1`/`-2` reads the
   engine QVar for such a name — otherwise `DTrapSetQVar`'s `VAL` read the empty tier, fell back to
-  `InitValue` and the write lost the old value (`2b4f7c8`). An explicit `0`/`1` is passed to
+  `InitValue` and the write lost the old value (`4b8904e`). An explicit `0`/`1` is passed to
   `Quest.Set` unchanged.
 - **Collision rule:** an explicit table/blob type (`-3`, `-4`, `-5`) on a name that is also an
   engine QVar keeps the old path: the bin table is written, the engine QVar is left alone, and
@@ -78,7 +78,7 @@ only reached when no engine QVar exists.
   ("the index 'self' does not exist"). The new ERROR path calls `DPrint` and returns separately.
   The same pattern exists, untouched, at `DeleteQVar`'s "No QVar name given" — not reproduced.
 
-## Review round (`review-lane-j.md`, fixes `58c780a`)
+## Review round (`review-lane-j.md`, fixes `7a14d75`)
 
 - **F-1 (P2)** `DTrigQVar` with `Type=-1/-2` subscribed only to `DScript.Quest`, but C now sends
   numbers for an engine QVar to the engine, which never notifies `DScript.Quest`. It now always
@@ -105,11 +105,11 @@ only reached when no engine QVar exists.
 
 | Layer | Result |
 |---|---|
-| dstest | 29 files ok (two halves of 14 + 15), `--load-only` ok — rerun after `2b4f7c8` |
+| dstest | 29 files ok (two halves of 14 + 15), `--load-only` ok — rerun after `4b8904e` |
 | sqtest | ALL TESTS PASSED |
 | Python | `python -m unittest discover -s tests -t .` OK |
 | check_files | all ok vs `HEAD` |
-| After the review round + merge of `dacf678` (`168eb92`) | dstest 30/30 files ok (15 + 15), `--load-only` ok, sqtest ok, Python OK, check_files ok vs `dacf678` |
+| After the review round + merge of `0b0ae10` (`ef4eb00`) | dstest 30/30 files ok (15 + 15), `--load-only` ok, sqtest ok, Python OK, check_files ok vs `0b0ae10` |
 | DromEd | **not run** — recipes in `CHANGES_AND_VERIFICATION.md` §12.9 |
 
 Open engine questions: whether `Quest.Set` keeps an existing QVar's mission/campaign kind when

@@ -114,7 +114,7 @@ DTest("T-188: [|set|] reference slots do not accumulate", function () {
 	foreach (k, v in ::DScript._tempstore) AssertFalse(::startswith(k, "_Ref"), "left behind: " + k)
 })
 
-// ---- review of 28783ae (F-G1 .. F-G4)
+// ---- review of b1e8e5f (F-G1 .. F-G4)
 
 DTest("F-G2: a non-opening _ next to a parenthesis is a wrapper: (_5_), _(_NEW_) > 3", function () {
 	local s = Rig().s

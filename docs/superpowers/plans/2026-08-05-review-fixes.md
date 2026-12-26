@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Apply every confirmed-bug fix from `docs/review/wave1` + `docs/review/wave2` (141 confirmed findings; ~120 have mechanical fixes) to the DScript V2 sources, on branch `worktree-review-fixes` based on cleanup-alpha HEAD (40a9e0a).
+**Goal:** Apply every confirmed-bug fix from `docs/review/wave1` + `docs/review/wave2` (141 confirmed findings; ~120 have mechanical fixes) to the DScript V2 sources, on branch `worktree-review-fixes` based on cleanup-alpha HEAD (eba05da).
 
 **Architecture:** No code restructuring — surgical point fixes only, one commit per task group, guided by the byte-exact `**Anchor:**` fragments in the review files. Debug-print/dead-code removal is explicitly OUT of scope (owned by another agent on another branch).
 

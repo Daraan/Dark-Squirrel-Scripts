@@ -1,6 +1,6 @@
 # Review — lane B, `lane/core-followups`
 
-**Reviewed:** `b00c449..fcf4af1` (8 commits; HEAD `fcf4af1` at start and end).
+**Reviewed:** `bfad74f..e1ac038` (8 commits; HEAD `e1ac038` at start and end).
 **Read-only:** all mutation runs used a copy under the WSL home directory. `git status` in the lane worktree is clean.
 
 ## Verdict: **merge**
@@ -13,14 +13,14 @@ dstest only (stock Squirrel 3.2, mock engine). sqtest and the Python tests were 
 
 | Check | Result |
 |---|---|
-| Full dstest suite at `fcf4af1` | 16 files, 16 ok |
-| Lane tests against the `b00c449` Core | `test_setqvar_blob` 2 of 2 fail; `test_hud_rotation` 2 fail (grid round trip, T-163 quarter turn); `test_dscript_fileop` 3 fail (`#offset` warning, path cache, vanished file); `test_dscript_dprint` 11 pass |
+| Full dstest suite at `e1ac038` | 16 files, 16 ok |
+| Lane tests against the `bfad74f` Core | `test_setqvar_blob` 2 of 2 fail; `test_hud_rotation` 2 fail (grid round trip, T-163 quarter turn); `test_dscript_fileop` 3 fail (`#offset` warning, path cache, vanished file); `test_dscript_dprint` 11 pass |
 | HEAD without the T-124 `break` | both T-124 tests fail |
 | HEAD with `kDegToRad = 0.01745` | the same 2 HUD tests fail |
 | HEAD without the `ofile` guard | "vanished file" test fails |
 | HEAD without the `#offset` warning | "`#offset` … warns" test fails |
 | HEAD with the `DPrint` memo switched off | `test_dscript_dprint` still 11 of 11 (see F-2) |
-| Debug output, `b00c449` vs HEAD | identical, 20 lines (see below) |
+| Debug output, `bfad74f` vs HEAD | identical, 20 lines (see below) |
 | Trial merge with lane A (`git merge-tree`) | `DScript Core.nut` merges cleanly; one conflict, in `docs/KNOWN_ISSUES.md` |
 
 So every fix has a test that fails without it, except the memo, which has characterization tests only. The fourth new file-operator test ("a missing file is not cached") passes on the old code too, as expected: the old code never cached.
@@ -31,7 +31,7 @@ So every fix has a test that fails without it, except the memo, which has charac
 
 **Correct across the cases you listed.**
 
-- **Copies.** The key is `_script`, so `X`, `X2`, `X3` each get their own entry. Scenario with base `Debug=1`, copy 2 off, copy 3 `Debug=5`: output identical to `b00c449`.
+- **Copies.** The key is `_script`, so `X`, `X2`, `X3` each get their own entry. Scenario with base `Debug=1`, copy 2 off, copy 3 `Debug=5`: output identical to `bfad74f`.
 - **DTrigger T mode.** `_script` is `<Script>T` while the T side runs, so the key and the `<Script>TDebug` lookup are the ones the old code used. Checked with `TDebug=1` plus `TDelay`, and with plain `Debug=1`.
 - **Save/load.** The memo is an instance member with a `null` default, created on first use. Instances are rebuilt on load, so it starts empty. Probe: flag correct after `World.Reload()`, and a changed Design Note is picked up after a reload.
 - **Two instances do not share it.** Probe: one on, one off.
@@ -74,7 +74,7 @@ Correct as described. See F-1 and F-5 for the warning.
 
 ### F-3 — P3 — a `Debug` key written into `userparams()` at run time is no longer seen
 - **Where:** `DScript Core.nut:1600-1606`.
-- **What:** probe: `inst.userparams()["DRelayTrapDebug"] <- 1` after the first `DPrint` turned debug on at `b00c449` and does nothing at HEAD.
+- **What:** probe: `inst.userparams()["DRelayTrapDebug"] <- 1` after the first `DPrint` turned debug on at `bfad74f` and does nothing at HEAD.
 - **Effect:** no code in the repo does this after the first lookup (the lane checked DHub and DDirector; I agree). It does remove a handy trick when driving DromEd through the MCP bridge.
 - **Fix:** none needed. One line in the lane report or `CLAUDE.md`: reset with `inst._dDebugFlags = null`.
 

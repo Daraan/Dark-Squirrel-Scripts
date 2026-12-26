@@ -1,6 +1,6 @@
 # Lane A — `_script` restore family (`lane/copies-script`)
 
-Branch `lane/copies-script`, based on `b00c449`. Round 1 fixes T-122 (P1), T-121 and T-102 at the
+Branch `lane/copies-script`, based on `bfad74f`. Round 1 fixes T-122 (P1), T-121 and T-102 at the
 root, sharpens T-91 and T-112 and logs T-130..T-133. Round 2 (follow-up) fixes T-131 and T-133,
 removes the dead code of T-130, half-fixes T-112 and logs T-134. Round 3 fixes T-134. Tracked docs
 are updated directly (`OPEN_TASKS.md`, `KNOWN_ISSUES.md`, `CHANGES_AND_VERIFICATION.md`
@@ -11,11 +11,11 @@ are updated directly (`OPEN_TASKS.md`, `KNOWN_ISSUES.md`, `CHANGES_AND_VERIFICAT
 
 | Commit | What |
 |---|---|
-| `010a7a1` | Code + tests: `RepeatForCopies` restores `_script` after the callee returns; `DHub.OnMessage` restores before returning; `test_copies_stale_script.nut` moved to `tests/` and extended |
-| `40af989`, `a1105c8` | Docs, T-131 failing test in `known_bugs/`, this report |
-| `d1145a1` | Round 2 code + tests: DTrigger T handlers serve copies (T-131), `DeRegisterAll` sweeps by instance (T-133), `DTrigger.RepeatForCopies` removed (T-130); T-134 pinned in `known_bugs/` |
-| `7761516`, `943ee18`, `f952254` | Round 2 docs; extra coverage (copy TFalloff, mid-frame slot, other objects), `Copies=0` clamp in `DTrigger.OnBeginScript` |
-| `5121bb5` | Round 3 code + tests: DTrigger T-side Count/Capacitor slots (T-134) |
+| `403fdda` | Code + tests: `RepeatForCopies` restores `_script` after the callee returns; `DHub.OnMessage` restores before returning; `test_copies_stale_script.nut` moved to `tests/` and extended |
+| `fbf4613`, `89efde7` | Docs, T-131 failing test in `known_bugs/`, this report |
+| `2ec9e0a` | Round 2 code + tests: DTrigger T handlers serve copies (T-131), `DeRegisterAll` sweeps by instance (T-133), `DTrigger.RepeatForCopies` removed (T-130); T-134 pinned in `known_bugs/` |
+| `af861cb`, `2cfa4a1`, `19a5ab5` | Round 2 docs; extra coverage (copy TFalloff, mid-frame slot, other objects), `Copies=0` clamp in `DTrigger.OnBeginScript` |
+| `41fbe35` | Round 3 code + tests: DTrigger T-side Count/Capacitor slots (T-134) |
 | next commit | Round 3 docs, line references refreshed |
 
 ## What changed and why
@@ -54,7 +54,7 @@ practice, so `RepeatForCopies` returns before touching `_script`). dstest confir
   one-liner; adding the re-register is the behaviour change that wants DromEd.
 - `DPrint`, `SetQVar`, the `>` branch of `DCheckString`: lane B's area, untouched.
 
-## Round 2 — T-131, T-133, T-130 (`d1145a1`)
+## Round 2 — T-131, T-133, T-130 (`2ec9e0a`)
 
 **T-131, `DTrigger` (`DScript Core.nut:2266-2356` at HEAD).** DTrigger's T handlers matched only the base
 name, and the copy pass of `DBaseTrap.OnTimer` / `OnBeginScript` re-enters the DBaseTrap function
@@ -93,7 +93,7 @@ until T-134 is fixed, and §5.4's falloff check is marked blocked. Pinned:
 **Not done:** T-132. It does not fall out of these fixes, and both sites (`DPersistentSave.OnSim`,
 `DTweqDevice` constructor) need their own rig. The row stands.
 
-## Round 3 — T-134 (`5121bb5`)
+## Round 3 — T-134 (`41fbe35`)
 
 DTrigger's `TCount`, `TCapacitor`, `TOnCapacitor` and `TOffCapacitor` were ignored, for the base
 and copies alike. `DCheckParameters` only applies a Count/Capacitor gate when its data slot exists,
@@ -119,18 +119,18 @@ either, and the §5.4 falloff check could not pass.
 The T-131 copy-`TCapacitorFalloff` test no longer seeds the slot by hand: it now runs end to end.
 §5.4's falloff check is unblocked and §12.6 has the recipe.
 
-## Round 4 — review follow-ups (Fable, `d5bc74b`, verdict merge)
+## Round 4 — review follow-ups (Fable, `96e04cd`, verdict merge)
 
-- **F-1 (P2, T-91) `b3a0007`** — a throw inside `DTrigger.TriggerMessages` left `_script` on
+- **F-1 (P2, T-91) `c2a6b34`** — a throw inside `DTrigger.TriggerMessages` left `_script` on
   `<Script>T` and `_TModus` set for good (failing case: `TCondition=_nothere.foo`). After that
   `GetClassName()` returned the T name, so `RepeatForCopies` never restored `_script` and the script
   read `<Script>TOn` as its On list. `TriggerMessages` now restores its entry name and `_TModus` and
   rethrows; `OnTimer`'s TDelayed/TFalloff branches restore the class name. Not a regression of this
-  lane (present at `b00c449`). The round-1 note that declined try/catch "without a failing case"
+  lane (present at `bfad74f`). The round-1 note that declined try/catch "without a failing case"
   is superseded: this is one.
-- **F-3 `4d27977`** — `TOwner` matched `X2x` as copy 2 (`"2x".tointeger()` is 2). It now checks the
+- **F-3 `69ee6bf`** — `TOwner` matched `X2x` as copy 2 (`"2x".tointeger()` is 2). It now checks the
   remainder with `DScript._IntExp` first. No script produced such names; tightened anyway.
-- **F-4 `c38384e`** — `DDirector.OnBeginScript` (`DScript SFX.nut:1764`) called
+- **F-4 `ad6d364`** — `DDirector.OnBeginScript` (`DScript SFX.nut:1764`) called
   `::DBaseTrap.RepeatForCopies.call(this, …)` with a stale "don't call DTrigger repeat" comment;
   plain `RepeatForCopies(::callee())` now, same function since T-130.
 - **F-2 (docs)** — T-134 is a behaviour change for existing missions: `TCount`/`TCapacitor`/
@@ -144,7 +144,7 @@ restored and guards against a double slice) and 2 new tests in `test_trigger_cop
 `acall` reaches the VM error handler even when caught, and its banner fails the runner, so
 `test_trigger_throw.nut` installs a quiet handler while a throw is expected.
 
-Runs on `cc1065e` (WSL Ubuntu-24.04): dstest `files: 18 run, 18 ok, 0 failed`; sqtest
+Runs on `bde47dc` (WSL Ubuntu-24.04): dstest `files: 18 run, 18 ok, 0 failed`; sqtest
 `ALL TESTS PASSED`; Python `OK`; `check_files.py` all ok. Core line references in this report and
 the lane's `OPEN_TASKS.md` rows refreshed to HEAD. Other T-91 throw sites stay open (see the row).
 
@@ -178,7 +178,7 @@ the lane's `OPEN_TASKS.md` rows refreshed to HEAD. Other T-91 throw sites stay o
 - `DHub` T-102: `_script == "DHub"` after `OnMessage` and after a delayed entry's `OnTimer`.
 
 Round 2: `tools/dstest/tests/test_trigger_copy_timer.nut`, 13 tests. Run against the
-pre-round-2 Core (`40af989`), 9 fail. The 4 that pass are the two controls, "no registration at all"
+pre-round-2 Core (`fbf4613`), 9 fail. The 4 that pass are the two controls, "no registration at all"
 and "other objects untouched":
 
 - T-131: copy `TDelay`; copy `TDelay` + `TRepeat=2`; copy `TCapacitorFalloff` (slot seeded by hand
@@ -196,10 +196,10 @@ Runs on the final round-2 commit (WSL Ubuntu-24.04): dstest `files: 16 run, 16 o
 Round 3: `tools/dstest/tests/test_trigger_tcounters.nut` (moved from `known_bugs/`), 7 tests, all
 fail on the old code: base `TCapacitor`, `TCount`, `TCapacitorFalloff`; copy `TCapacitor` +
 `TCount`; copy `TCapacitorFalloff`; `ResetCount` for base and copy T counters; a used-up `TCount`
-across a game-mode reload. Runs on `5121bb5`: dstest `files: 17 run, 17 ok, 0 failed`; sqtest
+across a game-mode reload. Runs on `41fbe35`: dstest `files: 17 run, 17 ok, 0 failed`; sqtest
 `ALL TESTS PASSED`; Python `OK`; `check_files.py --base HEAD~1` all ok.
 
-Round 1 runs on `010a7a1`:
+Round 1 runs on `403fdda`:
 
 - dstest: `files: 15 run, 15 ok, 0 failed`
 - sqtest: `ALL TESTS PASSED`

@@ -2,13 +2,13 @@
 // Run: bash tools/dstest/run_tests.sh bench_hud.nut      (numbers: docs/HUD_ROTATION.md)
 //
 // Calls GetRotation() N times per scenario on a live instance, camera at a fixed
-// multi-axis facing. "866bf63 nested" re-creates the previous matrix code (nested
+// multi-axis facing. "37d551d nested" re-creates the previous matrix code (nested
 // arrays, offset matrix rebuilt every frame) as the baseline the exact mode replaces.
 // sq timing is a proxy for squirrel.osm: compare ratios only.
 
 local N = 20000
 
-local function A2M(a) {                 // 866bf63 AnglesToMatrix, nested
+local function A2M(a) {                 // 37d551d AnglesToMatrix, nested
 	local sx = sin(a.x * kDegToRad), cx = cos(a.x * kDegToRad)
 	local sy = sin(a.y * kDegToRad), cy = cos(a.y * kDegToRad)
 	local sz = sin(a.z * kDegToRad), cz = cos(a.z * kDegToRad)
@@ -62,7 +62,7 @@ DTest("bench_hud", function () {
 			rows.append([cls + " exact" + tag, Time(@() e.GetRotation())])
 			local cancel = function (v) { return vector(0, 0, v.z) }
 			if (cls == "DHudCompass") cancel = function (v) { return vector(v.x, 0, v.z) }
-			rows.append([cls + " 866bf63 nested" + tag, Time(function () {
+			rows.append([cls + " 37d551d nested" + tag, Time(function () {
 				local m = MMT(A2M(cancel(Camera.GetFacing())), A2M(old.rot_offset))
 				if (old.SpinBase) {
 					m = MM(m, A2M(old.SpinBase * old.spin))
