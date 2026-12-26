@@ -1848,9 +1848,11 @@ with a `ControlDevice` link to a door; trap `A` with `DAddScript`, Design Note
 3. `msg` `TurnOn` to `A` again, then `check_scripts`: no duplicate `DRelayTrap` on `T`.
 4. `msg` `TurnOff` to `A`: the link is gone; `msg` `TurnOn` to `T` no longer opens the door (does
    removing the link end the script instance? report).
-5. Put `ForeignScript` in `T`'s slot 4 beforehand: steps 1–4 leave it alone.
+5. Put `ForeignScript` in `T`'s slot 4 beforehand: steps 1–4 leave it alone, also a TurnOff with no
+   link present. If `T`'s archetype already lists `DRelayTrap` in a slot, no link is added.
 6. `DImUndercover` with mode 8 on an AI whose slot 4 holds a foreign script: it gets a
-   `DNotSuspAI2` `Script` link instead of the `M-DUndercover8` metaproperty.
+   `DNotSuspAI` `Script` link instead of the `M-DUndercover8` metaproperty (with another `DNotSuspAI*`
+   level in slot 4 it keeps the metaproperty).
 - **Switch off / 1.27:** the old behaviour — `Script 3` written and cleared (§9.4).
 - If step 2 holds, propose flipping the default to `true`.
 
@@ -1859,12 +1861,14 @@ with a `ControlDevice` link to a door; trap `A` with `DAddScript`, Design Note
 (function(){ local s = ::string(); local r = ::Version.GetModPath(s, 0); return r + " '" + s + "'" })()
 (function(){ local s = ::string(); local r = ::Version.GetModPath(s, -1); return r + " '" + s + "'" })()
 ```
-Record both (index 0 path; the `-1` join format; return value 0/1). Then, with a mod path configured:
-1. `strings/ndmod.txt` (`Key "mod"`) **only** in the mod dir: `>strings/>ndmod.txt>Key` → `mod` on
-   1.29 (absent on 1.27 *unless* `FindFileInPath("install_path")` already searches mod paths — report
-   which: that decides whether T-230 is needed at all).
-2. `strings/ndfm.txt` only in the **FM** dir (FM run via the FM selector): does `>` find it on 1.27
-   and on 1.29? (Not changed here; answers T-72.)
+Record both (index 0 path; the `-1` join format; return value 0/1). Then, with a mod path configured.
+For a non-`.str` file `>` ignores the path field and looks the name up relative to each search root,
+so put the files at the **root** of the directory named and use an empty path field:
+1. `ndmod.txt` (`Key "mod"`) **only** in the mod dir: `>>ndmod.txt>Key` → `mod` on 1.29 (absent on
+   1.27 *unless* `FindFileInPath("install_path")` already searches mod paths — report which: that
+   decides whether T-230 is needed at all).
+2. `ndfm.txt` only in the **FM** dir (FM run via the FM selector): does `>>ndfm.txt>Key` find it on
+   1.27 and on 1.29? (Not changed here; answers T-72.)
 3. A file in both the game dir and a mod dir: the game dir copy wins on both versions (unchanged).
 
 **6. `DDirector` movement lock (T-233), `kDDirectorLockMovement = true`.** A working camera ride (§10.1).
@@ -1874,13 +1878,14 @@ Record both (index 0 path; the `-1` join format; return value 0/1). Then, with a
    `HIDE_UI_ELEMENTS` + `Contains` hack still runs). After the ride: walking works again.
 3. Save mid-ride, load: still locked; ride end unlocks. Also end the mission mid-ride (`goto_mission`
    or quit to menu): the next mission is not locked.
-4. `DDirectorFreelook=1` and `DDirectorAllowCancel=2`: never locked.
+4. `DDirectorFreelook=1` and `DDirectorAllowCancel=2`: never locked, and the ride's end releases no
+   lock it did not set (data key `MoveLocked` on the DDirector object).
 5. If `LockMovement` locks the *camera* (view) instead of the player, report it — the switch stays off.
 
 **7. Ride saved while running (T-240), any version.** Default ride (no `DDirectorFixedTime` key),
 save mid-ride, load.
 - **New:** the ride continues and ends normally, no error. With `DDirectorFixedTime=0` it also
-  continues (per-frame updates re-registered).
+  continues (per-frame updates re-registered; not for a Freelook ride, which has none).
 - **Old:** "indexing null with string" from `DDirector.OnBeginScript` at the load when no other
   per-frame script ran; a `FixedTime=0` ride froze.
 

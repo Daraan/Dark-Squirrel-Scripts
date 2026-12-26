@@ -368,8 +368,19 @@ NOTE:
 		return 0
 	}
 
+	function HasScriptInSlots(obj, name){							// slots 0-3 of the object or (inherited) of its archetype
+		name = name.tolower()										// engine script names are case-insensitive
+		foreach (o in [obj, ::Object.Archetype(obj)])
+			for (local i = 0; i < 4; i++){
+				local s = ::Property.Get(o, "Scripts", "Script " + i)
+				if (typeof s == "string" && s.tolower() == name)
+					return true
+			}
+		return false
+	}
+
 	function AddScriptLink(obj, name){								// the object needs a Scripts property, or the link is ignored
-		if (!FindScriptLink(obj, name))								// a second link would start a second instance
+		if (!FindScriptLink(obj, name) && !HasScriptInSlots(obj, name))	// a second link or slot entry would start a second instance
 			::LinkTools.LinkSetData(::Link.Create("Script", obj, obj), "", name)
 	}
 
@@ -413,7 +424,9 @@ NOTE:
 				if (l){
 					::Link.Destroy(l)
 					continue
-				}														// none: added to the slot before the switch, e.g. by an older save
+				}
+				if (::Property.Get(t, "Scripts", "Script 3") != script)	// none: clear the slot only if it holds this script (an older save) -
+					continue											// link mode exists to leave other scripts' slot 4 alone
 			}
 			#DEBUG WARNING
 			if (::Property.Get(t,"Scripts","Script 3") != DGetParam( _script+"Script",false,DN))
@@ -689,7 +702,7 @@ DefOn="FrobInvEnd"			//Default using the object with the script in your inventor
 						{
 							Property.Set(t,"Scripts","Script 3","DNotSuspAI"+maxAlert)
 						}
-						else if (::DAddScript.UseScriptLink())			// T-228: slot taken - a Script link needs no free slot
+						else if (!(typeof i == "string" && ::startswith(i, "DNotSuspAI")) && ::DAddScript.UseScriptLink())	// T-228: slot taken by a foreign script - a Script link needs no free slot. Not beside another DNotSuspAI level.
 							::DAddScript.AddScriptLink(t, "DNotSuspAI"+maxAlert)
 						else
 						{
