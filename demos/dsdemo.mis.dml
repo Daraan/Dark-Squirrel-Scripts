@@ -1,0 +1,104 @@
+DML1
+// DScript demo: button -> DRelayTrap -> DHudObject. Applied to dsdemo.mis at game load.
+// See demos/README.md for the room this expects and how to apply or bake it.
+// NOT YET RUN IN DROMED OR THE GAME. Lines marked VERIFY are guesses.
+
+// Load squirrel.osm for this mission (real FM DMLs do this; the room .mis needs no script_load).
+#script "squirrel"
+
+// 1. DScript's handler marker. DScript only auto-creates it in the editor
+//    (DScript Core.nut, DBasics.constructor); a DML-only mission must supply it.
+//    Mirrors that code: a Marker named DScriptHandler running DScriptHandler.
+Create "Marker" "DScriptHandler"
+{
+	+ObjProp "Position"
+	{
+		"Location" 4, 4, 4
+		"Heading" 0
+		"Pitch" 0
+		"Bank" 0
+	}
+	+ObjProp "Scripts"
+	{
+		"Script 0" DScriptHandler
+		"Don't Inherit" false
+	}
+}
+
+// 2. The button the player frobs. DStdButton replaces the stock StdButton,
+//    so inheritance is switched off or both would send TurnOn.
+//    VERIFY: archetype name "Button" in your dark.gam (Object Hierarchy window).
+//    VERIFY: facing - rotate it in DromEd if it points into the wall.
+Create "Button" "DemoButton"
+{
+	+ObjProp "Position"
+	{
+		"Location" 15.5, 0, -2
+		"Heading" 0
+		"Pitch" 0
+		"Bank" 0
+	}
+	+ObjProp "Scripts"
+	{
+		"Script 0" DStdButton
+		"Don't Inherit" true
+	}
+	+ObjProp "DesignNote"
+	{
+		"" DStdButtonDebug=1
+	}
+}
+
+// 3. Relay: waits 1 second, then sends TurnOn to its ControlDevice targets.
+//    Debug=1 prints the numbered stages (CLAUDE.md "Message flow") to the monolog.
+Create "Marker" "DemoRelay"
+{
+	+ObjProp "Position"
+	{
+		"Location" 0, 0, 4
+		"Heading" 0
+		"Pitch" 0
+		"Bank" 0
+	}
+	+ObjProp "Scripts"
+	{
+		"Script 0" DRelayTrap
+		"Don't Inherit" false
+	}
+	+ObjProp "DesignNote"
+	{
+		"" DRelayTrapDelay=1; DRelayTrapDebug=1
+	}
+}
+
+// 4. HUD: on TurnOn shows a small copy of DemoButton in front of the camera;
+//    the next TurnOn removes it (DHudObject.DoOn toggles).
+//    DHudObject defaults to FrobInvEnd + the selected inventory item, hence On= and the object name.
+//    VERIFY: that an object NAME (not id) is accepted for DHudObject=.
+Create "Marker" "DemoHud"
+{
+	+ObjProp "Position"
+	{
+		"Location" 0, 4, 4
+		"Heading" 0
+		"Pitch" 0
+		"Bank" 0
+	}
+	+ObjProp "Scripts"
+	{
+		"Script 0" DHudObject
+		"Don't Inherit" false
+	}
+	+ObjProp "DesignNote"
+	{
+		"" DHudObjectOn=TurnOn; DHudObject=DemoButton
+	}
+}
+
+// 5. Wiring.
++Link "DemoButton" "DemoRelay" "ControlDevice"
+{
+}
++Link "DemoRelay" "DemoHud" "ControlDevice"
+{
+}
