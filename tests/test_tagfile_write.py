@@ -60,10 +60,14 @@ class TestTagFileWrite(unittest.TestCase):
         self.assertEqual(tw.TagFile(out).to_bytes(), out)
 
     def test_box_keeps_template_chunks(self):
+        brhead = bytearray(124)
+        struct.pack_into("<i", brhead, 104, 41)   # brush_pos of a 42-brush mission
         tpl = tagfile({"FILE_TYPE": struct.pack("<I", 0x31900), "BRLIST": brush(9, 0, [2] * 6),
-                       "TILIST": tw.pack_tilist(6), "TXLIST": tw.pack_txlist(["null"]), "OTHER": b"keep"})
+                       "TILIST": tw.pack_tilist(6), "TXLIST": tw.pack_txlist(["null"]), "OTHER": b"keep",
+                       "BRHEAD": bytes(brhead)})
         ch = mis_info.chunks(tw.box(tpl, (8, 8, 8), (1, 2, 3)))
         self.assertEqual(ch["OTHER"], b"keep")
+        self.assertEqual(struct.unpack_from("<i", ch["BRHEAD"], 104)[0], 0)
         b, = mis_info.brushes(ch["BRLIST"])
         self.assertEqual((b["pos"], b["group"]), ((1.0, 2.0, 3.0), 0))
 

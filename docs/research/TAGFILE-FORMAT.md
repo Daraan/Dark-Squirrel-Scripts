@@ -15,7 +15,8 @@ box-room writer). Nothing here has run in DromEd yet.
 | **D** | NewDark documentation (`modders_notes.txt`, `release_notes.txt`, `new_commands.txt`) |
 | **U** | Unverified or inferred |
 
-Nothing in this document is `[leak-derived]`: no leaked-source fact was needed.
+There is one `[leak-derived]` fact (§4, the `save_group` argument). It is not needed for any
+deliverable.
 
 **Samples** (read locally, never committed):
 
@@ -41,8 +42,8 @@ KCTools and kc-specs forbid LLM-written contributions. We read them and never po
 
 | Route | Verdict | Evidence |
 |---|---|---|
-| **1. Generated `.vbr` + `load_group_ex`** | **Feasible; most promising.** Prototype written. | A `.vbr` is an ordinary tag file. Its brush records are fully decoded, and our encoder reproduces DromEd's own cube records byte for byte **V**. NewDark's `load_group_ex` restores textures from the group's `TXLIST` **D**. Open: which chunks DromEd *requires* in a `.vbr` (every real one has 493). |
-| **2. Brush-only `.mis` (no worldrep) + `portalize`** | **Feasible; template-based.** | DromEd itself saves unportalized missions: newbridge `city_blockout.mis` and `neato.mis` have `BRLIST` but no `WREXT` **V**. The prototype replaces `BRLIST`/`TILIST`/`TXLIST` in such a file. A from-scratch `.mis` is *not* recommended: 55 mission chunks with mostly undocumented content. |
+| **1. Generated `.vbr` + `load_group_ex`** | **Plausible offline, not run in DromEd; most promising.** Prototype written. | A `.vbr` is an ordinary tag file. Its brush records are fully decoded, and our encoder reproduces DromEd's own cube records byte for byte **V**. NewDark's `load_group_ex` restores textures from the group's `TXLIST` **D**. Open: which chunks DromEd *requires* in a `.vbr` (every real one has 493). **All four `.vbr` samples are Thief Gold (newbridge).** The from-scratch writer's chunk versions and `FAMILY` slots come from them, so test the T2-template variant first. |
+| **2. Brush-only `.mis` (no worldrep) + `portalize`** | **Plausible offline, not run in DromEd; template-based.** | DromEd itself saves unportalized missions: newbridge `city_blockout.mis` and `neato.mis` have `BRLIST` but no `WREXT` **V**. The prototype replaces `BRLIST`/`TILIST`/`TXLIST` in such a file. A from-scratch `.mis` is *not* recommended: 55 mission chunks with mostly undocumented content. |
 | **3. Patching a built `.mis`** | **Feasible for properties and names; geometry needs DromEd.** | The container round trip is byte-exact on all 8 samples **V**. Editing one `P$SymName` record changes only that chunk **V**. Any brush edit leaves `WREXT`/`ROOM_DB`/`AIPATH` stale until DromEd rebuilds them. Adding objects offline is possible in principle but fragile (§7). Keep objects in DML. |
 
 What DromEd must still do in every route: `portalize`, then lighting, rooms and AI paths
@@ -75,7 +76,9 @@ All little-endian.
 **Layout as DromEd writes it** **V**:
 - Chunks follow the header back to back from 0x110, with no gaps and no alignment.
 - **The TOC order is not the file order.** It is a stable but unexplained order, probably a hash table **U**.
-- In every sample, **13 TOC/header names carry garbage after the NUL**. Examples: `L$arSrc\0\x05\0\0\0`, `LD$Route\0\xcat\0`. It is the same 13 names in each file (uninitialised memory **U**).
+- In every sample, **13 TOC/header names carry garbage after the NUL**. Examples: `L$arSrc\0\x05\0\0\0`, `LD$Route\0\xcat\0`.
+  - It is the same 13 names in every file (`L$`/`LD$` of `arSrc`, `Lock`, `Owns`, `Route`, `TPath`, plus `LD$AIDoor`, `LD$Corpse`, `LD$Weapon`) **V**.
+  - The garbage bytes themselves differ from file to file (uninitialised memory **U**).
 - A byte-exact writer must keep the raw 12-byte names, the TOC order and the file order.
 
 **Round trip** **V**: `python tools/tagfile_write.py roundtrip FILE` parses the file and re-serialises it:
@@ -174,23 +177,26 @@ Optional chunks:
 
 - No count. Records `{i32 obj_id; u32 len; u8 data[len]}` run to the end of the chunk **V S**.
 - `P$` names are cut to 11 characters plus NUL (`P$AI_NCDmRs`) **V**.
-- **The `minor` version is per property, not a size.** Examples **V**:
-  - `P$SymName` 2.17
-  - `P$DonorType` 2.4
-  - `P$Position` 2.65558 = 0x10016
-  - `P$Scripts` 2.65668
-  - `P$PhysType` 2.66538
-  - The same values are built into ODE (`ObjectService.cpp`) **S**.
-- KCTools changes the `P$RotDoor`/`P$TransDoor` layout when `minor` ≥ 66538/66539 **S**. So `minor` is a format version, and the high word appears to be a flag **U**.
+- **The `minor` version is per property.** Its low 16 bits are the fixed record size:
+  - `minor & 0xFFFF` equals every record's `len` in **198 non-empty `P$` chunks** across the samples **V**.
+  - Examples: `P$DonorType` 2.4, `P$Position` 2.65558 = 0x10016 (22 bytes), `P$Scripts` 2.65668 = 0x10084 (132 bytes).
+  - Exceptions **V**:
+    - **17 = variable-length counted string**: `P$SymName`, `P$Book`, `P$BookArt`, `P$BloodType`, `P$ParticleT`, `P$TerrRep*`, `P$OTxtRepr0`, `P$AI_MotTag`, `P$AI_StandT`.
+    - 0x10011 (`P$GameName`, `P$GameDesc`, `P$InvCycleO`): variable length too.
+    - **≥ 1000 = an explicit layout version** (physics, doors, particles): `P$PhysType` 0x103EA, `P$PhysAttr` 0x203E9, `P$RotDoor` 0x103EA, `P$ParticleG` 1008, ….
+  - KCTools switches the `P$RotDoor`/`P$TransDoor` layout on `minor` ≥ 66538/66539 **S**. ODE has the same built-in values (`ObjectService.cpp`) **S**.
+  - The high word looks like a flag **U**.
 - **`P$Position`**, 22 bytes **V S**:
   - `f32 x, y, z`
   - `u32 cell hint`: −1 in `neato.mis`; KCTools writes 0
   - `u16 bank, pitch, heading`, where 0x10000 = 360°
-- **String properties are counted strings** **V**:
+- **String properties are counted strings** (`P$SymName`, `P$Book` **V**):
   - Layout: `u32 n; char text[n]`. `n` includes the NUL, so `len = 4 + n`.
-  - Example: `P$SymName` of obj 1 in `neato.mis` = `0D 00 00 00 "Default Room\0"`.
+  - Example: `P$SymName` of obj 1 in `neato.mis` = `0D 00 00 00 "Default Room\0"`; `P$Book` of obj 98 in the Startpack = `0E 00 00 00 "lcscroll2.str\0"`.
   - The bytes are CP1252.
+  - `P$DesignNot` (Design Notes, version 2.17) is the same by its version number. No sample has one, so this is **U**.
   - ODE's string writer gets this wrong (S2M comparison) **S**. Do not copy it.
+- **`P$Scripts`**, 132 bytes **V**: `char script[4][32]; u32 dont_inherit`. Example: Startpack obj 43 = `VictoryCheck`.
 - **Fixed-size labels** (e.g. `P$ModelName`, 16-byte label) are NUL-padded char arrays **S** (S2M `t2.proplist`).
 - **`P$DonorType`** (int) exists on concrete obj 1 in `neato.mis` with value 0 **V**. Its meaning is not established **U**.
 
@@ -218,7 +224,7 @@ Optional chunks:
 
 **Archetype of a concrete object** **V S**:
 - It is the `L$MetaProp` link `src = obj → dst = archetype` whose `LD$MetaProp` priority (`i32`) is **0**.
-- Metaproperties use priorities ≥ 1024 (`maus_test.gam`: 1024, 1032, 1040) **V**.
+- Metaproperties use non-zero priorities (`maus_test.gam`: mostly 1024, 1032, 1040, and one 1) **V**.
 - Checked on the Startpack: obj 43 → `Marker`, obj 29 → `Base Room` **V**.
 - `mis_info.py` prints this per object.
 
@@ -252,7 +258,7 @@ Optional chunks:
 | 10 | i8 | media | Room −5, flow −4, object −3, area −2, light −1. 0 solid, 1 air, 2 water, 3 flood, 4 evaporate, 5 solid→water, 6 solid→air, 7 air→solid, 8 water→solid, 9 blockable **S**, values seen **V** |
 | 11 | i8 | flags | 0 in all samples **V** |
 | 12 | 3×f32 | pos | Brush centre |
-| 24 | 3×f32 | size | **Half size** (centre to face). Two Startpack brushes stack exactly only with this reading **V**; S2M says the same **S**. Light brushes: brightness, hue, saturation **S** |
+| 24 | 3×f32 | size | **Half size** (centre to face). Startpack: air brush 21 (z −5, half 8) has its floor at −13; solid brush 23 (z −11.5, half 1.5) spans −13..−10; brush 24 (z −9, half 1) starts at −10. They meet only with this reading **V**. S2M agrees **S**. Light brushes: brightness, hue, saturation **S** |
 | 36 | 3×u16 | angle | 0x10000 = 360° **S** |
 | 42 | i16 | cur_face | −1 in DromEd's cubes **V** |
 | 44 | f32+… | grid | 23 bytes: `f32 line_spacing` (4.0 in the cubes **V**), `vec3 phase`, `3×u16 orientation`, `bool enabled` **S**. Garbage-looking bytes in some brushes **V** |
@@ -261,13 +267,14 @@ Optional chunks:
 | 72 | 4 bytes | room EAX + 3 unknown | KCTools keeps them raw **S** |
 | 76 | 10×n | faces | `{i16 tx; u16 rot; i16 scale; u16 x; u16 y}`. Scale is 16 almost everywhere (17 in `neato.mis`) **V** |
 
-**Encoder check** **V**: `pack_brush()` re-encodes every axis-aligned, uniform-texture air cube in the samples (Startpack brush 36, newbridge `city_blockout` brush 1) **byte for byte**. The only exception is the brush `tx` field, which the test leaves to the caller.
+**Encoder check** **V**: the samples hold 67 axis-aligned, uniform-texture air cubes (Startpack, `city_blockout.mis`, `city_bigblocks.vbr`). `pack_brush()` re-encodes **66 of them byte for byte**, leaving aside the brush `tx` field, which the test leaves to the caller. The 67th differs only in `cur_face` = 5 (a face was selected when the file was saved).
 
 Other brush chunks:
 - **`BRVER`**: `u32` = 2 in every sample **V**.
-- **`BRHEAD`** (`.mis` only), 124 bytes **V**:
-  - `char user[16]`, `char creator[16]` (e.g. "UNKNOWN", "MRYAN"), 64 bytes, then 7 `i32` (grid etc.) **S**.
-  - kc-specs' 128-byte layout is 4 bytes too long **V**.
+- **`BRHEAD`** (`.mis` only), 124 bytes, matching kc-specs **V S**:
+  - `char user[16]`, `char creator[16]` (e.g. "UNKNOWN", "MRYAN"), `char fullname[64]`
+  - then `i32 ambient, grid_pow2, brush_pos, color_state, vbrush_info`, `bool use_grid, hots_state`, 2 pad bytes, `i32 edit_time`
+  - **`brush_pos` (offset 104) is the current brush index**: 195 with 196 brushes (Startpack), 211 with 212 (`city_blockout`) **V**. A brush-list edit must keep it below the brush count. `box()` sets it to 0.
 - **`MBHEAD`** (`.vbr` only): `u32 0` **V**.
 - **`MultiBrush`** / **`HotRegions`** (`.mis`): name tables `{i32 max; i32 len; char name[len]; …}` **S**, 1043 bytes when empty **V**.
 
@@ -311,7 +318,9 @@ These are rebuilt by DromEd; the layouts are from sources, and only the header w
   - **objects** with their properties and links: `sarcophagus.vbr` carries obj 439 (a door) with `P$Position`, physics, `L$MetaProp`/`StimSensor`, plus an object brush
   - `OBJ_MAP`, `ObjVec`, `Relations`, and some subsystem state (`PHYS_SYSTEM`, `PLAYERCAM` …)
 - `load_group_ex` loads a group "with preserved textures"; it needs a group saved by the new DromEd "so that the vbr file contains texture information", and adds missing families to the palette **D**.
-- `load_group` / `save_group` are the old commands **D** (pre-NewDark Command Help, via DEMO-MISSIONS §7.2). Whether `save_group <file>` skips the file dialog is **U**.
+- `load_group` ("loads a vbr") and `save_group` ("saves a vbr") are the old commands **D** (pre-NewDark Command Help, Basic Toolkit).
+- Both take a string argument `[leak-derived]`. This was seen in a command table in a local temp folder that also holds copies of the leaked source; it was opened by accident and nothing else was taken from it.
+- Whether `save_group <file>` skips the file dialog is **U**.
 - The `AutoVBR` property (`P$AutoVBR`, `char[16]` .vbr name) loads a group automatically **S** (ODE `t2-props.pldef`).
 
 ## 5. Authored vs derived
@@ -374,7 +383,7 @@ string fields. No chunk is a text file. All strings are CP1252 bytes.
    - `LD$arSrcDes`/`LD$Receptro` sizes come from the record count, not the header.
    - Chunk names are truncated to 11 characters plus NUL.
 7. **Relations / property types:** you cannot add a new relation or property type offline. The set of 475 chunks is fixed by the engine build.
-8. **Geometry edits** (`BRLIST`): rewrite `TILIST` (one entry per face) and keep `TXLIST` consistent with the face tx ids. Remove the worldrep (or work on an unbuilt file) and expect DromEd to run `portalize`, lighting, `rooms_build` and the AI databases (§5). `tagfile_write.box()` refuses portalized templates for this reason.
+8. **Geometry edits** (`BRLIST`): rewrite `TILIST` (one entry per face), keep `TXLIST` consistent with the face tx ids, and keep `BRHEAD.brush_pos` below the brush count. Remove the worldrep (or work on an unbuilt file) and expect DromEd to run `portalize`, lighting, `rooms_build` and the AI databases (§5). `tagfile_write.box()` refuses portalized templates for this reason.
 9. **Strings:** CP1252. Counted strings include the NUL in their count. Labels are fixed `char[16]`.
 10. **Never overwrite the input.** Write a new file and keep backups. Test in DromEd before shipping.
 

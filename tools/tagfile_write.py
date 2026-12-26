@@ -163,6 +163,10 @@ def box(template=None, size=(32, 32, 12), pos=(0, 0, 0), texture="fam/core_1/Blu
             tf.add(name, 1, 0, b"")
     for name, data in chunks.items():
         tf[name] = data
+    if "BRHEAD" in tf and len(tf["BRHEAD"]) >= 108:   # .mis: brush_pos (current brush index) must fit
+        head = bytearray(tf["BRHEAD"])
+        struct.pack_into("<i", head, 104, 0)
+        tf["BRHEAD"] = head
     return tf.to_bytes()
 
 
