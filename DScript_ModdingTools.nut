@@ -87,7 +87,7 @@ static isObject = [
 					if (typeof datavalue == "object")					// returned by Stim messages
 						datavalue = datavalue.tointeger()
 					if (dataname == "source" || dataname == "sensor")
-						datavalue = ::sLink(datavalue).From()
+						datavalue = ::DScript.HasEngine("SqRootScript.LinkSource") ? ::SqRootScript.LinkSource(datavalue) : ::sLink(datavalue).From()	// T-234
 					
 					// When does that mean? When it is a concrete object: if it has a special name like 'Player' will return it + the Archetype else only the Archetype directly.
 					local name =  (datavalue > 0) ?

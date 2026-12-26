@@ -184,7 +184,8 @@ sAIObjActResultMsg.__getTable._dFROM<- sAIObjActResultMsg.__getTable.target	// U
 // sContainMsg 						<- #TODO #HELP ME Where how is this generated. - I think these are not used but I'm not 100% sure.
 
 // These three need a little bit more attention.
-sStimMsg.__getTable._dFROM 			<- @() sLink(source).source		#NOTE Source / Sensor links go From the sending object To the StimArchetype. Good to know ;)
+sStimMsg.__getTable._dFROM 			<- @() ::DScript.HasEngine("SqRootScript.LinkSource") ? ::SqRootScript.LinkSource(source) : sLink(source).source		#NOTE Source / Sensor links go From the sending object To the StimArchetype. Good to know ;)
+// T-234: LinkSource is API 12 (T2 v1.28). Checked per call: DScript Core (HasEngine) loads after this file.
 sPhysMsg.__getTable._dFROM 			<- 	function(){
 	// "PhysCollision"
 	if (collType)
