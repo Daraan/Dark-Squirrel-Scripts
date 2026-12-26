@@ -22,10 +22,10 @@ Confidence tags: **P** primary (spec, source code, NewDark doc text, a file read
 | Route | Verdict | Why |
 |---|---|---|
 | Write a `.gam` from scratch | **No** | The container is easy, the content is the whole archetype tree plus every property/link definition the engine expects — a copy of `dark.gam`, copyrighted. Not needed either (see `GAM_FILE`). |
-| Write a `.mis` from scratch | **No** | Needs `WREXT` worldrep (cells, BSP, portals, lightmaps), `ROOM_DB`, AI pathfinding — all computed by DromEd's build step. No open-source portalizer exists. |
+| Write a `.mis` from scratch | **No** | Needs `WREXT` worldrep (cells, BSP, portals, lightmaps), `ROOM_DB`, AI pathfinding — all computed by DromEd's build step. No open-source portalizer found. |
 | Patch an existing `.mis` binary | Possible, not worth it | KCTools (C#, MIT) round-trips tag files and edits `P$`/`L$` chunks. A DML does the same edits as text, with engine-side validation. |
 | **DML on a human-built room** | **Yes — recommended** | DML `Create`, `+ObjProp`, `+Link`, `+QuestVar`, `#script` cover every object-side need of a script demo. Text, diffable, no copyrighted content. |
-| DromEd command file (`.cmd`, `run`) | Partly, unverified | Brush, build and save commands exist, but their argument formats are undocumented here and there is no command to create an object from an archetype or set a property value. |
+| DromEd command file (`.cmd`, `run`) | Partly, unverified | Brush, build and save commands exist, but their argument formats are unverified and no command was found to create an object from an archetype or set a property value. |
 | Drive DromEd via the MCP bridge | Partly | `cmd` = `Debug.Command`, so any console command is reachable, and `eval` reaches `Object.Create`/`Property.Set`/`Link.Create`. But edit mode does not tick: every request needs a human to type `script_test <bridge id>`, and brushes can't be made from Squirrel. |
 
 ## 2. Findings
@@ -82,7 +82,8 @@ Source: official `dbmod-sample.dml` (805 lines, read from a third-party mirror) 
   `#script "squirrel"` appears in 40 real DMLs **S**.
 - **Form of Design Note and Scripts in practice** **S**:
   `+ObjProp 230 "DesignNote" { "" NVRelayTrapCount=1 }`,
-  `+ObjProp 43 "Scripts" { "Script 0" TrapSetQVar  "Don't Inherit" true }`.
+  `+ObjProp 116 "Scripts" { "Script 0" TrapSetQVar }`, and `"Don't Inherit" true` as a further
+  `Scripts` field (in ~180 corpus files; the one-line form here is condensed).
   Real DMLs use numeric archetype ids; those differ between gamesys — use names.
 - **Load phase:** since 1.28 `ObjProp`/`Create` run post-load with notifications; `//@pre`
   switches back **P**.
@@ -171,14 +172,14 @@ Two code facts shaped it:
 
 ## 4. What needs a human (in order)
 
-1. Run `dump_cmds cmds.txt` in DromEd once and keep the file: the authoritative command list.
-2. Build the room (`demos/README.md` §1), save `dsdemo.mis`.
-3. Check that archetype `Button` exists in `dark.gam` (Object Hierarchy); fix the DML if not.
-4. Install as an FM (`demos/README.md` §2), start it, frob the button, read `Thief2.log`.
-5. Report the result so the `VERIFY` lines can be fixed.
+1. Build the room (`demos/README.md` §1), save `dsdemo.mis` with no `DScriptHandler` object in it.
+2. Check that archetype `Button` exists in `dark.gam` (Object Hierarchy); fix the DML if not.
+3. Install as an FM (`demos/README.md` §2), start it, frob the button, read `Thief2.log`.
+4. Report the result so the `VERIFY` lines can be fixed.
 
-For the bridge route additionally: copy the bridge into `sq_scripts/`, `script_reload`, put
-`DMCPBridge` on a Marker, and press `script_test <id>` once per request in edit mode.
+Only for the `.cmd` / bridge routes: run `dump_cmds cmds.txt` in DromEd once (the authoritative
+command list), copy the bridge into `sq_scripts/`, `script_reload`, put `DMCPBridge` on a Marker,
+and press `script_test <id>` once per request in edit mode.
 
 ## 5. Risks
 
@@ -188,6 +189,8 @@ For the bridge route additionally: copy the bridge into `sq_scripts/`, `script_r
   value to `Property.Get`; if not, use the object id.
 - Order of creation: the handler must exist before the demo scripts' `BeginScript` uses
   `::DHandler`. DML executes commands top to bottom **U**; check in the log.
+- Duplicate handler: if the saved room already has a `DScriptHandler` (the editor creates one as
+  soon as any DScript script sits on an object), the DML adds a second one with the same name.
 - Button facing and floating position: a `Create`d button is not snapped to the wall.
 - Baking via `dbmod_load` is inferred, and shipping a baked `.mis` together with the DML would
   create every object twice.
