@@ -12,6 +12,8 @@
 //   Edit mode:  scripts are instantiated but never tick, so it cannot poll.
 //               "script_test <objid>" pumps exactly one request instead. That
 //               is also the only mode where script_reload behaves properly.
+//               NewDark 1.28+: a "Ping" / "MCPPoll" message (script_ping) does
+//               the same; see OnMessage.
 //
 // Design Note parameters:
 //   DMCPBridgeDelay=12    frames between polls (default 12, about 5/second)
@@ -42,8 +44,8 @@ class DMCPBridge extends DBasics
 		// ::DHandler is a game-mode construct. Guarding rather than assuming
 		// keeps the script loadable in the editor, where OnTest still works.
 		if ("DHandler" in ::getroottable() && ::DHandler)
-			::DHandler.PerFrame_Register(this, DGetParam(_script + "Delay", 12))
-		base.OnBeginScript()
+			::DHandler.PerFrame_Register(this, DGetParam(GetClassName() + "Delay", 12))	// T-243: DBasics has no _script; it threw here
+		// T-243: no base.OnBeginScript() - neither DBasics nor SqRootScript has one, the call threw.
 	}
 
 	// Edit mode entry point: "script_test <objid>" runs one request.
@@ -55,6 +57,17 @@ class DMCPBridge extends DBasics
 		} catch (e) {
 			print("MCPBridge: poll failed: " + e)
 		}
+	}
+
+	// NewDark 1.28+ "script_ping" (DromEd and game, edit mode included) sends a
+	// message whose name is undocumented. Any of these names pumps one request,
+	// like script_test. Other messages are ignored: the DScriptHandler marker
+	// gets a "DoUpdates" every frame and must not poll the file each time.
+	function OnMessage()
+	{
+		local m = message().message.tolower()
+		if (m == "ping" || m == "scriptping" || m == "mcppoll")
+			OnTest()
 	}
 
 	// ::DHandler calls this every N frames. It must NEVER throw: the dispatch

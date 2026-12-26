@@ -211,6 +211,30 @@ DScript <- {
 		return has
 	}
 
+	/* T-230: the '>' operator's fallback after Engine.FindFileInPath("install_path") missed, so whatever was found before
+	   is still found the same way. NewDark 1.28+ (API 12) Version.GetModPath: returns the first existing <modpath>/<name>,
+	   else null. Asks one index at a time - which = -1 joins all paths in an undocumented format. */
+	function FindInModPaths(name){
+		if (!::DScript.HasEngine("Version.GetModPath"))
+			return null
+		local seen = {}
+		for (local i = 0; i < 32; i++){
+			local dir = ::string()
+			::Version.GetModPath(dir, i)
+			dir = dir.tostring()
+			if (dir == "" || (dir in seen))						// empty: no such index (S_FALSE); a repeat: `which` is ignored
+				return null
+			seen[dir] <- true
+			local last = dir[dir.len() - 1]
+			local path = (last == '/' || last == '\\') ? dir + name : dir + "/" + name
+			try {
+				::file(path, "r").close()						// a bare probe: dblob.open would log an error per miss
+				return path
+			} catch (notfound) {}
+		}
+		return null
+	}
+
 	function IsNumber(d){
 		if (d != "" && d[kGetFirstChar] <= '9'){		// precheck for performance. regexp is slow. '-' is < '9'. T-196: "" threw.
 			if (::DScript._IntExp.match(d))
@@ -1516,9 +1540,10 @@ SubVersion 	= 0.72
 					sref = locCache[divide[2]]
 				else {
 					local found = ::string()
-					if (!::Engine.FindFileInPath("install_path", divide[2], found))	// TODO check FM
+					if (::Engine.FindFileInPath("install_path", divide[2], found))
+						sref = found.tostring()
+					else if (!(sref = ::DScript.FindInModPaths(divide[2])))		// T-230: NewDark 1.28+ mod paths, only after a miss
 						return ::DScript._FormatForReturn(null, returnInArray)	// T-67: file not found - do not open an unvalidated path.
-					sref = found.tostring()
 					locCache[divide[2]] <- sref
 				}
 

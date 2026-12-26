@@ -226,7 +226,8 @@ Three layers, cheapest first. Report which ones actually ran; neither harness is
 - After any behavioural change: add a test in `tools/dstest/tests/` for the behaviour you touched
   (how: [`tools/dstest/USAGE.md`](tools/dstest/USAGE.md)).
 - dstest loads the files listed in `tools/dstest/runner.nut`. `DScript MCPBridge.nut` is loaded
-  (proves it compiles) but has no behavioural tests yet.
+  (proves it compiles); `test_nd129_scripts_ui.nut` covers its per-frame registration and
+  `script_ping` trigger, not the file protocol.
 - `python` here means Python 3; stock Ubuntu/WSL calls it `python3`.
 - Both Squirrel harnesses build `sq` on first run and need `git`, `make` and `g++` — on Windows run
   them inside WSL. Without a toolchain, say "dstest not run".
@@ -260,7 +261,7 @@ d.log_tail(50, grep="ERROR")             # works even when the bridge is dead
 
 Needs a human once: copy the bridge into `sq_scripts/`, `script_reload`, add `DMCPBridge` to a
 Marker. In **game mode** it polls by itself; in **edit mode** nothing ticks, so each request needs
-`script_test <bridge objid>` — drive `reload` that way, since `script_reload` from game mode is
+`script_test <bridge objid>` (NewDark 1.28+: `script_ping`, message `Ping`/`MCPPoll` — unverified) — drive `reload` that way, since `script_reload` from game mode is
 unreliable. Wire format: [`docs/DROMED_MCP_PROTOCOL.md`](docs/DROMED_MCP_PROTOCOL.md); manual
 check-list: [`docs/DROMED_MCP_CHECKLIST.md`](docs/DROMED_MCP_CHECKLIST.md).
 
