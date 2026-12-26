@@ -8,6 +8,8 @@ room in DromEd once; every DScript object, Design Note, script and link comes fr
 
 | File | What it is |
 |---|---|
+| `cmds/build_room.cmd` (+ `grow_*10.cmd`) | DromEd command script that builds the room below, portalizes and saves `dsdemo.mis`. Needs one calibration run. |
+| `dark.gam.dml` | Gamesys extension example: archetypes `DS_RelayMarker`, `DS_Handler` via `CreateArch`, no `.gam` shipped. |
 | `dsdemo.mis.dml` | Adds the demo to `dsdemo.mis`: `DScriptHandler` marker, a button (`DStdButton`), a `DRelayTrap` with a 1 s delay, a `DHudObject`, and the `ControlDevice` links between them. Loads `squirrel.osm` itself (`#script "squirrel"`). |
 
 What the player sees: frob the button, one second later a small copy of the button appears in
@@ -26,6 +28,11 @@ The DML hard-codes positions, so the room must match:
 3. Light: a light object, or `light_bright` for a fully lit test room.
 4. Portalize / build, then **Save Mission** as `dsdemo.mis`.
 
+Or by script: copy `cmds/*.cmd` to `<DromEd dir>\dsdemo\`, then in edit mode
+`run .\dsdemo\build_room.cmd`. It covers steps 1 and 4 (and editor-only `light_bright`); the
+player start and an in-game light are still placed by hand. The first run calibrates the brush
+size: read the brush dialog and adjust the number of `grow_*` lines.
+
 Do not add the DScript objects by hand; the DML creates them. **Before saving, make sure no
 object named `DScriptHandler` exists** (DScript creates one in the editor as soon as any DScript
 script is on an object, e.g. the MCP bridge marker). If one is there, delete it or delete block 1
@@ -39,10 +46,16 @@ FM folder layout (e.g. `<Thief2>/FMs/dsdemo/`):
 ```
 dsdemo.mis
 dsdemo.mis.dml          <- from this folder
+dark.gam.dml            <- optional, only if the mission DML uses DS_ archetypes
+readme.txt              <- must carry the DromEd EULA sentence, see below
 sq_scripts/             <- the repo's .nut files marked "yes" in the root README.md install table
 ```
 
 Not `DScript MCPBridge.nut` (dev tooling, never shipped).
+
+The DromEd2 licence requires a distributed level to be free, name its author with a contact,
+and carry the sentence "This level was not made and is not supported by Looking Glass Studios
+or Eidos Interactive." in its readme.
 
 Start the FM. Mission DMLs are applied at mission load (not to savegames).
 
@@ -62,7 +75,8 @@ docs, not tested.)
 ## 4. Check list (first run)
 
 1. Archetype `Button` exists in the Object Hierarchy; otherwise edit `Create "Button"` in the DML.
-2. `monolog.txt` / `Thief2.log`: no DML parse error, no Squirrel error.
+2. Put `dbmod_log 1` in `cam.cfg`; `dbmod.log` in the game dir lists DML warnings and errors.
+   `monolog.txt` / `Thief2.log`: no DML parse error, no Squirrel error.
 3. Objects `DScriptHandler`, `DemoButton`, `DemoRelay`, `DemoHud` exist (`dump` via the MCP bridge,
    or the object list).
 4. Frob the button: relay prints Stage 5B then 5, the HUD copy appears.
