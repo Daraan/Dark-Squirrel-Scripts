@@ -50,6 +50,21 @@ FO = ('color', 'background-color', 'font-size', 'font-weight', 'font-style', 'fo
 UNDERLINE = {'dotted': 'dotted', 'dash': 'dashed', 'long-dash': 'dashed', 'dot-dash': 'dashed',
              'dot-dot-dash': 'dashed', 'wave': 'wavy'}
 
+# CSS has no dot-dash underline, so it is painted: 6px dash, gap, 2px dot, gap.
+DOT_DASH = ('repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 8px, '
+            'currentColor 8px 10px, transparent 10px 12px)')
+
+HIDDEN = '#eeeeee'   # text the manual hides by painting it in its own background
+NOTE = '#ff8c00'     # border colour of the Squirrel note boxes
+
+# [ScriptName]On, {Delay}, D[Add/Remove] ...
+TOKEN = re.compile(r'\w*(?:\[[^\[\]\n]{1,40}\]|\{[^{}\n]{1,40}\})(?:\w+|\[[^\[\]\n]{1,20}\])*')
+# An italic run that looks like this is an example, not emphasis.
+CODEISH = re.compile(r'[\[\]{}=_<>+&@$%^#/"\\]|\(\)|[a-z][A-Z]')
+# Headings naming a script; a plural or alias the text uses for the same section.
+NAME = re.compile(r'\b(?:(?!DScript\b)D[A-Z0-9]\w+|dfile|dblob|dCSV|LootSounds)\b')
+ALIASES = {'DHandler': 'DScriptHandler', 'DDrunkPlayerTrap': 'DDrunkPlayer'}
+
 PAGE_CSS = """
 * { box-sizing: border-box; }
 body { margin: 0; display: flex; background: #fff; color: #000; }
@@ -71,6 +86,17 @@ img { max-width: 100%; height: auto; }
 .box { white-space: normal; }
 .box p, pre { white-space: pre; }
 pre { background: #f6f6f6; padding: .5rem; }
+/* No padding: neighbouring pieces must read as one. Translucent, so underlines show through. */
+code { font-family: 'Liberation Mono', Consolas, monospace; font-size: .92em;
+  background: rgba(0, 0, 0, .06); }
+a.ref { color: inherit; text-decoration: none; background: rgba(40, 110, 230, .09); }
+a.ref code { background: none; }
+a.ref:hover, a.ref:focus { background: #dbe8ff; }
+details.comment { display: inline-block; vertical-align: top; max-width: 100%; margin: .1em 0;
+  padding: 0 .4em; background: #f3f3f3; border-radius: 3px; }
+details.note { margin: .5em 0; border: 1px solid #ff8c00; border-radius: 3px; padding: .25em .5em; }
+details.note > p, details.note > div.p { border: 0; }
+summary { cursor: pointer; font-family: sans-serif; font-size: .8em; color: #555; }
 @media (max-width: 50rem) {
   body { display: block; }
   nav { position: static; height: auto; max-height: 40vh; border-right: 0;
@@ -136,6 +162,16 @@ class Styles:
             underline = props.get(q('style:text-underline-style'))
             strike = props.get(q('style:text-line-through-style'))
             if underline not in (None, 'none'):
+                css['background-image'] = 'none'
+            # long-dash marks the same thing in the manual: ResetCount and friends.
+            if underline in ('dot-dash', 'long-dash'):
+                css['background-image'] = DOT_DASH
+                css['background-repeat'] = 'repeat-x'
+                css['background-position'] = 'left bottom'
+                css['background-size'] = '12px 1px'
+                css['padding-bottom'] = '1px'
+                css['text-decoration-line'] = 'none'
+            elif underline not in (None, 'none'):
                 # Solid, dotted and dashed underlines mean different things in the manual.
                 decoration.append('underline')
                 css['text-decoration-style'] = UNDERLINE.get(underline, 'solid')
@@ -143,6 +179,8 @@ class Styles:
                     css['text-decoration-thickness'] = '2px'
             if strike not in (None, 'none'):
                 decoration.append('line-through')
+            if underline == 'none':
+                css['background-image'] = 'none'
             if underline == 'none' or strike == 'none':
                 css.setdefault('text-decoration-line', 'none')
             position = props.get(q('style:text-position'), '')
@@ -154,10 +192,32 @@ class Styles:
             width = props.get(q('style:width'))
             if width and props.tag == q('style:table-properties'):
                 css['width'] = width
+        if css.get('color') == HIDDEN:
+            css.pop('color')
+            css.pop('background-color', None)
         if decoration:
             # Longhand only: the shorthand would reset the style to solid.
             css['text-decoration-line'] = ' '.join(decoration)
         return css
+
+    def chain(self, name):
+        seen = []
+        while name in self.styles and name not in seen:
+            seen.append(name)
+            name = self.styles[name].get(q('style:parent-style-name'))
+        return seen[::-1]
+
+    def look(self, name) -> dict:
+        """What the converter needs to know about a style's meaning."""
+        found = {}
+        for item in self.chain(name):
+            if not re.match(r'(?:[TP]|MT)\d+$', item):
+                found['named'] = item
+            for props in self.styles[item]:
+                for key in ('fo:color', 'fo:font-style', 'fo:border', 'style:font-name'):
+                    if props.get(q(key)) is not None:
+                        found[key.split(':')[1]] = props.get(q(key))
+        return found
 
     def css(self) -> str:
         rules = []
@@ -208,18 +268,172 @@ class Converter:
             self.anchors[el] = anchor
             # Some headings carry an explanation after a line break: list the title only.
             text = plain(el).strip().split('\n')[0].strip()
-            if text:
+            # Sentences styled as headings are prose, not contents entries.
+            if text and not text.endswith('.'):
                 self.headings.append((int(el.get(q('text:outline-level'), '1')), anchor, text))
+
+        self.refs = {}
+        phrases = []
+        for level, anchor, text in self.headings:
+            if level == 1 and NAME.search(text) is None and 'Documentation' in text:
+                continue
+            title = text.split('(')[0]
+            for name in NAME.findall(title):
+                self.refs.setdefault(name, anchor)
+            if level > 1 and ' ' in title.strip() and len(title) <= 40 and not NAME.search(title):
+                self.refs.setdefault(title.strip(), anchor)
+                phrases.append(title.strip())
+        for alias, name in ALIASES.items():
+            if name in self.refs:
+                self.refs[alias] = self.refs[name]
+        self.ref = re.compile('|'.join(
+            [re.escape(p) for p in phrases] + [NAME.pattern]))
+        self.context = [{}]      # looks of the open styled elements
+        self.tokens = {}         # (element, 'text'|'tail') -> [(start, end)] of [..] / {..}
+        self.section = None      # anchor of the heading we are under
+        self.heading = False
+        self.raw = 0             # inside a heading, link or code box: leave text alone
+        self.body_paragraphs = set(self.body)
+
+    def find_tokens(self, paragraph) -> None:
+        """Brackets may span several styled runs, so match on the paragraph's whole text."""
+        pieces = []
+
+        def walk(el):
+            if el.tag in SKIP or el.tag in (q('draw:frame'), q('draw:control')):
+                return
+            pieces.append(((el, 'text'), el.text or ''))
+            if el.tag in (q('text:line-break'), q('text:tab'), q('text:s')):
+                pieces.append(((el, 'break'), '\n'))
+            for child in el:
+                walk(child)
+                pieces.append(((child, 'tail'), child.tail or ''))
+
+        walk(paragraph)
+        spans = [m.span() for m in TOKEN.finditer(''.join(t for _, t in pieces))]
+        offset = 0
+        for key, text in pieces:
+            end = offset + len(text)
+            self.tokens[key] = [(max(a, offset) - offset, min(b, end) - offset)
+                                for a, b in spans if a < end and b > offset]
+            offset = end
+
+    def is_code(self, text: str) -> bool:
+        look = {}
+        for item in self.context:
+            look.update(item)
+        named = look.get('named')
+        if named in ('Variable', 'Teletype', 'Example') or 'Mono' in look.get('font-name', ''):
+            return True
+        if look.get('color') in ('#0000ff', '#0000cd'):
+            return True
+        if look.get('font-style') != 'italic' or named in ('Emphasis', 'Citation'):
+            return False
+        return look.get('color') in ('#db933c', '#ff8c00') or bool(CODEISH.search(text))
+
+    def link(self, text: str) -> str:
+        out, last = '', 0
+        for match in self.ref.finditer(text):
+            anchor = self.refs.get(match.group())
+            if not anchor or anchor == self.section:
+                continue
+            out += html.escape(text[last:match.start()], quote=False)
+            out += '<a class="ref" href="#%s">%s</a>' % (
+                html.escape(anchor), html.escape(match.group(), quote=False))
+            last = match.end()
+        return out + html.escape(text[last:], quote=False)
+
+    def text(self, el, which: str) -> str:
+        text = el.text if which == 'text' else el.tail
+        if not text:
+            return ''
+        if self.raw:
+            return html.escape(text, quote=False)
+        if self.heading:
+            return self.link(text)
+        if self.is_code(text):
+            runs = [(0, len(text), True)]
+        else:
+            runs, last = [], 0
+            for start, end in self.tokens.get((el, which), []):
+                runs += [(last, start, False), (start, end, True)]
+                last = end
+            runs.append((last, len(text), False))
+        out = ''
+        for start, end, code in runs:
+            part = text[start:end]
+            if code and part.strip():
+                core = part.strip()
+                lead = part[:len(part) - len(part.lstrip())]
+                out += lead + '<code>%s</code>' % self.link(core) + part[len(lead) + len(core):]
+            else:
+                out += self.link(part)
+        return out
 
     def attr(self, el, key='text:style-name', extra='') -> str:
         classes = ' '.join(filter(None, (extra, self.styles.classes(el.get(q(key))))))
         return ' class="%s"' % classes if classes else ''
 
     def children(self, el) -> str:
-        out = html.escape(el.text or '', quote=False)
+        if el is self.body:
+            return self.blocks(el)
+        out = self.text(el, 'text')
         for child in el:
-            out += self.node(child) + html.escape(child.tail or '', quote=False)
+            out += self.node(child) + self.text(child, 'tail')
         return out
+
+    def blocks(self, body) -> str:
+        """Top level: consecutive orange-bordered paragraphs fold into one note."""
+        out, note = '', []
+
+        def flush():
+            nonlocal out
+            if note:
+                first = re.sub(r'^(Squirrel Note|Tip):\s*', '', ' '.join(plain(note[0][0]).split()))
+                out += ('<details class="note"><summary>Squirrel note: %s</summary>\n%s</details>\n'
+                        % (html.escape(first[:60] + ('…' if len(first) > 60 else ''), quote=False),
+                           ''.join(markup for _, markup in note)))
+                note.clear()
+
+        for child in body:
+            markup = self.node(child)
+            style = child.get(q('text:style-name'))
+            if child.tag == q('text:p') and NOTE in self.styles.look(style).get('border', ''):
+                note.append((child, markup))
+            else:
+                flush()
+                out += markup
+        flush()
+        return out
+
+    def is_hidden(self, el) -> bool:
+        return self.styles.look(el.get(q('text:style-name'))).get('color') == HIDDEN
+
+    def paragraph_content(self, el) -> tuple[str, bool]:
+        """Inner HTML, with hidden comments folded away."""
+        def fold(markup):
+            return '<details class="comment"><summary>Comment</summary>%s</details>' % markup
+
+        if self.is_hidden(el):
+            inner = self.children(el)
+            return (fold(inner), True) if inner else ('', False)
+        out, run, folded = self.text(el, 'text'), '', False
+        for child in el:
+            markup, tail = self.node(child), self.text(child, 'tail')
+            if child.tag == q('text:span') and self.is_hidden(child) \
+                    or run and child.tag in (q('text:s'), q('text:line-break')):
+                run += markup
+                if (child.tail or '').strip():
+                    out, run, folded = out + fold(run) + tail, '', True
+                else:
+                    run += tail
+                continue
+            if run:
+                out, run, folded = out + fold(run), '', True
+            out += markup + tail
+        if run:
+            out, folded = out + fold(run), True
+        return out, folded
 
     def href(self, target: str) -> str:
         """LibreOffice's "#Heading text|outline" links become the heading's id."""
@@ -232,27 +446,43 @@ class Converter:
         raise ValueError('no heading for link %r' % target)
 
     def node(self, el) -> str:
+        style = el.get(q('text:style-name'))
+        self.context.append(self.styles.look(style) if style else {})
+        try:
+            return self.element(el)
+        finally:
+            self.context.pop()
+
+    def element(self, el) -> str:
         tag = el.tag
         if tag in SKIP:
             return ''
         if tag == q('text:p'):
             block = el.find('.//draw:frame', NS) is not None \
                 or el.find('.//draw:control', NS) is not None
-            inner = self.children(el)
-            if block:
+            self.find_tokens(el)
+            inner, folded = self.paragraph_content(el)
+            if block or folded:
                 return '<div%s>%s</div>\n' % (self.attr(el, extra='p'), inner)
             return '<p%s>%s</p>\n' % (self.attr(el), inner)
         if tag == q('text:h'):
             level = min(int(el.get(q('text:outline-level'), '1')), 6)
             # The heading carries the id, so its own bookmark must not repeat it.
             anchor = self.anchors[el]
-            inner = self.children(el).replace('<span id="%s"></span>' % anchor, '')
+            self.section = anchor
+            self.heading = True
+            inner = self.children(el)
+            self.heading = False
+            inner = inner.replace('<span id="%s"></span>' % anchor, '')
             return '<h%d id="%s"%s>%s</h%d>\n' % (level, anchor, self.attr(el), inner, level)
         if tag == q('text:span'):
             return '<span%s>%s</span>' % (self.attr(el), self.children(el))
         if tag == q('text:a'):
+            self.raw += 1
+            inner = self.children(el)
+            self.raw -= 1
             return '<a href="%s">%s</a>' % (
-                html.escape(self.href(el.get(q('xlink:href'), ''))), self.children(el))
+                html.escape(self.href(el.get(q('xlink:href'), ''))), inner)
         if tag == q('text:s'):
             return ' ' * int(el.get(q('text:c'), '1'))
         if tag == q('text:tab'):
@@ -315,7 +545,10 @@ class Converter:
     def frame(self, el) -> str:
         box = el.find('draw:text-box', NS)
         if box is not None:
-            return '<div class="box">%s</div>' % self.children(box)
+            self.raw += 1
+            inner = self.children(box)
+            self.raw -= 1
+            return '<div class="box">%s</div>' % inner
         image = el.find('draw:image', NS)
         source = image.get(q('xlink:href'))
         if '://' not in source:

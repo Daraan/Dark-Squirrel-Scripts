@@ -27,12 +27,13 @@ class Page(HTMLParser):
     def __init__(self, markup):
         super().__init__()
         self.text, self.ids, self.links, self.images, self.classes = [], [], [], [], set()
-        self.in_main = False
+        self.in_main = self.in_summary = False
         self.feed(markup)
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         self.in_main = self.in_main or tag == 'main'
+        self.in_summary = self.in_summary or tag == 'summary'
         if 'id' in attrs:
             self.ids.append(attrs['id'])
         if tag == 'a':
@@ -44,9 +45,11 @@ class Page(HTMLParser):
     def handle_endtag(self, tag):
         if tag == 'main':
             self.in_main = False
+        if tag == 'summary':
+            self.in_summary = False
 
     def handle_data(self, data):
-        if self.in_main:
+        if self.in_main and not self.in_summary:
             self.text.append(data)
 
 
@@ -96,8 +99,28 @@ class OdtToHtmlTest(unittest.TestCase):
 
         self.assertNotRegex(self.markup, r'\.s-[\w-]+ \{[^}]*text-decoration:')
         self.assertIn('text-decoration-style: solid', rule('Parameter_20_Default'))
-        self.assertIn('text-decoration-style: dashed', rule('Coded_20_Soft'))
+        self.assertIn('repeating-linear-gradient', rule('Coded_20_Soft'))
         self.assertIn('text-decoration-style: dotted', rule('Coded_20_Hard'))
+
+    def test_code_tags_follow_the_conventions(self):
+        for code in ('[ScriptName]', '{Delay}'):
+            self.assertIn('<code>%s' % code, self.markup)
+        self.assertNotIn('<code>pre-alpha', self.markup)  # emphasis stays prose
+
+    def test_names_link_to_their_section(self):
+        self.assertRegex(self.markup, r'<a class="ref" href="#[^"]*dtrigger">(?:<code>)?DTrigger')
+
+    def test_no_link_to_the_title_and_code_stops_at_line_breaks(self):
+        title = re.search(r'<h1 id="([^"]+)"', self.markup).group(1)
+        self.assertNotIn('class="ref" href="#%s"' % title, self.markup)
+        self.assertNotRegex(self.markup, r'<code>[^<]*Normally')
+
+    def test_parent_class_in_a_heading_is_a_link(self):
+        self.assertRegex(self.markup, r'<h2 [^\n]*DTrigger[^\n]*class="ref"[^\n]*DRelayTrap')
+
+    def test_comments_and_notes_fold(self):
+        self.assertIn('<details class="comment"><summary>', self.markup)
+        self.assertIn('<details class="note"><summary>', self.markup)
 
 
 if __name__ == '__main__':
