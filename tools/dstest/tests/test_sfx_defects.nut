@@ -80,3 +80,16 @@ DTest("T-251: capacitor falloff drops a charge", function () {
 	World.Send(0, trap, "TurnOn")
 	AssertEq(Slowdowns(), 1)
 })
+
+// ---------------------------------------------------------------- DRenameItem (T-252)
+
+DTest("T-252: DRenameItem with an object name and [Timer] counts down", function () {
+	local item = World.NewObj("Marker", "RenameMe"), trap = World.NewObj("Marker")
+	World.SetDN(trap, "DRenameItem=RenameMe;DRenameItemNewName=Key;DRenameItemAppend=[Timer]3")
+	World.AddScript(trap, "DRenameItem")
+	World.Send(0, trap, "TurnOn")
+	World.Advance(1.1)
+	AssertEq(Property.Get(item, "GameName"), ":\"Key 0:02\"")
+	World.Advance(1.1)
+	AssertEq(Property.Get(item, "GameName"), ":\"Key 0:01\"")
+})

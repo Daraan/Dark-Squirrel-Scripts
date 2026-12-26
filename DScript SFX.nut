@@ -1174,7 +1174,7 @@ class DRenameItem extends DTrigger
 		if (DGetParam(_script + "NoRestart", false, DN) && IsDataSet(_script + "Ticks"))
 			return
 			
-		local item 		= DGetParam(_script, self, DN)			
+		local item 		= ::DScript.StringToObjID(DGetParam(_script, self, DN))	// T-252: an id - the timer data is text, a name can't be read back.
 		local newname	= string(DGetParam(_script+"NewName", Property.Get(item,"ModelName"), DN)) // need a reference for rename function.
 		local append 	= DGetParam(_script+"Append", "", DN).tostring()
 			
