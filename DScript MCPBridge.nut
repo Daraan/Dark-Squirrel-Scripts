@@ -44,8 +44,8 @@ class DMCPBridge extends DBasics
 		// ::DHandler is a game-mode construct. Guarding rather than assuming
 		// keeps the script loadable in the editor, where OnTest still works.
 		if ("DHandler" in ::getroottable() && ::DHandler)
-			::DHandler.PerFrame_Register(this, DGetParam(GetClassName() + "Delay", 12))	// T-239: DBasics has no _script; it threw here
-		// T-239: no base.OnBeginScript() - neither DBasics nor SqRootScript has one, the call threw.
+			::DHandler.PerFrame_Register(this, DGetParam(GetClassName() + "Delay", 12))	// T-243: DBasics has no _script; it threw here
+		// T-243: no base.OnBeginScript() - neither DBasics nor SqRootScript has one, the call threw.
 	}
 
 	// Edit mode entry point: "script_test <objid>" runs one request.
