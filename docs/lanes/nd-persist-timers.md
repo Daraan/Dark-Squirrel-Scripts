@@ -35,8 +35,11 @@ Sources: the shipped 1.29 `doc\` tree (`release_notes.txt`, `modders_notes.txt`,
      **mission** QVar (`Quest.Set` default `kQuestDataMission`, `File&Blob.nut` `OnBeginScript` and
      `cDSaveHandler` constructor). If mission QVars reset at a mission change, mission 2 gets a new
      stamp and never finds mission 1's file, so the default setup carries nothing across missions.
-     That is unverified (E7 step 4), and no T-row covers it yet. Proposed fix after E7: store
+     That is unverified and logged as **T-240** (E7 step 5). Proposed fix after E7: store
      `DTimestamp` as `kQuestDataCampaign`.
+   - `cDSaveHandler`'s `[auto]` fingerprint includes the `.mis` name, so `DPersistentSave` only
+     reads the current mission's record. Cross-mission use needs the same `DMissionFingerPrint` in
+     every mission (**T-241**, confirmed by reading).
 
    A store that the engine writes into the savegame would roll back with the savegame. That is a
    different lifetime, not a better backend.
@@ -108,7 +111,7 @@ A second, cheaper explanation is possible as well. `SaveFile` passes an argument
 `Debug.Command("dump_tagblocks_vals", "DumpForBackups")` / `"NowSave"`. If that command treats its
 argument as the output file name, as `dump_cmds` does with `event_name + ".dsav"`, then `SaveFile`
 writes files called `DumpForBackups` / `NowSave` and never updates `taglist_vals.txt`. That would be
-a plain code bug. E7 step 3 checks for those files.
+a plain code bug (**T-239**). E7 step 5 checks for those files.
 
 ---
 
@@ -219,7 +222,19 @@ and in `DHandler` data, not in engine QVars. Eval Q1 only records the calling co
 
 ---
 
+## Inferred, not documented
+
+These statements in this file are inference. Treat them as such until an eval confirms them:
+- `Env Zone N` is a fixed-size char array (inferred from the hack's 63-character record).
+- Campaign vars travel with the savegame (by analogy with campaign QVars; E6).
+- `GetNext` keeps hidden global iteration state (inferred from the signature, which has no
+  iterator argument; Q1 only checks the convention).
+- Mission QVars reset at a mission change (T-240, E7).
+
 ## Further possibilities (outside this lane's scope, noted for the coordinator)
+
+These use `Quest.GetAllVars` (API 10), so they belong on the **API-11 line**, not on
+`newdark/v1.29`:
 
 - A **QVar inspector** in `DScript_ModdingTools.nut` (editor-only): print `GetAllVars` for mission,
   campaign and unknown types, plus `kSharedBinTable`, `MissBinTables` and the `qvar_*` DHandler
