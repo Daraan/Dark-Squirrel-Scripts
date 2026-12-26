@@ -500,7 +500,7 @@ Affects API 11. Pinned by `tools/dstest/tests/test_nd_queries.nut` (diamond mult
 
 | ID | P | Where | Problem | Fix | Status |
 |---|---|---|---|---|---|
-| T-242 | P2 | `DScript.GetAllDescendants` (`DScript Core.nut`, behind `@`/`*`), `LootSounds` | The `~MetaProp` walk returns an object once per inheritance path: `IsLoot` on both a loot object and its archetype makes `LootSounds` count that loot twice, `@X` relays send to it twice, and `?` picks it twice as often. Pre-existing | Author decision: dedup the walk result (changes order/`top()` for single-value `@`/`*`) or keep it and document. A native `Object.GetAll` path (T-225) would fix it at the same time if dedup is accepted | ☐ decide |
+| T-242 | P2 | `DScript.GetAllDescendants` (`DScript Core.nut`, behind `@`/`*`), `LootSounds` | The `~MetaProp` walk returns an object once per inheritance path: `IsLoot` on both a loot object and its archetype makes `LootSounds` count that loot twice, `@X` relays send to it twice, and `?` picks it twice as often. Pre-existing | Author decision 2026-12-26: dedup. A `seen` table shared by the recursion visits each id once and keeps the first-seen order (`830ea9c`); dstest `test_dscript_library.nut`. Single-value `@`/`*` (`top()`) can now name a different object when the last one was a repeat | ☑ fixed, pending DromEd |
 
 ## Group U — found by lane ND-S (`lane/nd-scripts-ui`, 2026-12-26)
 

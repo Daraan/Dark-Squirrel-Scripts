@@ -446,6 +446,17 @@ DRelayTrapOn=Test;DRelayTrapDebug=1;DRelayTrapTarget={<(5,5,5):@Human
 **Pass:** the first targets A, C and D; the second A and C (y unchecked: D is inside the x/z slab);
 the third only B. **Old:** the first targeted only C.
 
+### 3.19 `@` returns each object once (T-242, `830ea9c`)
+
+*Was:* `GetAllDescendants` followed every `~MetaProp` path, and those links form a graph, so an
+object that has a meta property both itself and through its archetype came back twice.
+
+Archetype `Gem` with the meta property `IsLoot`; one gem object that also has `IsLoot` added
+directly, and a second gem without it. A relay with `DRelayTrapTarget=@IsLoot` and a
+`[me]Debug=1`-style monolog print on each gem (or `DSpy` on both). TurnOn the relay once.
+**Pass:** each gem gets exactly one TurnOn. **Old:** the gem with its own `IsLoot` got two.
+The `LootSounds` total (`DTotalLoot`) counts that gem's loot once. dstest: `test_dscript_library.nut`.
+
 ## 4. `DBaseTrap` — staging and parameters
 
 Base object: a Marker with `DRelayTrap`, target = a second Marker carrying a `DRelayTrap` with

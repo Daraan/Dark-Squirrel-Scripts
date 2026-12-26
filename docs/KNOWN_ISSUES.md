@@ -68,6 +68,7 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 
 | Script / feature | What was wrong |
 |---|---|
+| `@` on a meta property, `LootSounds` total (T-242) | An object reached along two inheritance paths (meta property on the object and on its archetype) was returned twice: double relays, double loot total, `?` picked it twice as often. Now each object once, in first-seen order. |
 | `DHitScanTrap` | Dead in both directions: `DoOff()` had the wrong signature so every TurnOff threw, TurnOn threw unless *both* `TOnResult` and `TOffResult` were set, and a vector `From` never reached the raycast. |
 | Persistent save (`DPersistentSave`, `DPersistentSaveSimple`, `DPersistentSaveTrap`) | Four independent fatal faults in the read/parse/relay chain, each sufficient on its own. Still the least-trustworthy area here — do not build campaign-persistent state on it without testing first. |
 | `DTrigQVar` | Never subscribed to any QVar, so it never triggered; and the subscription path recursed unboundedly on every QVar change. |
