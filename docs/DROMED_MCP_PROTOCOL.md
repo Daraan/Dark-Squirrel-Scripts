@@ -104,6 +104,10 @@ current one, so the spool does not accumulate.
 |---|---|
 | Game mode | The bridge polls every N frames on its own. Write the request and wait. |
 | Edit mode | Scripts are instantiated but never tick, so nothing polls. `script_test <objid>` on the bridge object runs exactly one request. |
+| Edit mode, NewDark 1.28+ | Same, triggered by `script_ping`: the bridge pumps one request on a message named `Ping`, `ScriptPing` or `MCPPoll` (case-insensitive). The command's syntax and its message name are undocumented — unverified, see `docs/CHANGES_AND_VERIFICATION.md` §19.3. Any other message is ignored. |
+
+Either edit-mode trigger is typed by a human (or a key binding); an agent outside DromEd cannot issue
+it, so in edit mode every request still waits for one.
 
 Everything else — the request format, sequencing, framing, both completion signals — is identical
 in both modes. Only the trigger differs.
