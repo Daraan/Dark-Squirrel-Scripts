@@ -54,6 +54,7 @@ UNDERLINE = {'dotted': 'dotted', 'dash': 'dashed', 'long-dash': 'dashed', 'dot-d
 DOT_DASH = ('repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 8px, '
             'currentColor 8px 10px, transparent 10px 12px)')
 
+BLUE = ('#0000ff', '#0000cd')
 HIDDEN = '#eeeeee'   # text the manual hides by painting it in its own background
 NOTE = '#ff8c00'     # border colour of the Squirrel note boxes
 
@@ -64,6 +65,50 @@ CODEISH = re.compile(r'[\[\]{}=_<>+&@$%^#/"\\]|\(\)|[a-z][A-Z]')
 # Headings naming a script; a plural or alias the text uses for the same section.
 NAME = re.compile(r'\b(?:(?!DScript\b)D[A-Z0-9]\w+|dfile|dblob|dCSV|LootSounds)\b')
 ALIASES = {'DHandler': 'DScriptHandler', 'DDrunkPlayerTrap': 'DDrunkPlayer'}
+
+ANCHOR = '\u2693'
+ANCHOR_TIP = ('Anchor: this operator can use another object as its reference instead of the '
+              'script object. Put that object between two % right behind the operator, '
+              'e.g. &%[Player]%Contains.')
+INLINE_TAG = re.compile(r'(<span id="[^"]*"></span>)|(<(?:span|a)\b[^>]*>)|(</(?:span|a)>)'
+                        r'|(<code(?: class="blue")?>)|(</code>)|(<[^>]*>)|([^<]+)')
+
+
+def merge_code(markup: str) -> str:
+    """One code chip per run: move <code> outside the styled spans it was split by."""
+    out, stack, code, chip = [], [], '', ''
+
+    def close():
+        nonlocal chip
+        if chip:
+            out.append('</code>')
+            chip = ''
+
+    for match in INLINE_TAG.finditer(markup):
+        mark, opening, closing, start, end, other, text = match.groups()
+        if opening:
+            stack.append(opening)
+        elif closing:
+            stack.pop()
+        elif start:
+            code = start
+        elif end:
+            code = ''
+        elif other:
+            close()
+            out.append(other)
+        else:
+            piece = mark or text
+            if code and not chip:
+                chip = code
+                out.append(chip)
+            elif not code and not mark:
+                close()
+            ends = ''.join('</a>' if t.startswith('<a') else '</span>' for t in reversed(stack))
+            out.append(''.join(stack) + piece + ends)
+    close()
+    return ''.join(out)
+
 
 PAGE_CSS = """
 * { box-sizing: border-box; }
@@ -86,16 +131,30 @@ img { max-width: 100%; height: auto; }
 .box { white-space: normal; }
 .box p, pre { white-space: pre; }
 pre { background: #f6f6f6; padding: .5rem; }
-/* No padding: neighbouring pieces must read as one. Translucent, so underlines show through. */
-code { font-family: 'Liberation Mono', Consolas, monospace; font-size: .92em;
-  background: rgba(0, 0, 0, .06); }
+/* Like inline code in markdown. Translucent, so underlines show through. */
+code { font-family: ui-monospace, 'Liberation Mono', Consolas, monospace; font-size: .88em;
+  background: rgba(129, 139, 152, .16); border-radius: 6px; padding: .1em .35em;
+  box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+code.blue { background: rgba(9, 105, 218, .11); }
+code span { font-size: inherit; font-family: inherit; }
+/* Frames, over whatever the ODT cell style says. */
+table, td table { width: 100% !important; margin: .4em 0; }
+/* Keep the ODT column widths: long unspaced examples must wrap, not squeeze the neighbour. */
+table { table-layout: fixed; }
+td { overflow-wrap: anywhere; }
+td { border: 1px solid #d0d7de !important; padding: .3em .6em !important; }
+.anchor { position: relative; cursor: help; }
+.anchor:hover::after, .anchor:focus::after { content: attr(data-tip); position: absolute;
+  z-index: 2; left: 0; top: 1.6em; width: max-content; max-width: min(24rem, 70vw);
+  padding: .5em .7em; border-radius: 6px; background: #1f2328; color: #fff;
+  font: normal 14px/1.4 sans-serif; white-space: normal; }
 a.ref { color: inherit; text-decoration: none; background: rgba(40, 110, 230, .09); }
 a.ref code { background: none; }
 a.ref:hover, a.ref:focus { background: #dbe8ff; }
 details.comment { display: inline-block; vertical-align: top; max-width: 100%; margin: .1em 0;
   padding: 0 .4em; background: #f3f3f3; border-radius: 3px; }
 details.note { margin: .5em 0; border: 1px solid #ff8c00; border-radius: 3px; padding: .25em .5em; }
-details.note > p, details.note > div.p { border: 0; }
+details.note > p, details.note > div.p { border: 0; margin-left: 0; }
 summary { cursor: pointer; font-family: sans-serif; font-size: .8em; color: #555; }
 @media (max-width: 50rem) {
   body { display: block; }
@@ -219,6 +278,13 @@ class Styles:
                         found[key.split(':')[1]] = props.get(q(key))
         return found
 
+    def margin_left(self, name) -> str:
+        value = ''
+        for item in self.chain(name):
+            for props in self.styles[item]:
+                value = props.get(q('fo:margin-left'), value)
+        return value
+
     def css(self) -> str:
         rules = []
         for family, selector in (('paragraph', 'body'), ('table-cell', 'td')):
@@ -318,14 +384,18 @@ class Converter:
                                 for a, b in spans if a < end and b > offset]
             offset = end
 
-    def is_code(self, text: str) -> bool:
+    def look_now(self) -> dict:
         look = {}
         for item in self.context:
             look.update(item)
+        return look
+
+    def is_code(self, text: str) -> bool:
+        look = self.look_now()
         named = look.get('named')
         if named in ('Variable', 'Teletype', 'Example') or 'Mono' in look.get('font-name', ''):
             return True
-        if look.get('color') in ('#0000ff', '#0000cd'):
+        if look.get('color') in BLUE:
             return True
         if look.get('font-style') != 'italic' or named in ('Emphasis', 'Citation'):
             return False
@@ -365,7 +435,9 @@ class Converter:
             if code and part.strip():
                 core = part.strip()
                 lead = part[:len(part) - len(part.lstrip())]
-                out += lead + '<code>%s</code>' % self.link(core) + part[len(lead) + len(core):]
+                blue = ' class="blue"' if self.look_now().get('color') in BLUE else ''
+                out += lead + '<code%s>%s</code>' % (blue, self.link(core)) \
+                    + part[len(lead) + len(core):]
             else:
                 out += self.link(part)
         return out
@@ -390,8 +462,10 @@ class Converter:
             nonlocal out
             if note:
                 first = re.sub(r'^(Squirrel Note|Tip):\s*', '', ' '.join(plain(note[0][0]).split()))
-                out += ('<details class="note"><summary>Squirrel note: %s</summary>\n%s</details>\n'
-                        % (html.escape(first[:60] + ('…' if len(first) > 60 else ''), quote=False),
+                indent = self.styles.margin_left(note[0][0].get(q('text:style-name')))
+                out += ('<details class="note"%s><summary>Squirrel note: %s</summary>\n%s</details>\n'
+                        % (' style="margin-left:%s"' % indent if indent else '',
+                           html.escape(first[:60] + ('…' if len(first) > 60 else ''), quote=False),
                            ''.join(markup for _, markup in note)))
                 note.clear()
 
@@ -507,7 +581,10 @@ class Converter:
 
     def table(self, el) -> str:
         columns = []
-        for column in el.iter(q('table:table-column')):
+        groups = (q('table:table-columns'), q('table:table-header-columns'))
+        own = [c for child in el for c in (child if child.tag in groups else [child])
+               if c.tag == q('table:table-column')]
+        for column in own:
             style = self.styles.styles.get(column.get(q('table:style-name')))
             width = 0.0
             if style is not None:
@@ -560,7 +637,9 @@ class Converter:
             html.escape(source), html.escape(el.get(q('draw:name'), '')), style)
 
     def page(self) -> str:
-        main = self.children(self.body)
+        main = merge_code(self.children(self.body)).replace(ANCHOR, (
+            '<span class="anchor" tabindex="0" data-tip="%s">%s</span>'
+            % (html.escape(ANCHOR_TIP), ANCHOR)))
         nav = ''.join('<a class="l%d" href="#%s">%s</a>\n' % (level, anchor, html.escape(text))
                       for level, anchor, text in self.headings)
         return ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'

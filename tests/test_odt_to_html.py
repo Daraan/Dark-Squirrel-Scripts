@@ -104,7 +104,7 @@ class OdtToHtmlTest(unittest.TestCase):
 
     def test_code_tags_follow_the_conventions(self):
         for code in ('[ScriptName]', '{Delay}'):
-            self.assertIn('<code>%s' % code, self.markup)
+            self.assertRegex(self.markup, r'<code[^>]*>(<[^>]+>)*%s' % re.escape(code))
         self.assertNotIn('<code>pre-alpha', self.markup)  # emphasis stays prose
 
     def test_names_link_to_their_section(self):
@@ -118,9 +118,20 @@ class OdtToHtmlTest(unittest.TestCase):
     def test_parent_class_in_a_heading_is_a_link(self):
         self.assertRegex(self.markup, r'<h2 [^\n]*DTrigger[^\n]*class="ref"[^\n]*DRelayTrap')
 
+    def test_adjacent_code_is_one_chip(self):
+        self.assertNotRegex(self.markup, r'</code>(</span>|<span class="[^"]*">)*<code')
+
+    def test_tables_count_only_their_own_columns(self):
+        for group in re.findall(r'<colgroup>(.*?)</colgroup>', self.markup):
+            self.assertLessEqual(group.count('<col '), 4)  # nested ones would give 14
+
+    def test_anchor_explains_itself_and_notes_keep_indent(self):
+        self.assertIn('class="anchor" tabindex="0" data-tip="Anchor:', self.markup)
+        self.assertRegex(self.markup, r'<details class="note" style="margin-left:[\d.]+cm">')
+
     def test_comments_and_notes_fold(self):
         self.assertIn('<details class="comment"><summary>', self.markup)
-        self.assertIn('<details class="note"><summary>', self.markup)
+        self.assertRegex(self.markup, r'<details class="note"[^>]*><summary>')
 
 
 if __name__ == '__main__':
