@@ -1799,7 +1799,7 @@ entries in `docs/KNOWN_ISSUES.md` — once DromEd confirms each area, not before
 
 ---
 
-## 19. NewDark 1.29 upgrades
+## 19. NewDark 1.29 (API 12/13, feature-detected)
 
 Group R work on `newdark/v1.29`. Run these on **T2 1.29** unless a step says otherwise. "Eval" means
 `d.call("eval", "<expression>")` through the MCP bridge (see CLAUDE.md, "Driving DromEd"); the
@@ -1814,30 +1814,45 @@ result in that file and in the T-row.
 **Priority order:** E7 first (it decides whether the existing persistence works outside the editor
 at all, on 1.27 too), then T1–T5, then E1–E6, then Q1.
 
-**E7 — does the persistence hack write in the game exe? (T-224, also applies to 1.27)**
+**E7 — does the persistence chain work in the game exe? (T-224, T-239..T-241; also applies to 1.27)**
 1. In the install dir (and the FM dir), delete `taglist_vals.txt`, `*.dsav`, and any files named
    `DumpForBackups` / `NowSave`.
-2. Mission 1 gets two writer Markers, each fired by a lever (`script_test` crashes the
-   1.27 game exe; levers work on both versions):
+2. In **both** missions, put `DMissionFingerPrint=NDPTEST` into the Design Note of the
+   `DScriptHandler` marker. Without it, the `[auto]` fingerprint includes the `.mis` name, so a
+   mission 2 reader only looks for mission 2's record (T-241).
+3. Mission 1 gets two writer Markers, each fired by a lever (`script_test` crashes the 1.27 game
+   exe; levers work on both versions):
    ```
    DPersistentSaveSimpleOn=TurnOn;DPersistentSaveSimpleEventName=MyEvent;DPersistentSaveSimpleClearAtNewGame=1
    DPersistentSaveOn=TurnOn;DPersistentSaveEventID=1;DPersistentSaveData=1
    ```
-   Mission 2 gets the §14 reader Marker. Play the campaign in `Thief2.exe`, not DromEd, and pull
-   both levers in mission 1.
-3. Check the install dir:
-   - `DPersistentSaveSimple`: `MyEvent_<hex>.dsav` appeared.
-   - `DPersistentSave`: `taglist_vals.txt` exists and holds a `$…` record in `Env Zone 63`.
+   Mission 2 gets two reader Markers, each linked (`ControlDevice`) to a light or other visible
+   target:
+   ```
+   DPersistentSaveSimpleEventName=MyEvent;DPersistentSaveSimpleClearAtNewGame=1
+   DPersistentSaveOn=Sim;DPersistentSaveEventID=1
+   ```
+   Mission 2 also gets a third Marker, a lever-fired copy of the `DPersistentSaveSimple` writer
+   with `EventName=MyEvent2`.
+4. Play the campaign in `Thief2.exe`, not DromEd. Pull both levers in mission 1; in mission 2,
+   watch the readers, then pull the `MyEvent2` lever.
+5. Check the install dir:
+   - `MyEvent_<hex>.dsav` appeared after mission 1. If not, `dump_cmds` doesn't work in the game exe.
+   - `taglist_vals.txt` exists and holds a `$NDPTEST…` record in `Env Zone 63`.
    - Files named `DumpForBackups` / `NowSave` appeared. That would mean `dump_tagblocks_vals`, like
      `dump_cmds`, takes its argument as the output file name, so `SaveFile` never updates
-     `taglist_vals.txt`. That is a code bug, not an editor-only command.
-4. In mission 1 and in mission 2, eval or print `Quest.Get("DTimestamp")`. It is a **mission** QVar
-   (`Quest.Set` default). If mission 2 shows a different value, `DPersistentSaveSimple` with
-   `ClearAtNewGame=1` (the default) cannot see mission 1's file.
-5. Expected if everything works: both files are there, no `DumpForBackups`/`NowSave` files, the
-   mission 2 reader relays, and `DTimestamp` is equal in both missions. If no file appears at all,
-   `dump_tagblocks_vals` / `dump_cmds` are DromEd-only and the whole persistence chain is
-   editor-only. In every failure case, log it in `KNOWN_ISSUES.md` (persistence row) and in T-224.
+     `taglist_vals.txt` (T-239).
+   - Compare the `<hex>` of `MyEvent_<hex>.dsav` and `MyEvent2_<hex>.dsav`. It is `DTimestamp`, a
+     **mission** QVar. Different values mean that `ClearAtNewGame=1`, the default, can't carry an
+     event across missions (T-240). The mission 2 Simple reader not relaying shows the same.
+6. Expected if everything works:
+   - Both files are there and there are no `DumpForBackups`/`NowSave` files.
+   - Both mission 2 readers relay.
+   - The two `<hex>` values are equal.
+
+   If no file appears at all, `dump_tagblocks_vals` / `dump_cmds` are DromEd-only and the whole
+   persistence chain is editor-only. Record each result in T-224 / T-239..T-241 and in the
+   `KNOWN_ISSUES.md` persistence row.
 
 **T1–T5 — `SetPeriodicTimer` semantics (T-226).** Put this throwaway probe into `sq_scripts/` as
 `zz_NdpTimerProbe.nut`, add `NdpTimerProbe` to a Marker, and remove both afterwards:
@@ -1885,7 +1900,9 @@ Expected for a safe switch means T1–T4 hold (and T5 if it was run). If any row
 run T4 in `Thief2.exe`: `script_test` works in the game exe from 1.28 on, or add
 `function OnTurnOn(){ OnTest() }` and use a lever.
 
-**E1–E6 — tag block semantics (T-224).** DromEd, a mission loaded, edit mode is fine:
+**E1–E6 — tag block semantics (T-224).** DromEd, a mission loaded, edit mode is fine. Save the
+mission before this block in case an eval crashes DromEd. **Don't save mission or gamesys after
+E5/E6**: they write campaign vars.
 
 | # | Eval / command | Expected | Settles |
 |---|---|---|---|
@@ -1893,7 +1910,7 @@ run T4 in `Thief2.exe`: `script_test` works in the game exe from 1.28 on, or add
 | E2 | Pick a zone N that has a texture in Mission Variables → Environment Maps (set one if none does). `::Engine.GetTagBlock("ENVMAPVAR", "Env Zone N")`, `typeof ::Engine.GetTagBlock("ENVMAPVAR", "Env Zone N")`, and the first with `"Environment Maps"` as name | The tag-name form returns that texture string (`typeof` = `"string"`), the label form `null` | whether `name` is the tag or the dialog label; value type |
 | E3 | `cmd dump_tagblocks`, then open `taglist.txt` | A list of tag blocks | whether the list shows which var file each block belongs to; note every **campaign** block |
 | E4 | `::Engine.GetTagBlock("ENVMAPVAR", "Env Zone 0", eWhichVarFile.kCampaignVar)` | `null` (ENVMAPVAR is a mission var) | how a wrong var file fails: `null`, `""`, or a throw |
-| E5 | `::Engine.SetTagBlock("DSCRIPTNDP", "Foo", "bar", eWhichVarFile.kCampaignVar)`, then `::Engine.GetTagBlock("DSCRIPTNDP", "Foo", eWhichVarFile.kCampaignVar)` | A failure return, then `null` | whether arbitrary blocks or fields can be created (expected: no) |
+| E5 | `::Engine.SetTagBlock("DSCRIPTNDP", "Foo", "bar", eWhichVarFile.kCampaignVar)`, then `::Engine.GetTagBlock("DSCRIPTNDP", "Foo", eWhichVarFile.kCampaignVar)` | A failure return, then `null` (or a throw) | whether arbitrary blocks or fields can be created (expected: no) |
 | E6 | Only if E3 found a campaign block with a string field: set it, then in game mode quicksave, change it, quickload, read it. **Don't save the mission or gamesys afterwards** (editor campaign-var changes were buggy before 1.28, `modders_notes.txt`). If DromEd game mode can't quickload, use `Thief2.exe` | Value rolls back with the load | lifetime: savegame-bound (not a replacement for the disk file) or not |
 
 **Q1 — `Quest.GetFirst/GetNext` calling convention (T-229, informational).** Game mode with a few
