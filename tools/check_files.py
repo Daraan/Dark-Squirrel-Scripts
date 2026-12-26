@@ -20,7 +20,7 @@ Usage
     python3 tools/check_files.py                  # census of every .nut in the root
     python3 tools/check_files.py --base HEAD      # uncommitted edits: diff brackets vs last commit
     python3 tools/check_files.py --base HEAD~1    # the commit you just made
-    python3 tools/check_files.py --base 40a9e0a "DScript Core.nut"
+    python3 tools/check_files.py --base eba05da "DScript Core.nut"
 """
 
 import argparse

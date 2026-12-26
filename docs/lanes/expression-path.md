@@ -1,24 +1,24 @@
 # Lane G — expression path (`_` operator)
 
-Branch `lane/expression-path`, based on `b00c449`. Source: the whole-file Core review of
+Branch `lane/expression-path`, based on `bfad74f`. Source: the whole-file Core review of
 2026-12-24, T-180, T-181, T-185, T-188 and harness gap H-1.
 
 ## Commits
 
 | Commit | What |
 |---|---|
-| `2973513` | Core fix for all four rows + `tools/dstest/tests/test_dscript_expression.nut` |
-| `6c0024d` | `KNOWN_ISSUES.md` row, DromEd recipe (now `CHANGES_AND_VERIFICATION.md` §12.7), manual paragraph via `tools/odt_docgen.py` + regenerated `DScript0.81.odt`, this file (also own Group Q rows, dropped again in `b6207ff`) |
-| `4fab4f9` | `_call` no longer needs `self` (it broke `DScript.CompileExpressions` from `File&Blob.nut`, which runs with the DScript table as `this`, a regression of `2973513`); a `)_` wrapper never opens an operand (`_(_$q_)_+1`); a throwing operand frees its `_Ref` slots too; 2 more tests (12) |
-| `b6207ff` | Lane's own Group Q rows removed: the coordinator added all Core-review rows on integration |
-| `13ee6c0` | Merge of `kepler/explore-current-project-state` (`1deb189`, with lanes A and B). Core merged without conflicts; doc conflicts kept both sides; the recipe became §12.7; `DScript0.81.odt` regenerated from the merged generator |
-| `28783ae` | Status cells of T-180/T-181/T-185/T-188 in the integration's Group Q |
-| `cf5a8f7` | Merge of integration `71cd510` (docs only) |
-| `3862cdc` | Review of `28783ae` (`review-lane-g-and-fixes.md`): T-201 / F-G1 nested evaluation, F-G2 `(_X_)` wrapper, F-G3 string literals skipped, F-G4 throw-cleanup test |
-| `4e13c15` | T-203: `DTrapSetQVar` `Operation=0` was ignored (found while fixing the manual's `#0` example) |
+| `8b11385` | Core fix for all four rows + `tools/dstest/tests/test_dscript_expression.nut` |
+| `cad3799` | `KNOWN_ISSUES.md` row, DromEd recipe (now `CHANGES_AND_VERIFICATION.md` §12.7), manual paragraph via `tools/odt_docgen.py` + regenerated `DScript0.81.odt`, this file (also own Group Q rows, dropped again in `e602813`) |
+| `8b72b41` | `_call` no longer needs `self` (it broke `DScript.CompileExpressions` from `File&Blob.nut`, which runs with the DScript table as `this`, a regression of `8b11385`); a `)_` wrapper never opens an operand (`_(_$q_)_+1`); a throwing operand frees its `_Ref` slots too; 2 more tests (12) |
+| `e602813` | Lane's own Group Q rows removed: the coordinator added all Core-review rows on integration |
+| `86636aa` | Merge of `kepler/explore-current-project-state` (`02f781a`, with lanes A and B). Core merged without conflicts; doc conflicts kept both sides; the recipe became §12.7; `DScript0.81.odt` regenerated from the merged generator |
+| `b1e8e5f` | Status cells of T-180/T-181/T-185/T-188 in the integration's Group Q |
+| `4f00cf2` | Merge of integration `e1f75e0` (docs only) |
+| `9a5a923` | Review of `b1e8e5f` (`review-lane-g-and-fixes.md`): T-201 / F-G1 nested evaluation, F-G2 `(_X_)` wrapper, F-G3 string literals skipped, F-G4 throw-cleanup test |
+| `e693b75` | T-203: `DTrapSetQVar` `Operation=0` was ignored (found while fixing the manual's `#0` example) |
 | docs commit | Group Q: T-180 Fix cell, rows T-201..T-203, H-4 note; `#0` example and manual paragraph in `odt_docgen.py` + ODT; `KNOWN_ISSUES.md`; §12.7 recipes; this file |
 
-Test-first: all 9 initial tests failed on `b00c449` (wrong arity, "expression expected",
+Test-first: all 9 initial tests failed on `bfad74f` (wrong arity, "expression expected",
 "cannot convert the string", 4 of 12 variables left behind). After the fix the full suite passes.
 
 ## The token rule (T-181)
@@ -49,11 +49,11 @@ leading `_` opens the operand.
 Known limit, documented in the test file, `KNOWN_ISSUES.md` and the manual: a name ending in `_`
 directly before an operator character (`x_<3`, `{a=x_}`) opens an operand. Put a space after the `_`.
 
-Behaviour changes against `b00c449`, untested in the field (none is used in any repo doc):
+Behaviour changes against `bfad74f`, untested in the field (none is used in any repo doc):
 
 - An enclosed non-operator token **not** touching a parenthesis (`POS(x,_name_)`, `1+_NEW_`) is
   no longer unwrapped; the identifier becomes a string through `_get`'s fallback. Inside parentheses
-  (`(_NEW_)`, `(_5_)`) it is unwrapped as before (`3862cdc`).
+  (`(_NEW_)`, `(_5_)`) it is unwrapped as before (`9a5a923`).
 - A Squirrel literal right after the marker now opens an operand: `_[1,2].len()` warns and
   `_{a=1}.a` hits the `{` operator. Before, the marker was simply removed. Write `_ [1,2].len()`.
 
@@ -82,19 +82,19 @@ Behaviour changes against `b00c449`, untested in the field (none is used in any 
 
 | Layer | Result |
 |---|---|
-| dstest (WSL Ubuntu-24.04) | lane alone: 15 files, 203 tests. After the merge with `1deb189`: 21 files, 261 tests. After `4e13c15`: 21 files, all ok, `test_dscript_expression.nut` 17 tests (run in two halves for the 4-minute limit) |
-| dstest mutation runs | each of `3862cdc`'s four changes reverted alone fails exactly its new test (depth, string skip, paren wrapper, throw cleanup) |
+| dstest (WSL Ubuntu-24.04) | lane alone: 15 files, 203 tests. After the merge with `02f781a`: 21 files, 261 tests. After `e693b75`: 21 files, all ok, `test_dscript_expression.nut` 17 tests (run in two halves for the 4-minute limit) |
+| dstest mutation runs | each of `9a5a923`'s four changes reverted alone fails exactly its new test (depth, string skip, paren wrapper, throw cleanup) |
 | dstest `bench.nut` | passes (lane alone); the bench does not exercise `_` expressions, no numbers to compare |
 | sqtest | 0 failures, before and after the merge |
 | Python `unittest` | OK, before and after the merge |
-| `check_files.py` | clean against each commit's parent, and the merge against `1deb189` |
+| `check_files.py` | clean against each commit's parent, and the merge against `02f781a` |
 | DromEd | **not run** — recipe in `CHANGES_AND_VERIFICATION.md` §12.7 |
 
 H-1 is gone with the explicit loop; dstest and the engine's older Squirrel now run the same code.
 
 ## For the coordinator
 
-- Review of `28783ae` handled: F-G1 fixed as T-201, F-G2/F-G3/F-G4 fixed, F-G5 is row T-202 (fixed on `lane/dhub-rewrite`;
+- Review of `b1e8e5f` handled: F-G1 fixed as T-201, F-G2/F-G3/F-G4 fixed, F-G5 is row T-202 (fixed on `lane/dhub-rewrite`;
   §12.7 pass criterion softened, restored with the fix), F-G6 noted above, F-G7 done (T-180 Fix cell; `#0` example is
   T-203). H-4 (mock `vector._tostring` overflow) is in the Group Q note.
 - T-203 grew a code fix: `{OffOperation}=0` was broken as well, because `Operation=0` arrives as

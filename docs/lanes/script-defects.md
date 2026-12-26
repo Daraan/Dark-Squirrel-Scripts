@@ -1,6 +1,6 @@
 # Lane F — script defects outside the core: proposed doc text
 
-Branch `lane/script-defects`, based on `c7b5f73`. This file holds text proposed for the tracked
+Branch `lane/script-defects`, based on `a401e00`. This file holds text proposed for the tracked
 docs. The lane did not edit `OPEN_TASKS.md`, `KNOWN_ISSUES.md`, `ROADMAP.md`,
 `CHANGES_AND_VERIFICATION.md` or `CLAUDE.md`. `DScript Core.nut` is untouched.
 
@@ -8,26 +8,26 @@ docs. The lane did not edit `OPEN_TASKS.md`, `KNOWN_ISSUES.md`, `ROADMAP.md`,
 
 | Commit | What |
 |---|---|
-| `776b32e` | T-170: `DDrunkPlayerTrap` picks `ShockGame` on SS2; mock `ShockGame` gains `AddSpeedControl`/`RemoveSpeedControl` |
-| `7c84ca3` | T-171: `DDumpModels` reads `DDumpModels<Key>`, falls back to the bare key |
-| `9765abe` | T-172: `DHitScanTrap` accepts `IgnoreSet` next to `ignore_set` (optional, see below) |
+| `d6c08ac` | T-170: `DDrunkPlayerTrap` picks `ShockGame` on SS2; mock `ShockGame` gains `AddSpeedControl`/`RemoveSpeedControl` |
+| `9607d16` | T-171: `DDumpModels` reads `DDumpModels<Key>`, falls back to the bare key |
+| `62c1f40` | T-172: `DHitScanTrap` accepts `IgnoreSet` next to `ignore_set` (optional, see below) |
 
 Tests: `tools/dstest/tests/test_dscript_script_defects.nut`, 8 tests. Before the fixes, 4 failed
 (SS2 speed control, prefixed DDumpModels keys ×2, `IgnoreSet`) and 3 passed as guards of the old
 behaviour. The 8th ("IgnoreSet wins") was written after the fix and never seen red. dstest went from 164 to 172 passed, 0 failed. Python `unittest`: 47 OK.
-`check_files.py --base c7b5f73`: no census or bracket drift.
+`check_files.py --base a401e00`: no census or bracket drift.
 
 ## OPEN_TASKS.md — new rows
 
 | ID | Prio | Script | Location | Problem | Fix | Status |
 |---|---|---|---|---|---|---|
-| T-170 | P2 | `DDrunkPlayerTrap` | `DScript SFX.nut:1258`, `:1280`, `:1346` | It called `DrkInv.AddSpeedControl` / `RemoveSpeedControl` unconditionally. `DrkInv` is a Thief service, and the class sits outside the Thief-only block, so a script error is expected on SS2 at every TurnOn/TurnOff (inferred from the API reference, not observed) | `SpeedService()` returns `::ShockGame` when `GetDarkGame() == 1`, else `::DrkInv`. The signature is the same (`Custom-API-reference_services.nut:908`) | ☑ `776b32e`, pending DromEd |
-| T-171 | P3 | `DDumpModels` | `DScript_ModdingTools.nut:633` | `First`, `Filename`, `MaxModels`, `Screenshots` and `Separator` were read as bare Design Note keys, unlike every other script's `_script + "Key"` | `DumpParam()` reads `DDumpModels<Key>` first and falls back to the bare key. The 0.71 manual documents the bare form ("no DScript Syntax"), so the fallback stays | ☑ `7c84ca3`, pending DromEd |
-| T-172 | P3 | `DHitScanTrap` | `DScript General.nut:187` | `ignore_set` is the only snake_case parameter. The docstring, `CHANGES_AND_VERIFICATION.md` §9.3 and `ALPHA_CLEANUP_PLAN.md` all document it as is, and the manual does not mention it | Also accept `DHitScanTrapIgnoreSet`; it wins when both are set. `ignore_set` keeps working | ☑ `9765abe`, pending DromEd |
+| T-170 | P2 | `DDrunkPlayerTrap` | `DScript SFX.nut:1258`, `:1280`, `:1346` | It called `DrkInv.AddSpeedControl` / `RemoveSpeedControl` unconditionally. `DrkInv` is a Thief service, and the class sits outside the Thief-only block, so a script error is expected on SS2 at every TurnOn/TurnOff (inferred from the API reference, not observed) | `SpeedService()` returns `::ShockGame` when `GetDarkGame() == 1`, else `::DrkInv`. The signature is the same (`Custom-API-reference_services.nut:908`) | ☑ `d6c08ac`, pending DromEd |
+| T-171 | P3 | `DDumpModels` | `DScript_ModdingTools.nut:633` | `First`, `Filename`, `MaxModels`, `Screenshots` and `Separator` were read as bare Design Note keys, unlike every other script's `_script + "Key"` | `DumpParam()` reads `DDumpModels<Key>` first and falls back to the bare key. The 0.71 manual documents the bare form ("no DScript Syntax"), so the fallback stays | ☑ `9607d16`, pending DromEd |
+| T-172 | P3 | `DHitScanTrap` | `DScript General.nut:187` | `ignore_set` is the only snake_case parameter. The docstring, `CHANGES_AND_VERIFICATION.md` §9.3 and `ALPHA_CLEANUP_PLAN.md` all document it as is, and the manual does not mention it | Also accept `DHitScanTrapIgnoreSet`; it wins when both are set. `ignore_set` keeps working | ☑ `62c1f40`, pending DromEd |
 | T-173 | P3 | `DDumpModels` | `DScript_ModdingTools.nut:719` | In the `Screenshots` branch, `local cam = Object.Create("Marker")` shadows the `cam` member, so `DumpModel(…, true)` teleports `null` and the screenshot path should throw on the first timer. Found while writing T-171; not fixed, not tested | Assign the member: `cam = Object.Create("Marker")` | ☐ |
 
 T-172 is optional. The documented key already worked; the commit only adds the conventional
-spelling. Drop `9765abe` if the alias is unwanted; its tests live only in the last section of the
+spelling. Drop `62c1f40` if the alias is unwanted; its tests live only in the last section of the
 test file.
 
 ## KNOWN_ISSUES.md

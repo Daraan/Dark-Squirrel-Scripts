@@ -1,22 +1,22 @@
 # Lane B — core follow-ups (`DScript Core.nut`)
 
-Branch `lane/core-followups`, from integration tip `b00c449`. All code changes are in
+Branch `lane/core-followups`, from integration tip `bfad74f`. All code changes are in
 `DScript Core.nut`. Nothing here has run in DromEd.
 
 ## Commits
 
 | Commit | Ticket | What |
 |---|---|---|
-| `3daabfa` | T-124 | `SetQVar` `kCampaignBlob`: `break` after `BinSet`. The blob is no longer also written via `Quest.Set`, and `DScript.Quest.QuestChange` runs, so `DTrigQVar` sees it. `known_bugs/test_setqvar_blob.nut` moved to `tests/` (it failed 2/2 before) |
-| `08c9311` | T-163 | `kDegToRad = 0.0174532925` (was 0.01745). `test_hud_rotation.nut`: wrap tolerance 0.2° → 0.01°, range bounds 90.02/180.04 → 90.001/180.001, new quarter-turn test. `TOL = 2e-3` stays, because the gimbal snap in `MatrixToAngles` still needs it |
-| `42a6eb8` | T-155, T-140, T-141 | `>` operator: `DScript._FileLocCache` (path per file name), null guard on `dblob.open` with eviction, warning for an out-of-range `#offset` |
-| `0d969c7` | — | `test_dscript_dprint.nut`: 11 characterization tests, committed green against the **unchanged** `DPrint` |
-| `cd34c6f` | T-142 | `DPrint` memoises `[Script]Debug` per instance and effective name |
-| `325f943` | T-142 | Same-line `if (DPrint())` guard on the Stage 1 / 2 (On, Off) / 4A / 5 prints |
-| `edcfec9` | — | Docs: `OPEN_TASKS.md` (T-124/155/163 rows, new Group L2 with T-140..T-142), `KNOWN_ISSUES.md`, `CHANGES_AND_VERIFICATION.md` §3.16, §7.10, §13.2, §16, `ROADMAP.md`, `HUD_ROTATION.md`, `BENCH.md` |
-| `fcf4af1` | — | Moves the `_dDebugFlags` declaration from under `DBasics`' `</ … />` attribute block to just above `DPrint`. An attribute block binds to the next member, so the earlier position took the attributes away from `DCheckString`. Nothing reads them (`getattributes` has no callers), so this is cosmetic. Plus these report corrections |
-| `0927344` | T-140 | Review F-1/F-5: both `#offset` warnings go to `ePrintTo.kMonolog` only (they were also on-screen text, per evaluation, in the shipped game); the T-140 check is `>=` |
-| `399db15` | T-142 | Review F-2/F-3: test counting `<Script>Debug` lookups (fails without the memo); `DPrint` comment on resetting `_dDebugFlags` |
+| `e87b4e0` | T-124 | `SetQVar` `kCampaignBlob`: `break` after `BinSet`. The blob is no longer also written via `Quest.Set`, and `DScript.Quest.QuestChange` runs, so `DTrigQVar` sees it. `known_bugs/test_setqvar_blob.nut` moved to `tests/` (it failed 2/2 before) |
+| `e9ae424` | T-163 | `kDegToRad = 0.0174532925` (was 0.01745). `test_hud_rotation.nut`: wrap tolerance 0.2° → 0.01°, range bounds 90.02/180.04 → 90.001/180.001, new quarter-turn test. `TOL = 2e-3` stays, because the gimbal snap in `MatrixToAngles` still needs it |
+| `8133173` | T-155, T-140, T-141 | `>` operator: `DScript._FileLocCache` (path per file name), null guard on `dblob.open` with eviction, warning for an out-of-range `#offset` |
+| `35c9532` | — | `test_dscript_dprint.nut`: 11 characterization tests, committed green against the **unchanged** `DPrint` |
+| `5028ab5` | T-142 | `DPrint` memoises `[Script]Debug` per instance and effective name |
+| `8dbecda` | T-142 | Same-line `if (DPrint())` guard on the Stage 1 / 2 (On, Off) / 4A / 5 prints |
+| `ad7d28b` | — | Docs: `OPEN_TASKS.md` (T-124/155/163 rows, new Group L2 with T-140..T-142), `KNOWN_ISSUES.md`, `CHANGES_AND_VERIFICATION.md` §3.16, §7.10, §13.2, §16, `ROADMAP.md`, `HUD_ROTATION.md`, `BENCH.md` |
+| `e1ac038` | — | Moves the `_dDebugFlags` declaration from under `DBasics`' `</ … />` attribute block to just above `DPrint`. An attribute block binds to the next member, so the earlier position took the attributes away from `DCheckString`. Nothing reads them (`getattributes` has no callers), so this is cosmetic. Plus these report corrections |
+| `7f4a947` | T-140 | Review F-1/F-5: both `#offset` warnings go to `ePrintTo.kMonolog` only (they were also on-screen text, per evaluation, in the shipped game); the T-140 check is `>=` |
+| `cf1c4d2` | T-142 | Review F-2/F-3: test counting `<Script>Debug` lookups (fails without the memo); `DPrint` comment on resetting `_dDebugFlags` |
 | (this) | — | Review F-3/F-6 docs: §3.16 MCP note, §7.10 first-write step, §13.2, `OPEN_TASKS`, `KNOWN_ISSUES`, this report |
 
 ## Decisions
@@ -111,11 +111,11 @@ Branch `lane/core-followups`, from integration tip `b00c449`. All code changes a
 
 | Finding | Done |
 |---|---|
-| F-1 offset warnings on screen | `0927344`: `ePrintTo.kMonolog`, both warnings; tests count monolog lines and assert no `TextMessage` |
-| F-2 no test fails without the memo | `399db15`: `DGetParamRaw` override counts `…Debug` lookups, 3 messages, `Copies=2`: one per name |
+| F-1 offset warnings on screen | `7f4a947`: `ePrintTo.kMonolog`, both warnings; tests count monolog lines and assert no `TextMessage` |
+| F-2 no test fails without the memo | `cf1c4d2`: `DGetParamRaw` override counts `…Debug` lookups, 3 messages, `Copies=2`: one per name |
 | F-3 runtime `userparams()` Debug writes ignored | `DPrint` comment, §3.16, `OPEN_TASKS` T-142, this report: reset with `inst._dDebugFlags = null`; a test runs that reset |
 | F-4 retry after eviction | Left as is: the next evaluation heals, and a test pins that |
-| F-5 `#offset == len` silent | `0927344`: `>=`, tested with `#<file length>` |
+| F-5 `#offset == len` silent | `7f4a947`: `>=`, tested with `#<file length>` |
 | F-6 `GetQVar` → `BinGet` without `BinExists` | Not a defect by the reference (`Custom-API-reference_services.nut:530-531`: `BinGet` "returns null if no data with that name was found"), so no T-143. §7.10 gets a first-write step that would catch it if the engine disagrees |
 
 ## Unverified

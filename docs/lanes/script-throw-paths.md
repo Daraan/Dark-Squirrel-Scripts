@@ -1,6 +1,6 @@
 # Lane K — `_script` throw paths (`lane/script-throw-paths`)
 
-Branch `lane/script-throw-paths`, based on `dd43b21`. Closes the rest of T-91 and T-112.
+Branch `lane/script-throw-paths`, based on `1def1c5`. Closes the rest of T-91 and T-112.
 Tracked docs updated directly: `OPEN_TASKS.md` (T-91, T-112), `KNOWN_ISSUES.md` (fixed list),
 `CHANGES_AND_VERIFICATION.md` §12.3, `ROADMAP.md` 1.3.
 
@@ -45,7 +45,7 @@ name or the class name plus a copy number, so `<Script>2T` takes the T branch. L
 
 ## Tests
 
-`tools/dstest/tests/test_script_throw_paths.nut`: 7 cases, one per site except `DMyScript`, all failing on `dd43b21`. Each asserts the exact rethrown error (review F-3).
+`tools/dstest/tests/test_script_throw_paths.nut`: 7 cases, one per site except `DMyScript`, all failing on `1def1c5`. Each asserts the exact rethrown error (review F-3).
 They silence the VM error handler while a throw is expected, as `test_trigger_throw.nut` does.
 `DHitScanTrap.DoOff` is driven by swapping `::DHandler` for a stub that throws.
 

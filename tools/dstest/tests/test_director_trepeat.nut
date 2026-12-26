@@ -70,7 +70,7 @@ DTest("T-211: an undelayed waypoint relay still goes out once and leaves the Des
 	AssertEq(r.s._script, "DDirector")
 })
 
-// ---- review of de92033
+// ---- review of ab8878a
 
 class OnHit extends DTrigger {
 	function DoOn(DN) { TriggerMessages(1, DN) }

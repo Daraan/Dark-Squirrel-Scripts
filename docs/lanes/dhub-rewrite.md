@@ -1,6 +1,6 @@
 # Lane L — DHub rewrite (T-40), design
 
-Branch `lane/dhub-rewrite`, from `kepler/explore-current-project-state` @ `dd43b21`.
+Branch `lane/dhub-rewrite`, from `kepler/explore-current-project-state` @ `1def1c5`.
 Phase 1: design and probes, **no Core edit yet**. Probes: `tools/dstest/known_bugs/test_dhub.nut`
 (23 tests: 11 pass on the current code, 12 fail — 10 defects, 1 manual-vs-code question, T-194).
 
@@ -27,7 +27,7 @@ Off direction, and it relays `TOn`.
 
 ## 2. State of the code (`DScript Core.nut:2954-3162`)
 
-Already fixed on this line: T-13 / T-14 (`52652a7`), T-102 `_script` restore (`010a7a1`), the
+Already fixed on this line: T-13 / T-14 (`3b9a5c3`), T-102 `_script` restore (`403fdda`), the
 `find(k) < 0` compare (now `== null`, `:3132`), the missing `base.constructor()` (`:3010`), the
 On/OffCapacitor slots (`:3053-3060`, editor only), the `!find("=")` 0-vs-null test (`:3019`), and
 the odd-token crash (`:3021-3024`: `SplitAny` plus a warning, and the loop stops at `i + 1 < len`).
@@ -240,7 +240,7 @@ then `check_files.py --base HEAD~1`. DromEd recipes go to `CHANGES_AND_VERIFICAT
 
 ## Status
 
-Implemented: `c9ce8a0` (DHub), `8a67ddd` (T-194), plus docs. dstest: `tests/test_dhub.nut` has 33
+Implemented: `4d33fb4` (DHub), `21f7a3a` (T-194), plus docs. dstest: `tests/test_dhub.nut` has 33
 tests, and the whole suite and `--load-only` pass. DromEd: not run; recipe in
 `CHANGES_AND_VERIFICATION.md` §15. Deviation from 3.5: `ConstructParameters` is overridden
 instead of the constructor, so `DBaseTrap.constructor` builds the registry and the slots
@@ -280,4 +280,4 @@ Each has a recommendation; Phase 2 follows the recommendation unless told otherw
 
 `DBaseTrap`/`DTrigger` throw paths (lane K), QVar paths (lane J), `DelayMax`, and T-123 (inverse
 message vs exhausted Count). An entry has no inverse message, so T-123 does not apply to DHub. (T-123 was fixed later on this
-branch, `4c86f98`.)
+branch, `4b683ee`.)
