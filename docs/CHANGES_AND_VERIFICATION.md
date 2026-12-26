@@ -1796,3 +1796,97 @@ entries in `docs/KNOWN_ISSUES.md` — once DromEd confirms each area, not before
 | Editor tools — `DAutoTxtRepl` CSV | 3.12 | | |
 | Shipping build (no ModdingTools) | 1.5, 5.1 | | |
 | SS2 pass | 9.2, 10.3 | | |
+| NewDark 1.29 — scripts, paths, UI, bridge | 19.3 | | |
+
+---
+
+## 19. NewDark 1.29 (API 12/13, feature-detected)
+
+Run on **T2 v1.29** DromEd; the "API 11" lines on **T2 v1.27** (or confirm by reading the log that
+nothing new was called). Evals go through the MCP bridge (`eval` op, one expression) — on 1.29 the
+bridge itself is the first thing to check (19.3 step 1).
+
+### 19.3 NewDark 1.29 — scripts, paths, UI, bridge (T-228, T-230, T-232, T-233, T-238, T-239, T-240 — `873a930`, `lane/nd-scripts-ui`)
+
+Both new switches are consts in `DSConfigDefault.nut`, **off** by default. Turn one on with a line in
+`DSConfigMyFM.nut` (`const kDAddScriptViaLink = true`), then `script_reload`.
+
+**1. Bridge in game mode (T-239) — first, everything below uses it.** `DMCPBridge` on a marker,
+game mode, `Dromed(root).call("ping")`.
+- **New:** `status ok` within a second; `monolog.txt` has no error from `DMCPBridge.OnBeginScript`.
+- **Old:** "the index '_script' does not exist" at `BeginScript`, and `ping` timed out in game mode
+  (only `script_test` worked).
+
+**2. `script_ping` as edit-mode trigger (T-238).** `DROMED_MCP_CHECKLIST.md` E5/E6: write a request,
+`script_spy_obj <bridge objid>`, `script_ping <bridge objid>` (try `script_ping <bridge objid> MCPPoll`
+if the usage takes a message name).
+- **Expect:** the request runs (frame on the log, ack file). Record the exact syntax and the message
+  name the spy shows. If the name is not `Ping`/`ScriptPing`/`MCPPoll` nothing runs: report it, the
+  bridge's `OnMessage` list needs it.
+- Also try `script_ping` on the bridge's **archetype** (sends to all descendants): only objects with
+  `DMCPBridge` react.
+
+**3. Names exist (evals, 1.29).** One `eval` per line, without the `//` comment (the bridge wraps
+the text in `return (…)`):
+```
+"LockMovement" in Camera                    // true
+"GetModPath" in Version                     // true
+"BroadcastOnAllLinksMany" in Link           // true (T-228's API 12 stand-in)
+linkkind("Script")                          // non-zero
+"TextMessageFormatted" in DarkUI            // true
+```
+On 1.27 all five must be false/0 — then nothing below changes behaviour there.
+
+**4. `DAddScript` via `Script` link (T-228), `kDAddScriptViaLink = true`.** Object `T` (no scripts)
+with a `ControlDevice` link to a door; trap `A` with `DAddScript`, Design Note
+`DAddScriptScript="DRelayTrap"`, `ControlDevice` link `A → T`.
+1. `msg` op `TurnOn` to `A`. Eval `LinkTools.LinkGetData(Link.GetOne("Script", T, T), "")` →
+   `"DRelayTrap"`; `Property.Get(T, "Scripts", "Script 3")` → `""` (slot untouched). If the data reads
+   empty or errors, the field name is not `""`: try the Link editor's field name and report it.
+2. `msg` `TurnOn` to `T`: **the door opens** = a link made at run time starts the script. If not,
+   try once more after save + load (instantiation may happen only at load) and report which.
+3. `msg` `TurnOn` to `A` again, then `check_scripts`: no duplicate `DRelayTrap` on `T`.
+4. `msg` `TurnOff` to `A`: the link is gone; `msg` `TurnOn` to `T` no longer opens the door (does
+   removing the link end the script instance? report).
+5. Put `ForeignScript` in `T`'s slot 4 beforehand: steps 1–4 leave it alone.
+6. `DImUndercover` with mode 8 on an AI whose slot 4 holds a foreign script: it gets a
+   `DNotSuspAI2` `Script` link instead of the `M-DUndercover8` metaproperty.
+- **Switch off / 1.27:** the old behaviour — `Script 3` written and cleared (§9.4).
+- If step 2 holds, propose flipping the default to `true`.
+
+**5. `>` mod paths (T-230).**
+```
+(function(){ local s = ::string(); local r = ::Version.GetModPath(s, 0); return r + " '" + s + "'" })()
+(function(){ local s = ::string(); local r = ::Version.GetModPath(s, -1); return r + " '" + s + "'" })()
+```
+Record both (index 0 path; the `-1` join format; return value 0/1). Then, with a mod path configured:
+1. `strings/ndmod.txt` (`Key "mod"`) **only** in the mod dir: `>strings/>ndmod.txt>Key` → `mod` on
+   1.29 (absent on 1.27 *unless* `FindFileInPath("install_path")` already searches mod paths — report
+   which: that decides whether T-230 is needed at all).
+2. `strings/ndfm.txt` only in the **FM** dir (FM run via the FM selector): does `>` find it on 1.27
+   and on 1.29? (Not changed here; answers T-72.)
+3. A file in both the game dir and a mod dir: the game dir copy wins on both versions (unchanged).
+
+**6. `DDirector` movement lock (T-233), `kDDirectorLockMovement = true`.** A working camera ride (§10.1).
+1. Switch **off** first: during the ride hold W; eval `Object.Position(PlayerID)` before/after. If the
+   player does not move anyway, the lock is not needed — report and stop here.
+2. Switch on: the player cannot walk during the ride; mouse look, inventory and UI as before (the
+   `HIDE_UI_ELEMENTS` + `Contains` hack still runs). After the ride: walking works again.
+3. Save mid-ride, load: still locked; ride end unlocks. Also end the mission mid-ride (`goto_mission`
+   or quit to menu): the next mission is not locked.
+4. `DDirectorFreelook=1` and `DDirectorAllowCancel=2`: never locked.
+5. If `LockMovement` locks the *camera* (view) instead of the player, report it — the switch stays off.
+
+**7. Ride saved while running (T-240), any version.** Default ride (no `DDirectorFixedTime` key),
+save mid-ride, load.
+- **New:** the ride continues and ends normally, no error. With `DDirectorFixedTime=0` it also
+  continues (per-frame updates re-registered).
+- **Old:** "indexing null with string" from `DDirector.OnBeginScript` at the load when no other
+  per-frame script ran; a `FixedTime=0` ride froze.
+
+**8. `TextMessageFormatted` (T-232, no code change — data for later):**
+```
+DarkUI.TextMessageFormatted("TL", 0, 4000, null, 10, 10, kMsgAlignLeft | kMsgAlignTop)
+kMsgAlignLeft ; kMsgAlignCenter ; kMsgAlignRight ; kMsgAlignTop ; kMsgAlignMid ; kMsgAlignBot ; kMsgTextAlignCenter ; DEFAULT_MARGIN
+```
+One `eval` per name. Record the values and where "TL" appears.

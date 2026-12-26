@@ -260,7 +260,7 @@ d.log_tail(50, grep="ERROR")             # works even when the bridge is dead
 
 Needs a human once: copy the bridge into `sq_scripts/`, `script_reload`, add `DMCPBridge` to a
 Marker. In **game mode** it polls by itself; in **edit mode** nothing ticks, so each request needs
-`script_test <bridge objid>` — drive `reload` that way, since `script_reload` from game mode is
+`script_test <bridge objid>` (NewDark 1.28+: `script_ping`, message `Ping`/`MCPPoll` — unverified) — drive `reload` that way, since `script_reload` from game mode is
 unreliable. Wire format: [`docs/DROMED_MCP_PROTOCOL.md`](docs/DROMED_MCP_PROTOCOL.md); manual
 check-list: [`docs/DROMED_MCP_CHECKLIST.md`](docs/DROMED_MCP_CHECKLIST.md).
 

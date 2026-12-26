@@ -38,13 +38,15 @@ Scripts are instantiated in edit mode but never tick, so the bridge cannot poll 
 | E2 | `script_test <bridge objid>` | The request runs: frame on the log, `mcp_in.txt` gone, `mcp_ack_20.dsav` created |
 | E3 | `script_test` again with no new request | Nothing happens. R2 still rejects the replay |
 | E4 | `SEQ=21;OP=reload;A=;B=;#` then `script_test <objid>` | `script_reload` runs in the mode it is actually meant for |
+| E5 | NewDark 1.28+: `SEQ=22;OP=ping;A=;B=;#`, then `script_ping` alone | Nothing runs. Note what it prints (usage or error) — the syntax is undocumented |
+| E6 | `script_spy_obj <bridge objid>`, then `script_ping <bridge objid>` (add `MCPPoll` if the usage takes a message name) | The spy shows the message name; seq 22 runs as in E2. If the name is not `Ping`/`ScriptPing`/`MCPPoll`, nothing runs — report the name |
 
 E4 is the one worth having. `script_reload` from game mode is documented as unreliable
 (`DOC/squirrel_script/ReadMe.txt:27`), so driving it from edit mode avoids that problem entirely.
 
 ## Known limits
 
-- No polling in edit mode — every request there needs its own `script_test`.
+- No polling in edit mode — every request there needs its own `script_test` (or `script_ping`, E5/E6).
 - `reload` from *game* mode is the risky one. The `squirrel.osm` ReadMe warns that no
   `EndScript`/`BeginScript`/`Sim` messages are sent around a reload, so the bridge may be left in an
   odd state. Prefer E4 above — drive `reload` from edit mode via `script_test`.
