@@ -130,7 +130,7 @@ const kScriptTurnOff	= 0
 
 // NewDark Version
 if (GetAPIVersion() < 11){		// Currently max used API functions are from 11 = NewDark T2 v1.27 / SS2 v2.48
-		local warning = ::format("!WARNING!\a\n\tThis FM uses DScript which needs NewDark Version %d to work properly.\n\tYou are using only version %d. Please upgrade your installation to the newest version.", 11, GetAPIVersion())
+		local warning = ::format("!WARNING!\a\n\tThis FM uses DScript which needs NewDark T2 v1.27 / SS2 v2.48 or newer (API version %d) to work properly.\n\tYou are using only API version %d. Please upgrade your installation to the newest version.", 11, GetAPIVersion())
 		if (::GetDarkGame() != 1)
 			DarkUI.TextMessage(warning, 255, 60000)
 		else
