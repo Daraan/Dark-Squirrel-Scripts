@@ -1250,6 +1250,35 @@ DRenameItemOn=TurnOn;DRenameItemOff=TurnOff;DRenameItemNewName=Poisoned;DRenameI
 Multiple sources must still stack, and a second TurnOn from the same source must reset the timer
 and fade in again — check both after the payload change.
 
+### 10.6 `DDirector` `CycleMode`, `DPortal`, drunk, rename, model by count (T-247, T-250..T-253)
+
+**T-247** (`test_director_cycle.nut`). A moving-terrain camera object with `TPathInit` to `w1`,
+`TPath` `w1`->`w2`->`w3`->`w1` (speed > 0 on each):
+
+```
+DDirectorCycleMode=1;DDirectorOff=TurnOff;DDirectorDebug=1
+```
+
+Add `OnReachedWaypoint0Target=<lamp A>`, `…1Target=<lamp B>`, `…2Target=<lamp C>` (arrival sends
+TurnOn) to see which waypoint is announced. TurnOn and watch three rounds, then TurnOff on the way from `w3` to `w1`. Then repeat with speed -5,
+then 0, on the `w3`->`w1` link and TurnOn again at `w3`; and save/load on that leg.
+
+Pass: the camera keeps riding, `ReachedWaypoint0/1/2` arrive in that order each round as the camera
+gets to each point, `ReachedEndpoint` at `w3`, TurnOff restores the player. Old: script error
+"the index '-1' does not exist" at `w3`. **Only the engine can show** that the terrain takes the
+closing link by itself (that `TPathNext` moves on to `w1`); dstest moves no terrain.
+
+| Ticket | Object and Design Note | Do | Pass | Old | dstest |
+|---|---|---|---|---|---|
+| T-250 | `DPortal`: `DPortalOn=TurnOn;DPortalTarget=<obj>;DPortalXYZ=<0,0,10>`, then `DPortalDelay=1;DPortalXYZ=<0,0,10>` | TurnOn; walk in | The target, resp. the entering object after 1 s, moves up 10 | "the index 'transObj' does not exist" | `test_sfx_defects.nut` |
+| T-251 | `DDrunkPlayerTrap`: `DDrunkPlayerTrapDelay=2;DDrunkPlayerTrapRepeat=2;DDrunkPlayerTrapLength=1` | TurnOn | Starts after 2 s, three times in all | Never started | `test_sfx_defects.nut` |
+| T-252 | `DRenameItem=<name of an item>;DRenameItemAppend=[Timer]10` | TurnOn | The item's name counts down | Script error on the first tick | `test_sfx_defects.nut` |
+| T-253 | A stackable item with `DModelByCount`: `DModelByCountVar=stack` | Pick up a second one | QVar `stack` holds the count, the model changes | QVar not written | `test_sfx_defects.nut` |
+
+T-250 also: `DPortal` **without** `DPortalTarget`, walk in. Pass: the walker is teleported, which
+shows that `[source]` on `PhysEnter` is the entering object (it relies on the message's `collType`
+and `contactType` being 0).
+
 ---
 
 ## 11. Overlays

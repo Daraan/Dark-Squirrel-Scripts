@@ -1174,7 +1174,7 @@ class DRenameItem extends DTrigger
 		if (DGetParam(_script + "NoRestart", false, DN) && IsDataSet(_script + "Ticks"))
 			return
 			
-		local item 		= DGetParam(_script, self, DN)			
+		local item 		= ::DScript.StringToObjID(DGetParam(_script, self, DN))	// T-252: an id - the timer data is text, a name can't be read back.
 		local newname	= string(DGetParam(_script+"NewName", Property.Get(item,"ModelName"), DN)) // need a reference for rename function.
 		local append 	= DGetParam(_script+"Append", "", DN).tostring()
 			
@@ -1444,6 +1444,7 @@ static eDrunkData =
 			if (2 & mnA[eDrunkData.Mode])	// Push forward
 				Physics.SetVelocity(::PlayerID, orthv * (2*strengthCurrent) )
 		}
+		base.OnTimer()		// T-251: Delay, Repeat and capacitor falloff are timers too.
 	}
 
 	function DoOff(DN=null)
@@ -1581,7 +1582,7 @@ DPortalTarget="+player+#88+@M-MySpecialAIs"
 		SetData("PortalTimer", 
 				SetOneShotTimer("GoPortal", 0.1, 
 					::DScript.ArrayToString(
-						DGetParam(_script + "Target", message().transObj, DN, kReturnArray)	// T-99: hard-coded name broke under Copies.
+						DGetParam(_script + "Target", SourceObj, DN, kReturnArray)			// T-99: _script for Copies. T-250: [source] is transObj on PhysEnter, and survives Delay.
 				)));
 	}
 
@@ -1620,7 +1621,7 @@ class DModelByCount extends DStackToQVar
 //	|-- DoOn --|
 	function DoOn(DN)
 	{
-		local stack = StackToQVar() - 1	// -1 for Tweq Slot. (T-18: inherited method, not a root-table function)
+		local stack = StackToQVar(DGetParam(_script + "Var", Property.Get(self,"TrapQVar"), DN)) - 1	// -1 for Tweq Slot. T-253: writes the QVar like DStackToQVar.
 		
 		//Limited to 5 models
 		if (stack > 5)
@@ -1682,7 +1683,7 @@ class DDirector extends DObjectPanTo
 				speed 	= DGetParam(_script + "PanSpeed", 3)
 			}
 			else {
-				target = Path[GetData("Waypoint")+1]	// face the next marker.
+				target = Path[(GetData("Waypoint")+1) % Path.len()]	// face the next marker; T-247: after the last comes the first.
 				speed  = DGetParam(_script + "PanSpeed", 3)
 			}
 		}
@@ -1827,12 +1828,22 @@ class DDirector extends DObjectPanTo
 		base.OnMessage()
 	}
 	
+	function IsCycleRide(){
+	/* CycleMode needs a closing TPath link from the last point back to the first. */
+		return DGetParam(_script + "CycleMode") && ::Link.AnyExist("TPath", Path.top(), Path[0])
+	}
+	
 	function OnMovingTerrainWaypoint(){
-		local index = SetData("Waypoint", GetData("Waypoint")+1)
+		local index = GetData("Waypoint")+1
+		if (index == Path.len())									// T-247: back at the first point, via the closing link
+			index = 0
+		SetData("Waypoint", index)
 		SendMessage(self, "ReachedWaypoint" + index, index, FALSE, Path[index])
 		# Check if end.
 		if (index == Path.len() -1){
-			return DoOff(userparams(), true)
+			if (!IsCycleRide())
+				return DoOff(userparams(), true)
+			SendMessage(self, "ReachedEndpoint", Path.len(), TRUE, Path.top())	// next round: carry on like at any waypoint
 		}
 		SetNextTarget(Path[index])
 		local next_link = Link.GetOne("TPath", Path[index])
@@ -1840,7 +1851,7 @@ class DDirector extends DObjectPanTo
 		if (speed <= 0){
 			Property.Set(self,"MovingTerrain","active",FALSE);
 			if (speed == 0)
-				SetData("Jump",Path[index + 1])
+				SetData("Jump",Path[(index + 1) % Path.len()])
 			else
 				LinkTools.LinkSetData(next_link, "Speed", -speed)
 			base.OnMessage()
@@ -1863,10 +1874,15 @@ class DDirector extends DObjectPanTo
 			local nextobj = LinkDest(destlink)
 			Object.Teleport(self, vector(), vector(), nextobj)
 			Link.Destroy(destlink)
-			if (IsDataSet("Waypoint") && GetData("Waypoint")+2 < Path.len())								// case we jumped to last.
-				Link.Create("TPathNext", self, Path[GetData("Waypoint")+2])
-			else
+			if (!IsDataSet("Waypoint"))
 				return
+			local after = GetData("Waypoint")+2
+			if (after >= Path.len()){
+				if (!IsCycleRide())									// case we jumped to last.
+					return
+				after %= Path.len()
+			}
+			Link.Create("TPathNext", self, Path[after])
 			if (!OnMovingTerrainWaypoint())
 				return												// Pause
 		}
@@ -1973,65 +1989,51 @@ class DDirector extends DObjectPanTo
 		ClearData("Jump")
 		if (!Path)										// TurnOff before any TurnOn: nothing to tear down (Path is only built in GetPath).
 			return
-		if (DGetParam(_script + "CycleMode") 
-			&& Link.AnyExist("TPath",Path.top(),Path[0])
-			&& (notcanceled || (DGetParam(_script + "Off", DefOff, DN, kReturnArray).find(message().message) == null)))
-		{
-			SendMessage(self, "ReachedEndpoint", Path.len(), TRUE, Path.top())
-			// Link.Destroy(Link.GetOne("TPathInit", self))
-			// Link.Create("TPathInit", self, Path.top())
-			// DoOn(DN)
-			SetData("Waypoint", -2)
-			OnMovingTerrainWaypoint()
+		// If the last link has a pause set do it manually.
+		if (!IsDataSet("ReachedEnd")){
+			local lastpause = LinkTools.LinkGetData(Link.GetOne("~TPath",Path.top()),"Pause (ms)")
+			if (lastpause && notcanceled){ 
+				SetData("ReachedEnd")
+				return SetOneShotTimer("EndReached", lastpause / 1000)
+			}
 		}
+		else ClearData("ReachedEnd")
+		StopWaypointRepeats(DN)						// T-211: the ride is over; ReachedEndpoint/Canceled below may start their own
+		ClearData("Active")							// ends the pan timer chain
+		if (notcanceled)
+			SendMessage(self, "ReachedEndpoint", ClearData("Waypoint"), TRUE, Path.top())
 		else 
-		{	
-			// If the last link has a pause set do it manually.
-			if (!IsDataSet("ReachedEnd")){
-				local lastpause = LinkTools.LinkGetData(Link.GetOne("~TPath",Path.top()),"Pause (ms)")
-				if (lastpause && notcanceled){ 
-					SetData("ReachedEnd")
-					return SetOneShotTimer("EndReached", lastpause / 1000)
-				}
+		{
+			SendMessage(self, "Canceled", GetData("Waypoint"), null, Path[ClearData("Waypoint")])
+		}
+		Link.Destroy(Link.GetOne("TPathNext", self))
+		Object.Teleport(self, vector(), vector(), Path[0])
+		Link.Create("TPathNext",self,Path[1])
+		
+		Path = null									// Free memory
+		# End Terrain stuff
+		::DHandler.PerFrame_DeRegister(this)
+		
+		# Restore Player
+		Quest.Delete("HIDE_UI_ELEMENTS")
+		::Camera.ForceCameraReturn()
+		::Link.Destroy(::Link.GetOne("Contains",::PlayerID, -1))
+		local pos = DGetParam(_script + "PlayerEndPos")
+		local rot = DGetParam(_script + "PlayerEndRot")
+		if (pos){
+			if (typeof pos != "vector"){
+				if (rot && typeof rot != "vector")
+					DObjectFaceTarget.ObjectFaceTarget(pos, rot)
+				::Object.Teleport(::PlayerID, vector(), vector(), pos)		// Teleport to an object.
 			}
-			else ClearData("ReachedEnd")
-			StopWaypointRepeats(DN)						// T-211: the ride is over; ReachedEndpoint/Canceled below may start their own
-			ClearData("Active")							// ends the pan timer chain
-			if (notcanceled)
-				SendMessage(self, "ReachedEndpoint", ClearData("Waypoint"), TRUE, Path.top())
-			else 
-			{
-				SendMessage(self, "Canceled", GetData("Waypoint"), null, Path[ClearData("Waypoint")])
+			else
+				::Object.Teleport(::PlayerID, pos, rot)						// Add custom location, rot.
+		} else if (rot){
+			if (typeof rot != "vector"){
+				::DObjectFaceTarget.ObjectFaceTarget(::PlayerID, rot)
 			}
-			Link.Destroy(Link.GetOne("TPathNext", self))
-			Object.Teleport(self, vector(), vector(), Path[0])
-			Link.Create("TPathNext",self,Path[1])
-			
-			Path = null									// Free memory
-			# End Terrain stuff
-			::DHandler.PerFrame_DeRegister(this)
-			
-			# Restore Player
-			Quest.Delete("HIDE_UI_ELEMENTS")
-			::Camera.ForceCameraReturn()
-			::Link.Destroy(::Link.GetOne("Contains",::PlayerID, -1))
-			local pos = DGetParam(_script + "PlayerEndPos")
-			local rot = DGetParam(_script + "PlayerEndRot")
-			if (pos){
-				if (typeof pos != "vector"){
-					if (rot && typeof rot != "vector")
-						DObjectFaceTarget.ObjectFaceTarget(pos, rot)
-					::Object.Teleport(::PlayerID, vector(), vector(), pos)		// Teleport to an object.
-				}
-				else
-					::Object.Teleport(::PlayerID, pos, rot)						// Add custom location, rot.
-			} else if (rot){
-				if (typeof rot != "vector"){
-					::DObjectFaceTarget.ObjectFaceTarget(::PlayerID, rot)
-				}
-				else
-					::DScript.SetFacingForced(::PlayerID, rot)
-			}
+			else
+				::DScript.SetFacingForced(::PlayerID, rot)
 		}
 	}
 	
