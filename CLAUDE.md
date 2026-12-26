@@ -51,6 +51,8 @@ but model new scripts on the V2 classes above.
   by [`tools/odt_docgen.py`](tools/odt_docgen.py): edit the section text in that script and
   regenerate; the `.odt` itself is output. `DScript0.71.odt` is the generator's input — keep it as
   is. Where manual and code disagree, the code wins.
+  [`tools/odt_to_html.py`](tools/odt_to_html.py) turns it into the GitHub Pages site
+  (`.github/workflows/pages.yml`; output `_site/`, never committed).
 - `DOC/squirrel_script/` — the **`squirrel.osm` engine API** everything here is built on. Check it
   before assuming a primitive is DScript's rather than the engine's:
   - `Custom-API-reference*.nut` — **prefer these**: hand-improved supersets of the
@@ -202,6 +204,13 @@ Flags encoding damage (not UTF-8, U+FFFD) and structural damage (bracket balance
 drifting from the base — what deleting the sole `print()` body of an `if` looks like). Compare
 against the commit right before your edit: bracket counts include brackets in strings and
 comments, so a distant base reports drift from legitimate fixes. It is not a syntax check.
+
+### Git history
+
+History was rewritten on 2026-12-26 (author identity); every commit hash from before that date is
+obsolete. The old-to-new map is kept outside the repo on purpose (attached to the Kepler task; ask
+the user). Branch from, merge and push only the current `origin/*` heads — never an old hash, a
+pre-rewrite clone or `refs/kepler/sync/*` (those bring the old history back).
 
 ### Searching
 

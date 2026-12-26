@@ -1,0 +1,40 @@
+# Publishes the manual: DScript0.81.odt converted to HTML. Change the branch once this is on master.
+name: pages
+
+on:
+  push:
+    branches: [kepler/explore-current-project-state]
+    paths:
+      - DOC/squirrel_script/DScript0.81.odt
+      - tools/odt_to_html.py
+      - tests/test_odt_to_html.py
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -m unittest tests.test_odt_to_html
+      - run: python3 tools/odt_to_html.py --out _site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

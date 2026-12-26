@@ -82,7 +82,8 @@ did not fire. Errors appear in `monolog.txt` (editor) or `Thief2.log` / `Shock2.
 
 - [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) — what is broken in this pre-alpha. Start here.
 - [`docs/OPEN_TASKS.md`](docs/OPEN_TASKS.md) — the developer task list, with file:line.
-- `DOC/squirrel_script/DScript0.81.odt` — the user manual for this version. The old v0.28a manual,
+- [**The user manual**](https://daraan.github.io/Dark-Squirrel-Scripts/) for this version, online.
+  Source: `DOC/squirrel_script/DScript0.81.odt`. The old v0.28a manual,
   `docs/DScript Documentation.pdf`, is superseded.
 - [`CLAUDE.md`](CLAUDE.md) — the developer/agent guide: architecture, gotchas, how to test.
 - `docs/userDefineLang_Squirrel DScript.xml` — **Notepad++** user-defined language: syntax

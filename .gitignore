@@ -5,6 +5,7 @@ obj/
 .claude.local.md
 .claude/settings.local.json
 __pycache__/
+_site/
 tools/sqtest/build/
 tools/sqtest/src/
 tools/sqtest/tmp_*.txt
