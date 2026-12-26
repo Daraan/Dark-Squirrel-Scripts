@@ -231,14 +231,22 @@ below, and nothing from it is used in this repo.
 
 ### 7.1 Template mission
 
-- **No downloadable blank/template T2 `.mis` with reuse terms was found.** The Basic Toolkit only
+- **Template found (via the user): Thief 2 Startpack 1.1 by Brethren** (TTLG "Dromed Startpack",
+  t=149664; Google Drive zip). `StartingRoom.mis` is a built NewDark mission (`WREXT`, `ROOM_DB`,
+  `AIPATH`) naming stock `dark.gam`, with a lit starting room, `StartingPoint` (obj 43 at
+  157.46, 37.51, −1.92), inventory, sky, and "blue rooms" of clonable stairs, primitives, liquids
+  and items **P** (file read with `tools/mis_info.py`, readme read). Its readme states **no
+  licence or distribution terms**: fine for local live tests, ask the author before shipping a
+  demo built on it. It also bundles stock LGS `gen.osm`/`convict.osm` — keep those out of the
+  repo. Usage: [`demos/startpack/`](../../demos/startpack/README.md).
+- Before that: **no downloadable blank/template T2 `.mis` with reuse terms was found** by search. The Basic Toolkit only
   adds an "Open Template" menu entry for `levels\template.mis` and a commented
   `;load_file levels\template.mis` in its `StartUp.cmd` **P** — the file itself is not shipped.
   FM source repos (vfig/newbridge: Thief Gold, WTFPL; JarrodDoyle FMs: no licence) and tutorial
   demos (starforge: no terms or "package kept intact") are not usable as a redistributed base.
 - `new_world` is the "empty world with the defaults" (`build_room.cmd` starts with it). Check
   your own install for a `levels\template.mis` on test day — the toolkit expects one there.
-- So **our template is the room we build once** (`demos/README.md` §1, by hand or by
+- For anything we ship, **our own template is the room we build once** (`demos/README.md` §1, by hand or by
   `build_room.cmd`), saved as `dsdemo.mis` and committed as our own content. Every further demo
   copies it and adds a DML.
 - **DromEd2 EULA** (`DromEd2 License.txt`, in the same mirror) **P**: a distributed level must be
