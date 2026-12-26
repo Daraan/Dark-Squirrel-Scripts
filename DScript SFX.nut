@@ -1858,20 +1858,30 @@ class DDirector extends DObjectPanTo
 	function LockPlayer(lock){
 	/* T-233: NewDark 1.28+ Camera.LockMovement keeps the player from walking off while the camera rides. Opt-in
 		(kDDirectorLockMovement) until DromEd confirms what it locks. Not with Freelook or AllowCancel=2, where the player
-		is meant to look or cancel. Unlocks unconditionally: unlocking an unlocked camera is assumed harmless. */
-		if (!::getconsttable().kDDirectorLockMovement || !::DScript.HasEngine("Camera.LockMovement"))
+		is meant to look or cancel. "MoveLocked" remembers our own lock: the unlock releases only that one, even if the
+		switch or the Design Note changed in between. */
+		if (!::DScript.HasEngine("Camera.LockMovement"))
 			return
-		if (lock && (DGetParam(_script + "Freelook", false) || DGetParam(_script + "AllowCancel") == 2))
+		if (!lock){
+			if (IsDataSet("MoveLocked")){
+				ClearData("MoveLocked")
+				::Camera.LockMovement(false)
+			}
 			return
-		::Camera.LockMovement(lock)
+		}
+		if (!::getconsttable().kDDirectorLockMovement || DGetParam(_script + "Freelook", false) || DGetParam(_script + "AllowCancel") == 2)
+			return
+		SetData("MoveLocked", true)
+		::Camera.LockMovement(true)
 	}
 
 	function OnBeginScript(){
 		local DN = userparams()
 		if (IsDataSet("Active")){
-			LockPlayer(true)											// T-233: a save may not keep the lock
+			if (IsDataSet("MoveLocked"))
+				LockPlayer(true)										// T-233: a save may not keep the lock
 			GetPath()
-			if (!DGetParam(_script + "FixedTime", true, DN))			// Else handled via base timer. T-240: the default is FixedTime (DoOn); a missing key re-registered a timer ride per frame and threw on a null database
+			if (!DGetParam(_script + "FixedTime", true, DN) && !DGetParam(_script + "Freelook", false, DN))	// Else handled via base timer, or a Freelook ride (no updates). T-240: the default is FixedTime (DoOn); a missing key re-registered a timer ride per frame and threw on a null database
 				::DHandler.PerFrame_ReRegister(this, 1)
 		}
 		DN[_script + "AutoOff"] <- false

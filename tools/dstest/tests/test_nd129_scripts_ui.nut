@@ -64,13 +64,56 @@ DTest("T-228: API 12 + kDAddScriptViaLink adds one Script link, keeps slot 4 fre
 	}, { kDAddScriptViaLink = true })
 })
 
-DTest("T-228: link mode TurnOff without a matching link falls back to clearing the slot (older save)", function () {
+DTest("T-228: link mode TurnOff without a matching link clears the slot only if it holds this script", function () {
 	WithApi12(function () {
 		local r = AddScriptRig("DAddScriptScript=\"TestAddedScript\"")
 		Property.Add(r.target, "Scripts")
-		Property.Set(r.target, "Scripts", "Script 3", "TestAddedScript")
+		Property.Set(r.target, "Scripts", "Script 3", "ForeignScript")
+		Off(r.trap)
+		AssertEq(Property.Get(r.target, "Scripts", "Script 3"), "ForeignScript", "another mod's slot 4 survives a stray TurnOff")
+		Property.Set(r.target, "Scripts", "Script 3", "TestAddedScript")	// added to the slot before the switch (older save)
 		Off(r.trap)
 		AssertEq(Property.Get(r.target, "Scripts", "Script 3"), "")
+	}, { kDAddScriptViaLink = true })
+})
+
+DTest("T-228: link mode adds no link when a slot of the object or its archetype already names the script", function () {
+	WithApi12(function () {
+		local r = AddScriptRig("DAddScriptScript=\"TestAddedScript\"")
+		local arch = Object.Archetype(r.target)
+		Property.Add(arch, "Scripts")
+		Property.Set(arch, "Scripts", "Script 1", "testaddedscript")		// case-insensitive, like the engine
+		On(r.trap)
+		AssertEq(ScriptLinks(r.target).len(), 0)
+		Property.Set(arch, "Scripts", "Script 1", "")
+	}, { kDAddScriptViaLink = true })
+})
+
+local function UndercoverRig(slot3) {
+	local ai = World.NewObj("Marker")
+	Property.Add(ai, "AI_Alertness"); Property.Set(ai, "AI_Alertness", "Level", 0)
+	if (slot3) { Property.Add(ai, "Scripts"); Property.Set(ai, "Scripts", "Script 3", slot3) }
+	local trap = World.NewObj("Marker")
+	World.SetDN(trap, "DImUndercoverOn=TurnOn;DImUndercoverMode=4;DImUndercoverAutoOff=1;DImUndercoverSelfLit=0;DImUndercoverTarget=" + ai)
+	World.AddScript(trap, "DImUndercover")
+	On(trap)
+	return ai
+}
+
+DTest("T-228: DImUndercover with slot 4 taken uses a Script link only in link mode, never beside another DNotSuspAI", function () {
+	local ai = UndercoverRig("ForeignScript")								// API 11: the metaproperty fallback
+	AssertEq(ScriptLinks(ai).len(), 0)
+	AssertTrue(Object.HasMetaProperty(ai, "M-DUndercover8"), "metaproperty fallback")
+	WithApi12(function () {
+		local ai2 = UndercoverRig("ForeignScript")
+		AssertEq(ScriptLinks(ai2).len(), 1); AssertEq(ScriptLinks(ai2)[0], "DNotSuspAI")
+		AssertFalse(Object.HasMetaProperty(ai2, "M-DUndercover8"))
+		AssertEq(Property.Get(ai2, "Scripts", "Script 3"), "ForeignScript")
+		local ai3 = UndercoverRig("DNotSuspAI3")							// another level: no second DNotSuspAI script
+		AssertEq(ScriptLinks(ai3).len(), 0)
+		local ai4 = UndercoverRig("")										// slot free: the slot, as before
+		AssertEq(Property.Get(ai4, "Scripts", "Script 3"), "DNotSuspAI")
+		AssertEq(ScriptLinks(ai4).len(), 0)
 	}, { kDAddScriptViaLink = true })
 })
 
@@ -95,6 +138,7 @@ DTest("T-230: API 11 - a file only in a mod path is not found", function () {
 	::DScript._FileLocCache.clear()
 	AssertEq(FileRig().DCheckString(">>dstest_nd129_a.txt>Key"), null)
 	AssertEq(::DScript.FindInModPaths("dstest_nd129_a.txt"), null)
+	::gMockModPaths = []
 })
 
 DTest("T-230: API 12 - after a miss the mod paths are tried in order, the hit is cached", function () {
@@ -167,6 +211,16 @@ DTest("T-233: API 12 - switch off (default): no lock", function () {
 	})
 })
 
+DTest("T-233: an unlock after the switch went off still releases our own lock (mid-ride save)", function () {
+	WithApi12(function () {
+		local dir = DirectorRig("")
+		WithConsts({ kDDirectorLockMovement = true }, function () { On(dir) })
+		Off(dir)															// switch back off
+		local calls = World.TraceCalls("Camera", "LockMovement")
+		AssertEq(calls.len(), 2); AssertEq(calls[1][0], false)
+	})
+})
+
 DTest("T-233: API 12 + kDDirectorLockMovement locks for the ride and unlocks at its end", function () {
 	WithApi12(function () {
 		local dir = DirectorRig("")
@@ -183,7 +237,7 @@ DTest("T-233: API 12 + kDDirectorLockMovement locks for the ride and unlocks at 
 	}, { kDDirectorLockMovement = true })
 })
 
-DTest("T-233: no lock with Freelook or AllowCancel=2, the unlock still runs", function () {
+DTest("T-233: no lock with Freelook or AllowCancel=2, and no unlock either", function () {
 	WithApi12(function () {
 		foreach (dn in ["DDirectorFreelook=1", "DDirectorAllowCancel=2"]) {
 			World.trace.clear()
@@ -191,8 +245,7 @@ DTest("T-233: no lock with Freelook or AllowCancel=2, the unlock still runs", fu
 			On(dir)
 			AssertEq(World.TraceCalls("Camera", "LockMovement").len(), 0, dn)
 			Off(dir)
-			local calls = World.TraceCalls("Camera", "LockMovement")
-			AssertEq(calls.len(), 1, dn); AssertEq(calls[0][0], false)
+			AssertEq(World.TraceCalls("Camera", "LockMovement").len(), 0, dn + ": nothing of ours to unlock")
 		}
 	}, { kDDirectorLockMovement = true })
 })
