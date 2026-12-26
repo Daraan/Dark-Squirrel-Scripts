@@ -981,7 +981,7 @@ class DSubInventory extends DInventoryMaster
 			beenremoved = true
 			::Container.Remove(self)
 			Object.Teleport(self,vector(),vector(),::DHandler.self)
-		} else if (message().event == eContainsEvent.kContainAdd && beenremoved && ::Container.IsHeld(OBJ_WILDCARD,self) == eContainType.ECONTAIN_NULL){
+		} else if (message().event == eContainsEvent.kContainAdd && beenremoved && ::Container.IsHeld(OBJ_WILDCARD,self) == ECONTAIN_NULL){
 			local selection = DarkUI.InvItem()
 			::print("eection " + DScript.GetObjectName(selection))
 			::Container.Add(self, ::PlayerID)
@@ -999,7 +999,7 @@ class DInventoryDummy extends SqRootScript
 		if ("DInventoryMaster" in ::DHandler.Extern)		// a pure DSubInventory setup has no master registered (proper sub routing needs a back-link).
 			::DHandler.Extern.DInventoryMaster.DoOff()
 		SendMessage(real,"Selecting")											// For Subcontainers.
-		if (::Container.IsHeld(::PlayerID,real) == eContainType.ECONTAIN_NULL)
+		if (::Container.IsHeld(::PlayerID,real) == ECONTAIN_NULL)
 			::Container.Add(real, ::PlayerID)
 		DarkUI.InvSelect(real)
 	}	
@@ -1051,7 +1051,7 @@ exception = null						// Fixes deselection. If an item is picked up that does be
 		if (message().event == eContainsEvent.kContainAdd && message().container == ::PlayerID){
 			local sub = GetInventory()
 			DPrint("Would like to go to " + DScript.GetObjectName(sub,true) + sub)
-			if (::Container.IsHeld(OBJ_WILDCARD,sub) == eContainType.ECONTAIN_NULL){	// If the subinventory is not held, move it to the player.
+			if (::Container.IsHeld(OBJ_WILDCARD,sub) == ECONTAIN_NULL){	// If the subinventory is not held, move it to the player.
 				//DoOn()
 				exception = true
 				::Container.Add(sub, ObjID("player"))									// Even if sub sub, this should be fine.
@@ -1076,7 +1076,7 @@ exception = null						// Fixes deselection. If an item is picked up that does be
 	function OnCheckStatus(){
 		if (exception)
 			return exception = null
-		if (Container.IsHeld(ObjID("player"),self) != eContainType.ECONTAIN_NULL){	// Values from -3 to 0, Generic Contents should be 0. PlayerID not present.
+		if (Container.IsHeld(ObjID("player"),self) != ECONTAIN_NULL){	// Values from -3 to 0, Generic Contents should be 0. PlayerID not present.
 			::Container.Add(self, GetInventory())
 		}
 	}

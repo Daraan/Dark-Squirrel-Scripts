@@ -74,6 +74,7 @@ const TRAPF_INVERT = 2
 const TRAPF_NOON = 4
 const TRAPF_NOOFF = 8
 
+const ECONTAIN_NULL = 2147483647		// a bare constant in squirrel.osm, there is no eContainType enum
 enum eScrMsgFlags { kSMF_MsgSent = 1, kSMF_MsgBlock = 2, kSMF_MsgSendToProxy = 4, kSMF_MsgPostToOwner = 8 }
 enum eScrTimedMsgKind { kSTM_OneShot = 0, kSTM_Periodic = 1 }
 enum eKeyUse { kKeyUseDefault = 0, kKeyUseOpen = 1, kKeyUseClose = 2, kKeyUseCheck = 3 }
@@ -1064,8 +1065,10 @@ class _MockService {
 	}
 	// engine quirk: returns 0 (the contain type) when held, 0x7FFFFFFF when not
 	function IsHeld(cont, obj) {
-		local r = ::World.Obj(cont)
-		if (r != null && r.contains.find(::_ObjID(obj)) != null) return 0
+		local r = ::World.Obj(cont), id = ::_ObjID(obj)
+		if (r != null && r.contains.find(id) != null) return 0
+		if (::_ObjID(cont) == 0)		// OBJ_WILDCARD: any container (assumed, unverified in DromEd)
+			foreach (_, c in ::World.objs) if (c.contains.find(id) != null) return 0
 		return 2147483647
 	}
 })()

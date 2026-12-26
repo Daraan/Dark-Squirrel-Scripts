@@ -622,7 +622,7 @@ DScript <- {
 		// Boolean tests
 		DESCENDED		= ::Object.InheritsFrom.bindenv(::Object)
 		HASPROP 		= ::Property.Possessed.bindenv(::Property)
-		CONTAINED 		= @(containee, container = OBJ_WILDCARD) (::Container.isHeld(container, containee) != eContainType.ECONTAIN_NULL)
+		CONTAINED 		= @(containee, container = OBJ_WILDCARD) (::Container.IsHeld(container, containee) != ECONTAIN_NULL)
 		CODE			= function (check, input = null){				// like the " operator, checks if the ends matches the input.
 							if (input == null)
 								input = NEW								
