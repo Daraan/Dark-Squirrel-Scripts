@@ -93,3 +93,30 @@ DTest("T-252: DRenameItem with an object name and [Timer] counts down", function
 	World.Advance(1.1)
 	AssertEq(Property.Get(item, "GameName"), ":\"Key 0:01\"")
 })
+
+// ---------------------------------------------------------------- DModelByCount (T-253)
+
+local function Stack(dn) {
+	local item = World.NewObj("Marker")
+	Property.SetSimple(item, "StackCount", 3)
+	World.SetDN(item, dn)
+	World.AddScript(item, "DModelByCount")
+	Link.Create("Contains", ::PlayerID, item)
+	World.SendSpecial("Combine", 0, item, { combiner = 0 })
+	return item
+}
+
+DTest("T-253: DModelByCount writes the stack count to DModelByCountVar", function () {
+	Stack("DModelByCountVar=dstest_models")
+	AssertEq(Quest.Get("dstest_models"), 3)
+})
+
+DTest("T-253: DModelByCount falls back to the Trap->Quest Var property", function () {
+	local item = World.NewObj("Marker")
+	Property.SetSimple(item, "StackCount", 4)
+	Property.SetSimple(item, "TrapQVar", "dstest_models_prop")
+	World.AddScript(item, "DModelByCount")
+	Link.Create("Contains", ::PlayerID, item)
+	World.SendSpecial("Combine", 0, item, { combiner = 0 })
+	AssertEq(Quest.Get("dstest_models_prop"), 4)
+})

@@ -1621,7 +1621,7 @@ class DModelByCount extends DStackToQVar
 //	|-- DoOn --|
 	function DoOn(DN)
 	{
-		local stack = StackToQVar() - 1	// -1 for Tweq Slot. (T-18: inherited method, not a root-table function)
+		local stack = StackToQVar(DGetParam(_script + "Var", Property.Get(self,"TrapQVar"), DN)) - 1	// -1 for Tweq Slot. T-253: writes the QVar like DStackToQVar.
 		
 		//Limited to 5 models
 		if (stack > 5)
