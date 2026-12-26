@@ -1,0 +1,181 @@
+Verbatim scripting-related excerpts from the NewDark 1.29 "release_notes.txt" and "modders_notes.txt".
+Source: RoguePatcher redistribution, codeberg.org/keepers-compound/kc-roguepatcher, commit 0e355105dd.
+Only lines that concern scripting are kept; everything else is omitted.
+
+==== release_notes.txt: Changes and fixes for v1.29 ====
+
+General:
+ - added support for TTF/OTF fonts
+ - added support for UTF-8 text
+ - added new AnimTexture script service routines: ChangeAllTextures, ChangeSingleTexture
+ - fixed movie file name extensions not being stripped when being played from scripts
+ - fixed script module name retrieval sometimes failing for buggy OSMs
+ - fixed sounds from scripts playing from a random object after a briefcase load
+
+Other:
+ - fixed LinkNotify messages being bound incorrectly in Squirrel
+ - updated the Squirrel OSM to account for new scripting features
+
+==== release_notes.txt: Changes and fixes for v1.28 ====
+
+General:
+ - added "[+][-]QuestVar" DML command for manipulating quest variables
+ - added "#!script" DML command for dropping script modules
+ - added "[!]SCR" DML fingerprinting method for determining whether a script module is loaded
+ - added script manager methods for scripts to generically get parameters from objects: GetAllScriptParams,
+   HasScriptParam, GetScriptParam
+ - added script manager methods for scripts to get the currenctly active script modules: GetModuleCount, GetModule
+ - added support for using all previously unavailable script service routines in T1
+ - added new AI script service routines: SetFaceVisage
+ - added new AnimTexture script service routines: ChangeTextureLoc
+ - added new Camera script service routines: LockMovement
+ - added new DarkGame script service routines: NoMove, PlayerMode, GetPlayerMode, Frob, SaveGame
+ - added new DarkUI script service routines: TextMessageFormatted
+ - added new Engine script service routines: SetTagBlock, GetTagBlock
+ - added new Link script service routines: BroadcastOnAllLinksMany
+ - added a new Listener script service for installing hooks into certain subsystems: SubscribeProperty,
+   UnsubscribeProperty, SubscribeObject, UnsubscribeObject, SubscribeLink, UnsubscribeLink, SubscribeHierarchy,
+   UnsubscribeHierarchy
+ - added new Object script service routines: SetArchetype, FindDescendantsSpatial, FindScriptDonor, AnyExist, GetAll,
+   GetOne
+ - added new Property script service routines: GetIndexed, SetIndexed, SetLocalIndexed
+ - added new Quest script service routines: GetFirst, GetNext
+ - added new Sound script service routines: SongChange, SongSetTheme
+ - added new Version script service routines: GetModPath
+ - added "Script" link flavor to permit easily adding an arbitrary number of supplemental scripts to an object
+ - added support for nested script module initialization
+ - added support for replacing textures assigned to "SKY_HACK" in AnimTexture.ChangeTexture
+ - added "script_ping" command for sending a message to an object or an archetype's descendants and optionally providing
+   three data parameters. This works in both DromEd and the game executable
+ - added "text_message_alignment" configuration variable for selecting the default on-screen message alignment
+ - added "text_message_font" configuration variable for selecting the default on-screen message font
+ - added "FromSelf" trap flag for trap-like scripts to determine whether self-referential triggers are allowed
+ - fixed an issue that prevented the "Pore Size" field of the "Physics/Model/Attributes" property from being set by 
+   scripts or dbmods
+ - fixed an original oversight that prevented an "InvFocus" message from being relayed when an inventory item is focused
+   under some circumstances
+ - fixed a crash when attempting to use the "script_test" command in the game executable
+
+DromEd:
+ - added "check_scripts" command for determining if any object has multiple instances of a script
+ - added "script_spy_obj" and "script_unspy_obj" commands for toggling script message spying on an object
+ - fields of the "Scripts" property are now cleared when it is initially added
+
+Other:
+ - added "sq_include" and "sq_exclude" configuration variables for explicitly including or excluding Squirrel script
+   files
+ - added SetPeriodicTimer and LinkSource methods for Squirrel scripts
+ - added a statistically superior and faster random number generator
+ - updated the Squirrel OSM to account for new scripting features
+
+==== modders_notes.txt ====
+
+TTF/OTF Fonts and UTF-8 Support
+-------------------------------
+
+Vector TTF/OTF fonts can be used instead of the bespoke bitmap fonts previously required for all text. When these
+new fonts are used, all text is decoded as UTF-8 to facilitate text localization to non-ASCII languages and the use
+of special characters. These fonts are configured with a separate font definition resource, which is used to
+provide the settings with which the font is rendered. See separate font documentation "font-sample.fon" for more
+information.
+
+==== modders_notes.txt ====
+
+Script Service Updates
+----------------------
+
+A couple of new script services have been added, and a few additions to existing ones (new marked with *):
+
+    Camera, DarkGame, DarkOverlay(*), Debug, Engine(*), Listener(*), Object, Physics, ShockOverlay(*), Version(*)
+
+See "script_services.txt" and other script related documentation for details.
+
+==== modders_notes.txt ====
+
+New Script Messages
+-------------------
+
+"CameraAttach"
+   Message data:
+       <none>
+   Description:
+       Sent to the object the camera was just attached to. Will not get sent to player during init when camera is
+       initially attached to player during setup.
+
+"CameraDetach"
+   Message data:
+       <none>
+   Description:
+       Sent to the object from which the camera was just detached from. This message is sent prior to any
+       subsequent "CameraAttach" message.
+
+"PropNotify"
+   Message data:
+       ePropertyListenMsg type
+       const char *propname
+       ObjID obj
+       ObjID donor
+   Description:
+       Sent to an object that is subscribed to property updates from the Listener service. The type describes the
+       interest the message is notifying for, the property name specified the property for which the notification
+       occurred, and the object and donor describe the relationship of the property and the object.
+
+"ObjNotify"
+   Message data:
+       eObjNotifyMsg type
+       ObjID obj
+   Description:
+       Sent to an object that is subscribed to object updates from the Listener service. The type describes the
+       interest the message is notifying for and the object is that which is notifying.
+
+"LinkNotify"
+   Message data:
+       eRelationListenMsg type
+       LinkID id
+       ObjID source
+       ObjID dest
+       RelationID flavor
+   Description:
+       Sent to an object that is subscribed to link updates from the Listener service. The type describes the
+       interest the message is notifying for and the ID, source, dest, and flavor describe the characteristics of
+       the relevant link.
+
+"TraitNotify"
+   Message data:
+       eHierarchyMsgKind type
+       ObjID obj
+       ObjID donor
+   Description:
+       Sent to an object that is subscribed to hierarchy updates from the Listener service. The type describes the
+       interest the message is notifying for and the object and donor describe the relationship of the trait and
+       object.
+
+==== modders_notes.txt ====
+
+New Link: "Script"
+------------------
+
+This link type can be used to assign supplemental scripts to objects beyond those specified in the "Scripts"
+property. It is a special link type that is directionless, meaning that its source and destination objects are
+necessarily the same. Similar to "ScriptParams", there is a text data field, which is where the name of the script
+to be assigned should be placed.
+
+The scripts specified in these links are enumerated after those specified in the property and are only processed
+for objects also possessing the "Scripts" property.
+
+==== modders_notes.txt ====
+
+Changed Prop: Script->"Trap Control Flags"
+------------------------------------------
+
+Added "FromSelf" flag for scripts to determine whether self-triggers should be allowed on traps, which T1 and T2,
+for example, disagree on.
+
+
+Changed Prop: Script->"Trap Control Flags" (SS2)
+------------------------------------------------
+
+The property that was originally named "Trap Control Flags" in Shock, is now known as "Trip Control Flags". This
+is to avoid confusion with another Dark property named the same, which was introduced to the engine after Shock.
+The reason the Shock one was renamed is because it was inappropriately named to begin with. All internal names
+and code related to the property refer to it as "Trip Flags".
