@@ -1806,7 +1806,7 @@ Run on **T2 v1.29** DromEd; the "API 11" lines on **T2 v1.27** (or confirm by re
 nothing new was called). Evals go through the MCP bridge (`eval` op, one expression) — on 1.29 the
 bridge itself is the first thing to check (19.3 step 1).
 
-### 19.3 NewDark 1.29 — scripts, paths, UI, bridge (T-228, T-230, T-232, T-233, T-238, T-239, T-240 — `873a930`, `lane/nd-scripts-ui`)
+### 19.3 NewDark 1.29 — scripts, paths, UI, bridge (T-228, T-230, T-232, T-233, T-238, T-239, T-240 — `873a930`, `0326cec`, `lane/nd-scripts-ui`)
 
 Both new switches are consts in `DSConfigDefault.nut`, **off** by default. Turn one on with a line in
 `DSConfigMyFM.nut` (`const kDAddScriptViaLink = true`), then `script_reload`.
@@ -1852,14 +1852,15 @@ with a `ControlDevice` link to a door; trap `A` with `DAddScript`, Design Note
    link present. If `T`'s archetype already lists `DRelayTrap` in a slot, no link is added.
 6. `DImUndercover` with mode 8 on an AI whose slot 4 holds a foreign script: it gets a
    `DNotSuspAI` `Script` link instead of the `M-DUndercover8` metaproperty (with another `DNotSuspAI*`
-   level in slot 4 it keeps the metaproperty).
+   level in slot 4 or as a link it keeps the metaproperty). `TurnOff` of the undercover object
+   removes the link, as it removes the metaproperty.
 - **Switch off / 1.27:** the old behaviour — `Script 3` written and cleared (§9.4).
 - If step 2 holds, propose flipping the default to `true`.
 
 **5. `>` mod paths (T-230).**
 ```
-(function(){ local s = ::string(); local r = ::Version.GetModPath(s, 0); return r + " '" + s + "'" })()
-(function(){ local s = ::string(); local r = ::Version.GetModPath(s, -1); return r + " '" + s + "'" })()
+(function(){ local s = ::string(); local r = ::Version.GetModPath(s, 0); return r + " '" + s.tostring() + "'" })()
+(function(){ local s = ::string(); local r = ::Version.GetModPath(s, -1); return r + " '" + s.tostring() + "'" })()
 ```
 Record both (index 0 path; the `-1` join format; return value 0/1). Then, with a mod path configured.
 For a non-`.str` file `>` ignores the path field and looks the name up relative to each search root,

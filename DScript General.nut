@@ -702,7 +702,7 @@ DefOn="FrobInvEnd"			//Default using the object with the script in your inventor
 						{
 							Property.Set(t,"Scripts","Script 3","DNotSuspAI"+maxAlert)
 						}
-						else if (!(typeof i == "string" && ::startswith(i, "DNotSuspAI")) && ::DAddScript.UseScriptLink())	// T-228: slot taken by a foreign script - a Script link needs no free slot. Not beside another DNotSuspAI level.
+						else if (!(typeof i == "string" && ::startswith(i, "DNotSuspAI")) && ::DAddScript.UseScriptLink() && !UndercoverLinks(t).len())	// T-228: slot taken by a foreign script - a Script link needs no free slot. Not beside another DNotSuspAI level.
 							::DAddScript.AddScriptLink(t, "DNotSuspAI"+maxAlert)
 						else
 						{
@@ -744,6 +744,16 @@ DefOn="FrobInvEnd"			//Default using the object with the script in your inventor
 			{DoOff(userparams())}
 	}
 
+	function UndercoverLinks(t){								// T-228: the DNotSuspAI* Script links on t
+		local out = []
+		foreach (l in Link.GetAll("Script", t, t)){
+			local name = LinkTools.LinkGetData(l, "")
+			if (typeof name == "string" && ::startswith(name, "DNotSuspAI"))
+				out.append(l)
+		}
+		return out
+	}
+
 	function DoOff(DN)		//Cleanup
 	{
 		Property.Remove(::PlayerID,"SelfLit")
@@ -766,6 +776,9 @@ DefOn="FrobInvEnd"			//Default using the object with the script in your inventor
 				if (Object.Exists("M-DUndercover" + i))
 					Object.RemoveMetaProperty(t,"M-DUndercover" + i)
 			}
+			if (::DAddScript.UseScriptLink())							// T-228: the link replaces the M-DUndercover8 fallback, so it goes too
+				foreach (l in UndercoverLinks(t))
+					Link.Destroy(l)
 				
 			local link = Link.GetOne("AIAwareness",t,::PlayerID)				// Remove or keep AIAwarenessLinks if visible.
 			if (link)
