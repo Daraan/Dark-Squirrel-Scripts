@@ -10,7 +10,7 @@ message routing and the universal parameters (`Count`, `Capacitor`, `Delay`, `Re
 script only has to implement `DoOn` / `DoOff`. The `DScript` library table adds object-set,
 geometry, string and QVar helpers you can call from anywhere.
 
-Requires **NewDark ≥ 1.25** with `GetAPIVersion() >= 11` (Thief 2 v1.27 / SS2 v2.48).
+Requires **NewDark T2 v1.27 / SS2 v2.48 or newer** (`GetAPIVersion() >= 11`).
 
 ## Status: V2 pre-alpha (0.81)
 

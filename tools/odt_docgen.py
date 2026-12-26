@@ -122,7 +122,7 @@ REPLACEMENTS = [
     # --- installation: the real requirement is script API 11 ------------------------
     ('<text:span text:style-name="T761">NewDark 1.25 </text:span>',
      '<text:span text:style-name="T761">NewDark T2 v1.27 / SS2 v2.48 '
-     '(script API version 11) </text:span>', 1),
+     'or newer (GetAPIVersion() &gt;= 11) </text:span>', 1),
 
     # --- installation: 0.81 is a file set, not a single DScript.nut -----------------
     ('<text:span text:style-name="T763">DScript.nut</text:span></text:a>',
@@ -819,7 +819,7 @@ def sec_known_issues() -> str:
           "and `DObjectPanTo` take |{ExactRotation}=1| to compose rotations exactly; the "
           "default 0 keeps the original arithmetic. Unverified in DromEd."),
         p("''Requirements''\n\tThe framework needs script API version 11 — NewDark T2 "
-          "v1.27 / SS2 v2.48 — and says so at load time."),
+          "v1.27 / SS2 v2.48 or newer — and says so at load time."),
     ])
 
 
