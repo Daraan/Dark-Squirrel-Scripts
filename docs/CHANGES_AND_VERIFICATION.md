@@ -873,7 +873,7 @@ Exercised through the operators, but each has a direct probe:
 
 ---
 
-**T-216 `CONTAINED()` in expressions.** A chest C holding an object I (Contains link), a light L,
+**T-216 `CONTAINED()` in expressions** (d9d1a39). A chest C holding an object I (Contains link), a light L,
 and a trap with `DRelayTrapCondition="_CONTAINED(<I>,<C>)";DRelayTrapTarget=<L>` (object ids).
 TurnOn. **Pass:** L goes on; after removing the Contains link (and `script_reload`) it stays off.
 Then `_CONTAINED(<I>)` (any container). **Pass:** L goes on while I is in any container. This one
