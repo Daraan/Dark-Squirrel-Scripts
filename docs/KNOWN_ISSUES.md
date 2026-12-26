@@ -43,7 +43,6 @@ yet, or the review found smaller problems than the ones below.
 | Script / feature | What happens |
 |---|---|
 | `DHub` | Rewritten in this release (T-40), but nothing in it has run in DromEd yet. A message named like a parameter (`Delay`, `Count`, …) cannot have an entry; `DHubCopies` is not supported — use numbered entries `DHub<Msg>2=…`; `DelayMax` is not implemented (T-210). Inside an entry string, keys an entry does not read (`To=`, `On=`, typos) are ignored with an editor error. `DHub.DGetStringParam` is stricter since T-194: write `Key=Value` with no space before the `=` (`"On = b"` returns the default). |
-| `DDirector` with `CycleMode` (T-247) | Throws a script error at the last waypoint instead of starting the next round. |
 | `set dhelp` | Empty stub. So is the hello banner — it is gated behind a version higher than this one. |
 | `DRayAttach`, `DArmAttachmentUseObject` modes 2 and 3 | Documented but not implemented / labelled experimental by the author. |
 | `DSubInventory` auto-remove-when-empty | Implemented, then deliberately discontinued. |
@@ -55,11 +54,9 @@ yet, or the review found smaller problems than the ones below.
 | `DObjectPanTo` with a large `Offset` (T-165) | In the default (basic) mode an `Offset` beyond ±180 pans the long way round. Use `ExactRotation=1` or keep offsets within ±180. |
 | `DStdButton` press (T-248), `DNotSuspAI` damage (T-254) | `[source]`, `[culprit]` and `ToQVar` see the previous sender, not the presser / attacker; player damage may not end the disguise. |
 | `DTrigger` `SingleOff` (T-249) | Treated as On: `TSingleOff` is never used. |
-| `DPortal` with `DPortalTarget` (T-250) | TurnOn throws a script error. |
-| `DDrunkPlayerTrap` (T-251) | `Delay`, `Repeat` and capacitor falloff do nothing. |
-| `DRenameItem` with `[Timer]` and an object name (T-252) | Throws on the first tick; use an object id. |
-| `DModelByCount` (T-253) | Writes no QVar, unlike `DStackToQVar`. |
 | `DAutoTxtRepl` in the editor (T-255) | Overwrites Squirrel's `type()`, which can break other DScript code until `script_reload`. |
+| `DDirector` ride start (T-273) | `LeavingWaypoint0` is sent twice. |
+| `DDirector` jump (`Speed=0`) onto the last waypoint (T-274) | Without `CycleMode` the ride does not end. |
 | `DTrapDeleteQVar` (T-272) | Deleting a QVar does not fire `DTrigQVar`. |
 
 ## Fixed on this branch — unverified, please test
@@ -72,6 +69,11 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | `DHitScanTrap` | Dead in both directions: `DoOff()` had the wrong signature so every TurnOff threw, TurnOn threw unless *both* `TOnResult` and `TOffResult` were set, and a vector `From` never reached the raycast. |
 | Persistent save (`DPersistentSave`, `DPersistentSaveSimple`, `DPersistentSaveTrap`) | Four independent fatal faults in the read/parse/relay chain, each sufficient on its own. Still the least-trustworthy area here — do not build campaign-persistent state on it without testing first. |
 | `DTrigQVar` | Never subscribed to any QVar, so it never triggered; and the subscription path recursed unboundedly on every QVar change. |
+| `DDirector` with `CycleMode` (T-247) | Threw a script error at the last waypoint. It now goes on along the closing `TPath` link into the next round; cancelling such a ride ends it. |
+| `DPortal` with `DPortalTarget` or `DPortalDelay` (T-250) | Threw a script error on TurnOn or when the delay ran out. |
+| `DDrunkPlayerTrap` (T-251) | `Delay`, `Repeat` and capacitor falloff did nothing. |
+| `DRenameItem` with `[Timer]` and an object name (T-252) | Threw on the first tick. |
+| `DModelByCount` (T-253) | Wrote no QVar. Its parameter is `DModelByCountVar`, else the Trap->Quest Var property. |
 | `DImUndercover` modes | A bitwise `\|` where `&` was meant made every mode always apply, so `DImUndercoverMode` had no effect. Custom metaproperties were applied only to already-alerted AIs, the opposite of the intent. |
 | `/` ping-back chain operator | Died on a typo whenever the message carried data. |
 | `DTeleportPlayerTrap`, `DTPBase` offsets, `DPortal` | Inverted conditions and mis-assigned locals: `DTpY`/`DTpZ` were dead and the ScriptParams-destination fallback never ran. |
