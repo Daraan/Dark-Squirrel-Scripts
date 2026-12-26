@@ -86,3 +86,9 @@ Measure first; optimise only what the numbers name.
 - Core verified in DromEd on Thief 2, plus a smoke test on Thief 1/Gold and SS2.
 - `KNOWN_ISSUES.md` lists no core class.
 - Manual regenerated with `tools/odt_docgen.py`; `DScriptVersion` bumped.
+
+## After 1.0 — NewDark API 12/13
+
+DScript stays on API 11 (T2 v1.27 / SS2 v2.48) until the API-11 version is done (user, 2026-12-26).
+NewDark 1.28/1.29 features and changes are Group R in `OPEN_TASKS.md` (T-218..T-238), all *to evaluate*:
+each becomes a scheduled ticket or is parked. Impact review: `docs/review/NEWDARK-1.29.md`.

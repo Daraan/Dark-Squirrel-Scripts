@@ -1,6 +1,6 @@
 # DScript — Squirrel scripting framework for Thief 1/2 & System Shock 2
 
-Author: Daraan. Runs inside **NewDark ≥ 1.25** (`squirrel.osm`, `GetAPIVersion() >= 11`) and the
+Author: Daraan. Runs inside **NewDark T2 v1.27 / SS2 v2.48 or newer** (`squirrel.osm`, `GetAPIVersion() >= 11`) and the
 **DromEd** editor. This line is a **pre-alpha V2 rewrite** (`DScriptVersion = 0.81`) that split the
 old monolith into layers.
 
@@ -59,6 +59,8 @@ but model new scripts on the V2 classes above.
   - `ReadMe.txt` — how `squirrel.osm` works: `extends SqRootScript`, `On<Message>` handler naming,
     `PreFilterMessage`, `SetData`/`GetData` persistence, overlay handlers.
   - `samples/` — raw-API example scripts (no DScript).
+  - `NewDark-1.29/` — the same reference for NewDark 1.28/1.29 (API 12/13), side by side. DScript
+    targets API 11: use an API 12+ entry only behind feature detection (Group R in `OPEN_TASKS.md`).
 - `docs/DScript Documentation.pdf` — the old v0.28a manual, superseded by the ODT.
 - `docs/userDefineLang_Squirrel DScript.xml` — Notepad++ syntax + fold definition.
 - `backup/`, `obj/`, `strings/` — snapshots and DromEd assets, not build inputs. `backup/` holds
