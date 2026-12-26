@@ -24,7 +24,7 @@ DTest("T-234: DSpy shows the stim source link's source on API 11 and API 12", fu
 	AssertEq(World.TraceCalls("SqRootScript", "LinkSource").len(), 1, "API 12 path calls LinkSource")
 })
 
-DTest("T-225: the ~MetaProp walk returns an object once per path (contract for a native GetAll)", function () {
+DTest("T-225/T-242: the ~MetaProp walk returns each object once, first-seen order (contract for a native GetAll)", function () {
 	// IsLoot-style diamond: metaproperty M on archetype A and directly on o2 (archetype A).
 	local m = World.NewArchetype("DstM"), a = World.NewArchetype("DstA")
 	Object.AddMetaProperty(a, m)
@@ -33,8 +33,9 @@ DTest("T-225: the ~MetaProp walk returns an object once per path (contract for a
 	Object.AddMetaProperty(o3, m)
 	local all = []
 	DScript.GetAllDescendants(m, all)
-	AssertEq(all.len(), 4, "o1, o2 via DstA, then o2 and o3 directly: o2 twice")
-	AssertEq(all.filter(@(i, id) id == o2).len(), 2)
+	AssertEq(all.len(), 3, "o1, o2 via DstA, then o3 directly: o2 once (T-242)")
+	AssertEq(all.filter(@(i, id) id == o2).len(), 1)
+	AssertEq(all[1], o2, "o2 keeps its first-seen place")
 	AssertEq(all.filter(@(i, id) id < 0).len(), 0, "no abstract ids, not DstM itself")
 	AssertEq(World.AddScript(World.NewObj("Marker"), "DRelayTrap").DCheckString("@DstM"), all.top(),
 		"a single-object @ returns the walk's last element")
