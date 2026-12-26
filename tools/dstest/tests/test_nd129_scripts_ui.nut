@@ -111,6 +111,13 @@ DTest("T-228: DImUndercover with slot 4 taken uses a Script link only in link mo
 		AssertEq(Property.Get(ai2, "Scripts", "Script 3"), "ForeignScript")
 		local ai3 = UndercoverRig("DNotSuspAI3")							// another level: no second DNotSuspAI script
 		AssertEq(ScriptLinks(ai3).len(), 0)
+		local trap = World.NewObj("Marker")								// a second activation at another level adds no second link
+		World.SetDN(trap, "DImUndercoverOn=TurnOn;DImUndercoverOff=TurnOff;DImUndercoverMode=4;DImUndercoverAutoOff=1;DImUndercoverSelfLit=0;DImUndercoverEnd=3;DImUndercoverTarget=" + ai2)
+		World.AddScript(trap, "DImUndercover")
+		On(trap)
+		AssertEq(ScriptLinks(ai2).len(), 1)
+		Off(trap)															// like the metaproperty it replaces, DoOff removes it
+		AssertEq(ScriptLinks(ai2).len(), 0)
 		local ai4 = UndercoverRig("")										// slot free: the slot, as before
 		AssertEq(Property.Get(ai4, "Scripts", "Script 3"), "DNotSuspAI")
 		AssertEq(ScriptLinks(ai4).len(), 0)
