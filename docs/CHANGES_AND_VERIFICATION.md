@@ -1024,6 +1024,15 @@ a TurnOn to `<objB>` on a hit) and put a crate between the trap and the player.
 
 ---
 
+### 9.7 `DGoMissing` marker is finished (T-217, `1acd840`)
+
+*Was:* `Object.EndContact` right after `Object.BeginCreate`; the `Object` service has no such method.
+
+A frobbable loot object with `DGoMissing`; frob it in game mode, out of sight of any AI.
+**Pass:** no script error; a `MissingLoot` marker is at the object's old place with
+`SuspObj` type `blood`, and `missingloot` 2 s later. **Old:** a script error at the frob, the type
+stayed `blood` and each further frob made another marker. dstest: `test_gomissing.nut`.
+
 ## 10. `DScript SFX.nut`
 
 ### 10.1 `DRay`, `DArmAttachment`, `DObjectPanTo`, `DDirector`
@@ -1071,6 +1080,20 @@ DObjectPanToOn=TurnOn;DObjectPanToTarget=player;DObjectPanToSpeed=3;DObjectPanTo
 | Speed-0 jump bounded | `PanSpeed=0` at the last waypoint | No index past the end of `Path` |
 | `DoOff` before any `DoOn` | Send TurnOff first | No throw |
 | T-66 `FixedTime` reachable | `DDirectorFixedTime=0` | The per-frame path runs; default (unset) behaves exactly as shipped | 
+
+**T-244 ride saved while running (`75e41b6`).** Default ride (no `DDirectorFixedTime` key), save mid-ride,
+load, with no other per-frame script in the mission. **Pass:** no error from
+`DDirector.OnBeginScript` at the load. With `DDirectorFixedTime=0` the ride also continues
+(per-frame updates re-registered; not for a Freelook ride, which has none). **Old:** "indexing null
+with string" at the load; a `FixedTime=0` ride froze. dstest: `test_bridge_director_load.nut`.
+
+**T-246 waypoint index vs. pan timer (`87be80c`).** A director with at least three waypoints,
+`OnReachedWaypoint1Target=L;OnReachedWaypoint2Target=M`, no `FixedTime` key; repeat with
+`DDirectorFixedTime=0`. **Pass:** the camera pans, L and M go on in turn, the ride ends and the
+player view returns, with no error. Save between two waypoints and load: the ride goes on from
+there (not from the start), the camera still turns, and it ends normally. Save while the ride is
+paused at a waypoint: it stays paused after the load. **Old:** "the index '<n>' does not exist" at
+a waypoint of a default ride; after a load the ride started over. dstest: `test_director_ride.nut`.
 
 **T-211 waypoint T delays (`de92033`).** On a working director with a light L:
 `OnReachedWaypoint1Target=L;OnReachedWaypoint1TDelay=1F`. **Pass:** from waypoint 1 on, L gets
@@ -1532,6 +1555,14 @@ delete it with `DTrapDeleteQVarType=-3`. **Pass:** `Quest.BinExists("<name>")` i
 `T-182` recipe above with no `SharedBinTable` yet). **Pass:** no exception.
 
 ---
+
+### 12.10 `DMCPBridge` polls in game mode (T-243, `75e41b6`)
+
+*Was:* `OnBeginScript` read `_script` (only `DBaseTrap` has it) and threw before registering.
+
+`DMCPBridge` on a marker, game mode, `Dromed(root).call("ping")`. **Pass:** `status ok` within a
+second, no error from `DMCPBridge.OnBeginScript` in `monolog.txt`. **Old:** "the index '_script'
+does not exist" at `BeginScript`, and `ping` timed out (only `script_test` worked).
 
 ## 13. `DScript File&Blob.nut` — `dfile` / `dblob` / `dCSV`
 
