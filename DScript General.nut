@@ -470,6 +470,7 @@ maxAlert = 2				//Max Suspecious level 2
 	}
 
 	function OnDamage(){									// Any way to cheat this with bash dmg?
+		SourceObj = message()._dFROM						// T-254: the damage culprit - [culprit] also follows its ~CulpableFor link.
 		if (DCheckString("[culprit]") == ::PlayerID)		// T-16: PlayerID is an integer, not a function.
 			DoOff()
 	}
