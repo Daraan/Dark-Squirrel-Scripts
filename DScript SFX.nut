@@ -1581,7 +1581,7 @@ DPortalTarget="+player+#88+@M-MySpecialAIs"
 		SetData("PortalTimer", 
 				SetOneShotTimer("GoPortal", 0.1, 
 					::DScript.ArrayToString(
-						DGetParam(_script + "Target", message().transObj, DN, kReturnArray)	// T-99: hard-coded name broke under Copies.
+						DGetParam(_script + "Target", SourceObj, DN, kReturnArray)			// T-99: _script for Copies. T-250: [source] is transObj on PhysEnter, and survives Delay.
 				)));
 	}
 
