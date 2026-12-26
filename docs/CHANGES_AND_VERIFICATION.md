@@ -1804,8 +1804,8 @@ entries in `docs/KNOWN_ISSUES.md` — once DromEd confirms each area, not before
 
 DScript stays on API 11. API 12/13 calls run only behind `DScript.HasEngine` (T-219), so every
 recipe here needs **1.27 and 1.29**: 1.27 proves the old path is unchanged, 1.29 proves the new
-one. The evals use the MCP bridge (`d.call("eval", …)`). The bridge evaluates one expression with
-the root table as `this`, so write `::SqRootScript.LinkSource`, not bare `LinkSource`.
+one. The evals use the MCP bridge (`d.call("eval", …)`). The expression runs with the bridge script
+instance as `this`. Write `::SqRootScript.LinkSource` anyway, because the code calls that static form.
 
 ### 19.1 Native queries (T-234 `a7f0d1f`; T-225, T-231 evaluated, no code — `lane/nd-queries`)
 
