@@ -35,7 +35,7 @@ DTest("T-211: per-frame On<msg>TDelay relays to the waypoint's target every fram
 	RunFrame(); RunFrame()
 	AssertEq(::gCaught.len(), 2, "one TurnOn per frame")
 	AssertEq(::gCaught[0], "TurnOn")
-	AssertFalse(r.s.IsDataSet("Active"), "the ride must not start")
+	AssertFalse(r.s.IsDataSet("Waypoint"), "the ride must not start")
 	AssertEq(r.s._script, "DDirector")
 	SendNoLoop(r.dir, "ReachedWaypoint1", 1, 1, r.dir)		// the inverse action stops it (T-123)
 	AssertFalse(r.s.IsDataSet("OnReachedWaypoint1TInfRepeat"))
