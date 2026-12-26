@@ -1444,6 +1444,7 @@ static eDrunkData =
 			if (2 & mnA[eDrunkData.Mode])	// Push forward
 				Physics.SetVelocity(::PlayerID, orthv * (2*strengthCurrent) )
 		}
+		base.OnTimer()		// T-251: Delay, Repeat and capacitor falloff are timers too.
 	}
 
 	function DoOff(DN=null)

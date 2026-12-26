@@ -47,3 +47,36 @@ DTest("T-250: DPortalDelay with DPortalTarget", function () {
 	AssertEq(Object.Position(other).x, 10.0)
 	AssertEq(Object.Position(r.walker).x, 1.0, "only the target moves")
 })
+
+// ---------------------------------------------------------------- DDrunkPlayerTrap (T-251)
+
+local function Drunk(dn) {
+	local trap = World.NewObj("Marker")
+	World.SetDN(trap, dn)
+	World.AddScript(trap, "DDrunkPlayerTrap")
+	World.Send(0, trap, "TurnOn")
+	return trap
+}
+local function Slowdowns() { return World.TraceCalls("DrkInv", "AddSpeedControl").len() }
+
+DTest("T-251: DDrunkPlayerTrapDelay activates after the delay", function () {
+	Drunk("DDrunkPlayerTrapDelay=1;DDrunkPlayerTrapLength=0.5")
+	AssertEq(Slowdowns(), 0, "delayed")
+	World.Advance(1.1)
+	AssertEq(Slowdowns(), 1)
+})
+
+DTest("T-251: DDrunkPlayerTrapRepeat activates again", function () {
+	Drunk("DDrunkPlayerTrapDelay=1;DDrunkPlayerTrapRepeat=2;DDrunkPlayerTrapLength=0.5")
+	for (local i = 0; i < 40; i++) World.Advance(0.1)
+	AssertEq(Slowdowns(), 3)
+})
+
+DTest("T-251: capacitor falloff drops a charge", function () {
+	local trap = Drunk("DDrunkPlayerTrapCapacitor=2;DDrunkPlayerTrapCapacitorFalloff=1")
+	World.Advance(1.5)
+	World.Send(0, trap, "TurnOn")
+	AssertEq(Slowdowns(), 0, "the first charge fell off")
+	World.Send(0, trap, "TurnOn")
+	AssertEq(Slowdowns(), 1)
+})
