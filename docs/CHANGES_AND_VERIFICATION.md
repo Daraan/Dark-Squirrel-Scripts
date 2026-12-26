@@ -457,6 +457,15 @@ directly, and a second gem without it. A relay with `DRelayTrapTarget=@IsLoot` a
 **Pass:** each gem gets exactly one TurnOn. **Old:** the gem with its own `IsLoot` got two.
 The `LootSounds` total (`DTotalLoot`) counts that gem's loot once. dstest: `test_dscript_library.nut`.
 
+### 3.20 `DAutoTxtRepl` leaves `type()` alone (T-255, `06dd306`, editor only)
+
+*Was:* `DoOn` assigned `type` without `local`, which overwrote Squirrel's root `type()`.
+
+Any object with `DAutoTxtRepl`, no Design Note needed. `script_reload`, place it, then evaluate
+`typeof ::type` (MCP bridge `eval`, or print it from a `DCompileTrap`).
+**Pass:** `function`. **Old:** `bool` (or `string` with `DAutoTxtReplType`). Also check that
+`DAutoTxtReplType=<entry>` still sets the texture. dstest: `test_autotxt_type.nut`.
+
 ## 4. `DBaseTrap` — staging and parameters
 
 Base object: a Marker with `DRelayTrap`, target = a second Marker carrying a `DRelayTrap` with
@@ -659,6 +668,21 @@ override re-registers per-frame `T` repeats). This is the riskiest single change
 
 **Also confirm:** a delayed T action *relays the trigger messages* — it must not call the trap's own
 `DoOn`/`DoOff` (that would re-run the raycast).
+
+### 5.5 `TSingleOff` is its own message (T-249, `142aa76`)
+
+*Was:* `TriggerMessages` treated every string but "off" as On.
+
+A Marker with `DObjectPanTo` and a lamp B:
+
+```
+DObjectPanToTarget=player;DObjectPanToTSingleOff=TurnOn;DObjectPanToSingleOffTarget=<B>
+DObjectPanToTOn=TurnOff;DObjectPanToOnTarget=<B>
+```
+
+TurnOn the Marker and wait until it faces the player. **Pass:** B turns on. **Old:** B got TurnOff.
+Do not add `DObjectPanToTDelay`: a delayed `SingleOff` still sends `TOn` (T-273).
+dstest: `test_trigger_singleoff.nut`.
 
 ---
 
@@ -1043,6 +1067,25 @@ A frobbable loot object with `DGoMissing`; frob it in game mode, out of sight of
 **Pass:** no script error; a `MissingLoot` marker is at the object's old place with
 `SuspObj` type `blood`, and `missingloot` 2 s later. **Old:** a script error at the frob, the type
 stayed `blood` and each further frob made another marker. dstest: `test_gomissing.nut`.
+
+### 9.8 `DStdButton` press records its source (T-248, `847db49`)
+
+*Was:* a press bypasses `DBaseFunction`, so `SourceObj` kept the sender of the last message.
+
+A button with `DStdButton` and `DStdButtonToQVar=presser`. Frob it, then evaluate
+`Quest.Get("presser")`. Then shoot the button part with an arrow and evaluate again.
+**Pass:** the player id after the frob, the arrow id after the shot. **Old:** an unrelated or empty
+id. With the arrow also check that `DStdButtonTarget=[culprit]` reaches the player.
+dstest: `test_button_source.nut`.
+
+### 9.9 `DNotSuspAI` reads the damage culprit (T-254, `dd2c522`)
+
+*Was:* `[culprit]` was resolved from the sender of the last message.
+
+An AI with `DNotSuspAI` while disguised (its `AI_Team` set to 0 by `DImUndercover`). Hit it with the
+sword; repeat with an arrow. **Pass:** `AI_Team` returns to the old value both times. Damage from
+another AI leaves it at 0. **Engine check:** if the arrow case fails, the culprit is the arrow and it
+has no `~CulpableFor` link to the player. dstest: `test_notsusp_culprit.nut`.
 
 ## 10. `DScript SFX.nut`
 
