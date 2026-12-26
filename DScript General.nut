@@ -354,8 +354,40 @@ NOTE:
 - Using Capacitor or Count for will not work for newly added DScripts. As these are created and kept clean in the Editor.
 #########################################*/
 {
+	/* T-228: NewDark 1.28+ "Script" link (source == dest, data = script name) instead of the shared "Script 3" slot.
+		Opt-in via kDAddScriptViaLink until DromEd confirms that a link made at run time starts the script. Read from the
+		const table at run time, so the last DSConfig layer wins. A link flavor cannot be name-checked: the API 12 Link
+		routine stands in for it. Called on the class too (DImUndercover), so no instance members here. */
+	function UseScriptLink()
+		return ::getconsttable().kDAddScriptViaLink && ::DScript.HasEngine("Link.BroadcastOnAllLinksMany")
+
+	function FindScriptLink(obj, name){
+		foreach (l in ::Link.GetAll("Script", obj, obj))
+			if (::LinkTools.LinkGetData(l, "") == name)
+				return l
+		return 0
+	}
+
+	function HasScriptInSlots(obj, name){							// slots 0-3 of the object or (inherited) of its archetype
+		name = name.tolower()										// engine script names are case-insensitive
+		foreach (o in [obj, ::Object.Archetype(obj)])
+			for (local i = 0; i < 4; i++){
+				local s = ::Property.Get(o, "Scripts", "Script " + i)
+				if (typeof s == "string" && s.tolower() == name)
+					return true
+			}
+		return false
+	}
+
+	function AddScriptLink(obj, name){								// the object needs a Scripts property, or the link is ignored
+		if (!FindScriptLink(obj, name) && !HasScriptInSlots(obj, name))	// a second link or slot entry would start a second instance
+			::LinkTools.LinkSetData(::Link.Create("Script", obj, obj), "", name)
+	}
+
 	function AddScriptToObj(obj, newscript){					// #REWORKED
 		::Property.Add(obj, "Scripts")
+		if (UseScriptLink())
+			return AddScriptLink(obj, newscript)
 		local i = ::Property.Get(obj, "Scripts","Script 3")
 		//Check if the slot is already used by another script or the Archetype has the script already.
 		if (i == "" || i == ::Property.Get(::Object.Archetype(obj),"Scripts","Script 3") || i == S_OK)	// S_OK is returned if prop does not exist.
@@ -385,7 +417,17 @@ NOTE:
 	}
 
 	function DRemoveSciptFunc(DN){
+		local useLink = UseScriptLink(), script = DGetParam(_script + "Script", false, DN)
 		foreach (t in DGetParam( _script + "Target","&ControlDevice",DN,kReturnArray)){
+			if (useLink){
+				local l = script ? FindScriptLink(t, script) : 0
+				if (l){
+					::Link.Destroy(l)
+					continue
+				}
+				if (::Property.Get(t, "Scripts", "Script 3") != script)	// none: clear the slot only if it holds this script (an older save) -
+					continue											// link mode exists to leave other scripts' slot 4 alone
+			}
 			#DEBUG WARNING
 			if (::Property.Get(t,"Scripts","Script 3") != DGetParam( _script+"Script",false,DN))
 				DPrint("WARNING: Deleting Script3: " + ::Property.Get(t,"Scripts","Script 3") + " on Obj: " + t +". Not sure if this is wanted.", kDoPrint, ePrintTo.kMonolog)
@@ -660,6 +702,8 @@ DefOn="FrobInvEnd"			//Default using the object with the script in your inventor
 						{
 							Property.Set(t,"Scripts","Script 3","DNotSuspAI"+maxAlert)
 						}
+						else if (!(typeof i == "string" && ::startswith(i, "DNotSuspAI")) && ::DAddScript.UseScriptLink() && !UndercoverLinks(t).len())	// T-228: slot taken by a foreign script - a Script link needs no free slot. Not beside another DNotSuspAI level.
+							::DAddScript.AddScriptLink(t, "DNotSuspAI"+maxAlert)
 						else
 						{
 							print("DScript: AI "+t+" has script slot 4 in use "+i+" - can't add DNotSuspAI script. Will try to add Metaproperty M-DUndercover8 instead.\nI was "+i)
@@ -700,6 +744,16 @@ DefOn="FrobInvEnd"			//Default using the object with the script in your inventor
 			{DoOff(userparams())}
 	}
 
+	function UndercoverLinks(t){								// T-228: the DNotSuspAI* Script links on t
+		local out = []
+		foreach (l in Link.GetAll("Script", t, t)){
+			local name = LinkTools.LinkGetData(l, "")
+			if (typeof name == "string" && ::startswith(name, "DNotSuspAI"))
+				out.append(l)
+		}
+		return out
+	}
+
 	function DoOff(DN)		//Cleanup
 	{
 		Property.Remove(::PlayerID,"SelfLit")
@@ -722,6 +776,9 @@ DefOn="FrobInvEnd"			//Default using the object with the script in your inventor
 				if (Object.Exists("M-DUndercover" + i))
 					Object.RemoveMetaProperty(t,"M-DUndercover" + i)
 			}
+			if (::DAddScript.UseScriptLink())							// T-228: the link replaces the M-DUndercover8 fallback, so it goes too
+				foreach (l in UndercoverLinks(t))
+					Link.Destroy(l)
 				
 			local link = Link.GetOne("AIAwareness",t,::PlayerID)				// Remove or keep AIAwarenessLinks if visible.
 			if (link)

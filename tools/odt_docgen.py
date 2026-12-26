@@ -681,6 +681,13 @@ def sec_config() -> str:
           "of the log on screen, in the editor and in the game."),
         p("|kGameLogAlpha|\tHow dark the log background is. 0 is off, 255 is opaque."),
         p("|kDisplayTotalLoot|\tEnables `LootSounds`' running loot total."),
+        p("|kDAddScriptViaLink|\tfalse by default. On NewDark T2 v1.28 / SS2 v2.49 and newer, "
+          "`DAddScript` adds its script as a \"Script\" link instead of writing script slot 4, so it "
+          "no longer collides with other scripts there; older engines keep using the slot. "
+          "Experimental until checked in DromEd."),
+        p("|kDDirectorLockMovement|\tfalse by default. On NewDark T2 v1.28 / SS2 v2.49 and newer, "
+          "`DDirector` stops the player from walking during a camera ride (not with Freelook or "
+          "AllowCancel=2). Experimental until checked in DromEd."),
         p("|kDInvMasterExtraInfo|\tHow much `DInventoryMaster` labels its items."),
         p("|kDSpyPhysRegister|\tWhich physics messages `DSpy` enables on its object."),
         p("|kEnableDistanceOperator|\tTurns the `{` distance filter on or off globally."),

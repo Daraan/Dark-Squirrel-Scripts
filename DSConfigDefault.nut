@@ -54,6 +54,14 @@ const kUseIngameLog 	= true		// same as "-480/0"
 const kGameLogAlpha 	= true			// 0 or false is Off, 255 is full black. true is equal to 63.
 
 
+#	|-- NewDark 1.28+ features (T2 v1.28 / SS2 v2.49) --|
+// Off until checked in DromEd. Older engines ignore them and keep the old behaviour.
+// DAddScript (and DImUndercover when slot 4 is taken) add scripts with a "Script" link instead of the "Script 3" slot.
+const kDAddScriptViaLink		= false
+// DDirector locks the player's movement (Camera.LockMovement) during a camera ride. Not with Freelook or AllowCancel=2.
+const kDDirectorLockMovement	= false
+
+
 #	|-- Operator Adjustments & Mission Constants --|
 // The { operator makes use of an modified vector class to make the xyz values accessible by index: v[0] = v.x
 // You can see the detailed the modification below in this file.
