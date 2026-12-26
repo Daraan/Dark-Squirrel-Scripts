@@ -1,0 +1,64 @@
+{
+  "id": "00-base",
+  "title": "Handler, global sink, welcome message",
+  "station": "Base",
+  "slot": null,
+  "priority": "P1",
+  "plan": "DEMO-PLAN.md 5.0",
+  "requires": [],
+  "status": "draft, not run",
+  "objects": [
+    {
+      "name": "DScriptHandler",
+      "archetype": "Marker",
+      "archetype_verified": true,
+      "role": "helper",
+      "offset": null,
+      "position_startpack": [150, 37.5, 0],
+      "scripts": ["DScriptHandler"],
+      "dont_inherit": false,
+      "design_note": "DScriptHandlerTOn=TurnOn;DScriptHandlerDebug=3",
+      "dml_safe": true,
+      "note": "Must be created before every other DScript object (Core:2714 only auto-creates it in the editor). The name is fixed by the framework."
+    },
+    {
+      "name": "DS_Base_sink",
+      "archetype": "Marker",
+      "archetype_verified": true,
+      "role": "sink",
+      "offset": null,
+      "position_startpack": [150, 40, 0],
+      "scripts": ["DRelayTrap"],
+      "dont_inherit": false,
+      "design_note": "DRelayTrapTOn=[null];DRelayTrapTOff=[null];DRelayTrapDebug=3",
+      "dml_safe": true,
+      "note": "Prints every message it receives; relays nothing."
+    }
+  ],
+  "links": [
+    {"flavor": "ControlDevice", "from": "DScriptHandler", "to": "DS_Base_sink", "data": null}
+  ],
+  "qvars": [],
+  "steps": [
+    {
+      "do": "start the mission",
+      "bridge": null,
+      "expect": "DS_Base_sink prints 'Stage 1 - Received a Message: TurnOn from <DScriptHandler id>' once (monolog, overlay, screen)"
+    },
+    {
+      "do": "quicksave, quickload",
+      "bridge": null,
+      "expect": "no second welcome (handler Locked after its first DoOn, Core:2988-2992)"
+    },
+    {
+      "do": "check there is exactly one handler",
+      "bridge": ["eval", "Object.Named(\"DScriptHandler\")"],
+      "expect": "one id; list_obj_name in DromEd shows one DScriptHandler"
+    }
+  ],
+  "checks": ["DML-only mission creates its handler", "T-191 (order question)"],
+  "todo": [
+    "TODO(DromEd: is the handler's BeginScript run before the other DML objects' BeginScript; T-191)",
+    "TODO(the room .mis must not already contain a DScriptHandler - see demos/README.md)"
+  ]
+}

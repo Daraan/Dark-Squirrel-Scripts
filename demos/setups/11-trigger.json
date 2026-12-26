@@ -1,0 +1,54 @@
+{
+  "id": "11-trigger",
+  "title": "DHitScanTrap tripwire and the DTrigger T-namespace",
+  "station": "Trip",
+  "slot": 10,
+  "priority": "P1",
+  "plan": "DEMO-PLAN.md 5.11",
+  "requires": ["00-base"],
+  "status": "draft, not run",
+  "objects": [
+    {"name": "DS_Trip_start", "archetype": "Button", "archetype_verified": false, "role": "start", "offset": [0, 0, 0],
+     "scripts": ["DStdButton"], "dont_inherit": true, "design_note": null, "dml_safe": true,
+     "note": "Arms the beam (TurnOn starts the infinite rescan)."},
+    {"name": "DS_Trip_reset", "archetype": "Button", "archetype_verified": false, "role": "reset", "offset": [0, 1, 0],
+     "scripts": ["DStdButton"], "dont_inherit": true, "design_note": null, "dml_safe": true,
+     "note": "ResetCount (through DS_Trip_resetter) re-arms TCount (Core:2558)."},
+    {"name": "DS_Trip_trap", "archetype": "Marker", "archetype_verified": true, "role": "trap", "offset": null,
+     "scripts": ["DHitScanTrap"], "dont_inherit": false,
+     "design_note": "DHitScanTrapTo=DS_Trip_end;DHitScanTrapDelay=0.5;DHitScanTrapRepeat=-1;DHitScanTrapTriggers=[player];DHitScanTrapTCount=1;DHitScanTrapTDelay=1;DHitScanTrapDebug=3;DHitScanTrapTDebug=3",
+     "dml_safe": true,
+     "note": "Beam start, chest height on one side of a doorway. To= by name: TODO(names vs ids). T-params only work because DHitScanTrap calls TriggerMessages; a bare DTrigger ignores them."},
+    {"name": "DS_Trip_end", "archetype": "Marker", "archetype_verified": true, "role": "helper", "offset": null,
+     "scripts": [], "dont_inherit": false, "design_note": null, "dml_safe": true,
+     "note": "Beam end, other side of the doorway."},
+    {"name": "DS_Trip_resetter", "archetype": "Marker", "archetype_verified": true, "role": "helper", "offset": [5, 1, 1],
+     "scripts": ["DRelayTrap"], "dont_inherit": false,
+     "design_note": "DRelayTrapTOn=ResetCount;DRelayTrapDebug=3", "dml_safe": true},
+    {"name": "DS_Trip_sink", "archetype": "Marker", "archetype_verified": true, "role": "sink", "offset": [6, 0, 1],
+     "scripts": ["DRelayTrap"], "dont_inherit": false,
+     "design_note": "DRelayTrapTOn=[null];DRelayTrapTOff=[null];DRelayTrapDebug=3", "dml_safe": true}
+  ],
+  "links": [
+    {"flavor": "ControlDevice", "from": "DS_Trip_start", "to": "DS_Trip_trap", "data": null},
+    {"flavor": "ControlDevice", "from": "DS_Trip_reset", "to": "DS_Trip_resetter", "data": null},
+    {"flavor": "ControlDevice", "from": "DS_Trip_resetter", "to": "DS_Trip_trap", "data": null},
+    {"flavor": "ControlDevice", "from": "DS_Trip_trap", "to": "DS_Trip_sink", "data": null}
+  ],
+  "qvars": [],
+  "steps": [
+    {"do": "press start, walk through the doorway twice", "bridge": ["msg", "DS_Trip_trap", "TurnOn"],
+     "expect": "1st crossing: sink TurnOn about 1 s later (TDelay); 2nd crossing: Stage 4X under DHitScanTrapT (TCount=1)"},
+    {"do": "press reset, cross again", "bridge": ["msg", "DS_Trip_trap", "ResetCount"],
+     "expect": "sink TurnOn again"},
+    {"do": "quicksave while armed, load, cross", "bridge": null,
+     "expect": "beam still scanning (infinite repeat restored); T-131 per-copy timing not involved"}
+  ],
+  "checks": ["T-15", "T-116", "T-131", "T-134", "CHANGES 9.3, 12.5, 12.6"],
+  "todo": [
+    "TODO(positions: a doorway or a gap between two blocks; markers at chest height)",
+    "TODO(is the player hit as an object/mesh so Triggers=[player] matches; walls do not count under the default TOnResult 34)",
+    "TODO(slot 10 is past the torch at y ~ 52.5: blue room)",
+    "Variant: TCapacitor=2 (two crossings needed); TOffResult=1 (beam clear -> TurnOff)"
+  ]
+}

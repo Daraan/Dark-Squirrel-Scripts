@@ -1,0 +1,80 @@
+{
+  "id": "10-dhub",
+  "title": "DHub per-message entries (T-40 sign-off)",
+  "station": "Hub",
+  "slot": 9,
+  "priority": "P1 release check",
+  "plan": "DEMO-PLAN.md 5.10",
+  "requires": [
+    "00-base"
+  ],
+  "status": "draft, not run; bridge-driven (custom messages Bar, Qux, ... cannot come from a button); not DML-safe (quoted entries)",
+  "objects": [
+    {
+      "name": "DS_Hub_trap",
+      "archetype": "Marker",
+      "archetype_verified": true,
+      "role": "trap",
+      "offset": [
+        4,
+        0,
+        1
+      ],
+      "scripts": [
+        "DHub"
+      ],
+      "dont_inherit": false,
+      "design_note": "DHubBar=\"TOn=A;Count=2\";DHubBar2=\"TOn=B\";DHubQux=\"TOn=Q;Delay=1;Repeat=-1\";DHubFrame=\"TOn=F;Delay=5F\";DHubCondition=\"1==1\";DHubTOn=TurnOn;DHubCnt=\"==\";DHubCntCount=1",
+      "dml_safe": false,
+      "note": "Verbatim from CHANGES_AND_VERIFICATION.md 15 (objA)."
+    },
+    {
+      "name": "DS_Hub_sink",
+      "archetype": "Marker",
+      "archetype_verified": true,
+      "role": "sink",
+      "offset": [
+        6,
+        0,
+        1
+      ],
+      "scripts": [
+        "DRelayTrap"
+      ],
+      "dont_inherit": false,
+      "design_note": "DRelayTrapTOn=[null];DRelayTrapTOff=[null];DRelayTrapDebug=3",
+      "dml_safe": true,
+      "note": "objB of CHANGES 15. Stage 1 prints every message that reaches OnMessage (Core:1970), so the custom messages A, B, Q, F show."
+    }
+  ],
+  "links": [
+    {
+      "flavor": "ControlDevice",
+      "from": "DS_Hub_trap",
+      "to": "DS_Hub_sink",
+      "data": null
+    }
+  ],
+  "qvars": [],
+  "steps": [
+    {
+      "do": "CHANGES 15 rows 1-13, messages sent with the bridge",
+      "bridge": [
+        "msg",
+        "DS_Hub_trap",
+        "Bar"
+      ],
+      "expect": "as the CHANGES 15 table (e.g. Bar x3 -> A, B, A, B, B)"
+    }
+  ],
+  "checks": [
+    "T-40",
+    "T-194",
+    "CHANGES 15"
+  ],
+  "todo": [
+    "Player-facing variant: a button -> DHubTurnOn=\"TOn=TurnOn;Target=DS_Hub_sink\" + DHubTurnOn2=\"TOn=TurnOff;Delay=2\"",
+    "Variant (proposed row P-3): global DHubOnTarget vs an entry's Target",
+    "TODO(slot 9 collides with the torch at y ~ 52.5: move to a blue room)"
+  ]
+}

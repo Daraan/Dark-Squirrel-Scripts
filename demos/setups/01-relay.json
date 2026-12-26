@@ -1,0 +1,61 @@
+{
+  "id": "01-relay",
+  "title": "DRelayTrap: default chain, message lists, several targets, inverter",
+  "station": "Relay",
+  "slot": 0,
+  "priority": "P1",
+  "plan": "DEMO-PLAN.md 5.1",
+  "requires": ["00-base"],
+  "status": "draft, not run",
+  "objects": [
+    {"name": "DS_Relay_start1", "archetype": "Button", "archetype_verified": false, "role": "start", "offset": [0, 0, 0],
+     "scripts": ["DStdButton"], "dont_inherit": true, "design_note": null, "dml_safe": true,
+     "note": "Placeholder button (D-5). DStdButton replaces the stock StdButton, hence dont_inherit."},
+    {"name": "DS_Relay_start2", "archetype": "Button", "archetype_verified": false, "role": "start", "offset": [0, 1, 0],
+     "scripts": ["DStdButton"], "dont_inherit": true, "design_note": null, "dml_safe": true},
+    {"name": "DS_Relay_start3", "archetype": "Button", "archetype_verified": false, "role": "start", "offset": [0, 2, 0],
+     "scripts": ["DStdButton"], "dont_inherit": true, "design_note": null, "dml_safe": true},
+    {"name": "DS_Relay_trap1", "archetype": "Marker", "archetype_verified": true, "role": "trap", "offset": [4, 0, 1],
+     "scripts": ["DRelayTrap"], "dont_inherit": false,
+     "design_note": "DRelayTrapDebug=3", "dml_safe": true,
+     "note": "Defaults: On=TurnOn, TOn=TurnOn, target &ControlDevice."},
+    {"name": "DS_Relay_trap2", "archetype": "Marker", "archetype_verified": true, "role": "trap", "offset": [4, 1, 1],
+     "scripts": ["DRelayTrap"], "dont_inherit": false,
+     "design_note": "DRelayTrapTOn=+TurnOn+TurnOff;DRelayTrapTarget=+&ControlDevice+&ScriptParams;DRelayTrapDebug=3", "dml_safe": true,
+     "note": "Two messages to two targets: sink via ControlDevice, sink2 via ScriptParams. Four sink lines per press."},
+    {"name": "DS_Relay_trap3", "archetype": "Marker", "archetype_verified": true, "role": "trap", "offset": [4, 2, 1],
+     "scripts": ["DRelayTrap"], "dont_inherit": false,
+     "design_note": "DRelayTrapTOn=TurnOff;DRelayTrapTOff=TurnOn;DRelayTrapDebug=3", "dml_safe": true,
+     "note": "Inverter in one Design Note."},
+    {"name": "DS_Relay_sink", "archetype": "Marker", "archetype_verified": true, "role": "sink", "offset": [6, 0, 1],
+     "scripts": ["DRelayTrap"], "dont_inherit": false,
+     "design_note": "DRelayTrapTOn=[null];DRelayTrapTOff=[null];DRelayTrapDebug=3", "dml_safe": true},
+    {"name": "DS_Relay_sink2", "archetype": "Marker", "archetype_verified": true, "role": "sink", "offset": [6, 2, 1],
+     "scripts": ["DRelayTrap"], "dont_inherit": false,
+     "design_note": "DRelayTrapTOn=[null];DRelayTrapTOff=[null];DRelayTrapDebug=3", "dml_safe": true}
+  ],
+  "links": [
+    {"flavor": "ControlDevice", "from": "DS_Relay_start1", "to": "DS_Relay_trap1", "data": null},
+    {"flavor": "ControlDevice", "from": "DS_Relay_start2", "to": "DS_Relay_trap2", "data": null},
+    {"flavor": "ControlDevice", "from": "DS_Relay_start3", "to": "DS_Relay_trap3", "data": null},
+    {"flavor": "ControlDevice", "from": "DS_Relay_trap1", "to": "DS_Relay_sink", "data": null},
+    {"flavor": "ControlDevice", "from": "DS_Relay_trap2", "to": "DS_Relay_sink", "data": null},
+    {"flavor": "ScriptParams", "from": "DS_Relay_trap2", "to": "DS_Relay_sink2", "data": null},
+    {"flavor": "ControlDevice", "from": "DS_Relay_trap3", "to": "DS_Relay_sink", "data": null}
+  ],
+  "qvars": [],
+  "steps": [
+    {"do": "press DS_Relay_start1", "bridge": ["msg", "DS_Relay_trap1", "TurnOn"],
+     "expect": "trap1 Stage 1, 2, 5; DS_Relay_sink: Received TurnOn from trap1"},
+    {"do": "press DS_Relay_start2", "bridge": ["msg", "DS_Relay_trap2", "TurnOn"],
+     "expect": "DS_Relay_sink and DS_Relay_sink2 each receive TurnOn and TurnOff (4 lines)"},
+    {"do": "press DS_Relay_start3", "bridge": ["msg", "DS_Relay_trap3", "TurnOn"],
+     "expect": "DS_Relay_sink receives TurnOff"}
+  ],
+  "checks": ["prototype chain (demos/dsdemo.mis.dml)", "CHANGES 5.2 PostMessage default", "T-29 (+ list keeps its first entry)"],
+  "todo": [
+    "TODO(archetype name Button and its facing on the west wall)",
+    "TODO(sink: [null] as the only message sends nothing and does not throw, D-6)",
+    "Variant not in DML: OnTarget vs Target vs ControlDevice priority (Core:2496-2499)"
+  ]
+}

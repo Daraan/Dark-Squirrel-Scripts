@@ -1,0 +1,42 @@
+{
+  "id": "09-expr",
+  "title": "_ expressions in Operation and Condition; T-202 engine eval",
+  "station": "Expr",
+  "slot": 8,
+  "priority": "P1",
+  "plan": "DEMO-PLAN.md 5.9",
+  "requires": ["00-base"],
+  "status": "draft, not run; Condition not DML-safe ('>')",
+  "objects": [
+    {"name": "DS_Expr_start", "archetype": "Button", "archetype_verified": false, "role": "start", "offset": [0, 0, 0],
+     "scripts": ["DStdButton"], "dont_inherit": true, "design_note": null, "dml_safe": true},
+    {"name": "DS_Expr_calc", "archetype": "Marker", "archetype_verified": true, "role": "trap", "offset": [4, 0, 1],
+     "scripts": ["DTrapSetQVar"], "dont_inherit": false,
+     "design_note": "DTrapSetQVarName=ds_expr_v;DTrapSetQVarOnOperation=VAL*2+1;DTrapSetQVarDebug=3", "dml_safe": true,
+     "note": "1, 3, 7, 15 on successive presses (VAL = current value, 0 when new)."},
+    {"name": "DS_Expr_gate", "archetype": "Marker", "archetype_verified": true, "role": "trap", "offset": [4, 1, 1],
+     "scripts": ["DRelayTrap"], "dont_inherit": false,
+     "design_note": "DRelayTrapCondition=_$ds_expr_v_>5;DRelayTrapDebug=3", "dml_safe": false,
+     "note": "Passes from the 3rd press on (v = 7). Operand form _$q_ followed directly by an operator character (T-181)."},
+    {"name": "DS_Expr_sink", "archetype": "Marker", "archetype_verified": true, "role": "sink", "offset": [6, 1, 1],
+     "scripts": ["DRelayTrap"], "dont_inherit": false,
+     "design_note": "DRelayTrapTOn=[null];DRelayTrapTOff=[null];DRelayTrapDebug=3", "dml_safe": true}
+  ],
+  "links": [
+    {"flavor": "ControlDevice", "from": "DS_Expr_start", "to": "DS_Expr_calc", "data": null},
+    {"flavor": "ControlDevice", "from": "DS_Expr_start", "to": "DS_Expr_gate", "data": null},
+    {"flavor": "ControlDevice", "from": "DS_Expr_gate", "to": "DS_Expr_sink", "data": null}
+  ],
+  "qvars": [{"name": "ds_expr_v", "init": null}],
+  "steps": [
+    {"do": "engine eval T-202", "bridge": ["eval", "DScript.CheckAndCompileExpression(::DHandler, \"_[|@Marker|]_.len()\")"],
+     "expect": "an integer (number of Markers). A compile error such as expected ')' = T-202 broken (CHANGES 12.8)"},
+    {"do": "press start 4 times", "bridge": ["msg", "DS_Expr_calc", "TurnOn"],
+     "expect": "ds_expr_v 1, 3, 7, 15; gate Stage 2X on presses 1-2, sink lines on 3-4. Order of calc vs gate per press: TODO (both posted by the button)"}
+  ],
+  "checks": ["T-202", "T-180", "T-181", "T-185", "T-188", "T-201", "CHANGES 12.7"],
+  "todo": [
+    "TODO(the button posts to calc and gate in link order; whether the gate sees the new or the old value is undefined - feed the gate from calc's relay instead if it matters)",
+    "Variants: MissionConstants function via DMyScript (station 27); QVAR(\"name\"), POS(), ARCH() helpers"
+  ]
+}

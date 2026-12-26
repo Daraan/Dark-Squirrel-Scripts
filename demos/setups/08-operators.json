@@ -1,0 +1,340 @@
+{
+  "id": "08-operators",
+  "title": "Target operators: @ * ^ ? + +- { & &- by name",
+  "station": "Ops",
+  "slot": 7,
+  "priority": "P1",
+  "plan": "DEMO-PLAN.md 5.8",
+  "requires": [
+    "00-base",
+    "dark.gam.dml (archetype DS_Target)"
+  ],
+  "status": "draft, not run; partly DML-safe",
+  "objects": [
+    {
+      "name": "DS_Ops_start",
+      "archetype": "Button",
+      "archetype_verified": false,
+      "role": "start",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "scripts": [
+        "DStdButton"
+      ],
+      "dont_inherit": true,
+      "design_note": null,
+      "dml_safe": true,
+      "note": "One button per trap in a full build; with the bridge, msg each trap directly."
+    },
+    {
+      "name": "DS_Ops_tgt1",
+      "archetype": "DS_Target",
+      "archetype_verified": false,
+      "role": "tgt",
+      "offset": [
+        3,
+        0,
+        1
+      ],
+      "scripts": [],
+      "dont_inherit": false,
+      "design_note": null,
+      "dml_safe": true,
+      "note": "DS_Target instances inherit the sink script and Design Note from the gamesys DML. Distances to DS_Ops_trapNear decide ^ and {."
+    },
+    {
+      "name": "DS_Ops_tgt2",
+      "archetype": "DS_Target",
+      "archetype_verified": false,
+      "role": "tgt",
+      "offset": [
+        5,
+        0,
+        1
+      ],
+      "scripts": [],
+      "dont_inherit": false,
+      "design_note": null,
+      "dml_safe": true
+    },
+    {
+      "name": "DS_Ops_tgt3",
+      "archetype": "DS_Target",
+      "archetype_verified": false,
+      "role": "tgt",
+      "offset": [
+        8,
+        0,
+        1
+      ],
+      "scripts": [],
+      "dont_inherit": false,
+      "design_note": null,
+      "dml_safe": true
+    },
+    {
+      "name": "DS_Ops_tgt4",
+      "archetype": "DS_Target",
+      "archetype_verified": false,
+      "role": "tgt",
+      "offset": [
+        12,
+        0,
+        1
+      ],
+      "scripts": [],
+      "dont_inherit": false,
+      "design_note": null,
+      "dml_safe": true
+    },
+    {
+      "name": "DS_Ops_tgt5",
+      "archetype": "DS_Target",
+      "archetype_verified": false,
+      "role": "tgt",
+      "offset": [
+        16,
+        0,
+        1
+      ],
+      "scripts": [],
+      "dont_inherit": false,
+      "design_note": null,
+      "dml_safe": true
+    },
+    {
+      "name": "DS_Ops_trapAll",
+      "archetype": "Marker",
+      "archetype_verified": true,
+      "role": "trap",
+      "offset": [
+        1,
+        1,
+        1
+      ],
+      "scripts": [
+        "DRelayTrap"
+      ],
+      "dont_inherit": false,
+      "design_note": "DRelayTrapTarget=@DS_Target;DRelayTrapDebug=3",
+      "dml_safe": true,
+      "note": "All 5 targets print."
+    },
+    {
+      "name": "DS_Ops_trapDirect",
+      "archetype": "Marker",
+      "archetype_verified": true,
+      "role": "trap",
+      "offset": [
+        1,
+        1,
+        2
+      ],
+      "scripts": [
+        "DRelayTrap"
+      ],
+      "dont_inherit": false,
+      "design_note": "DRelayTrapTarget=*DS_Target;DRelayTrapDebug=3",
+      "dml_safe": true,
+      "note": "Direct instances only: same 5 here (no sub-archetype)."
+    },
+    {
+      "name": "DS_Ops_trapNear",
+      "archetype": "Marker",
+      "archetype_verified": true,
+      "role": "trap",
+      "offset": [
+        1,
+        0,
+        1
+      ],
+      "scripts": [
+        "DRelayTrap"
+      ],
+      "dont_inherit": false,
+      "design_note": "DRelayTrapTarget=^DS_Target;DRelayTrapDebug=3",
+      "dml_safe": true,
+      "note": "Closest DS_Target to the trap: tgt1."
+    },
+    {
+      "name": "DS_Ops_trapRand",
+      "archetype": "Marker",
+      "archetype_verified": true,
+      "role": "trap",
+      "offset": [
+        1,
+        2,
+        1
+      ],
+      "scripts": [
+        "DRelayTrap"
+      ],
+      "dont_inherit": false,
+      "design_note": "DRelayTrapTarget=?@DS_Target;DRelayTrapDebug=3",
+      "dml_safe": false,
+      "note": "One random target per press. '?' not in the DML-safe set."
+    },
+    {
+      "name": "DS_Ops_trapMinus",
+      "archetype": "Marker",
+      "archetype_verified": true,
+      "role": "trap",
+      "offset": [
+        1,
+        2,
+        2
+      ],
+      "scripts": [
+        "DRelayTrap"
+      ],
+      "dont_inherit": false,
+      "design_note": "DRelayTrapTarget=+@DS_Target+-DS_Ops_tgt3;DRelayTrapDebug=3",
+      "dml_safe": true,
+      "note": "All but tgt3. Depends on a plain name resolving to the object for the +- comparison: TODO(names vs ids in sets)."
+    },
+    {
+      "name": "DS_Ops_trapRadius",
+      "archetype": "Marker",
+      "archetype_verified": true,
+      "role": "trap",
+      "offset": [
+        1,
+        0,
+        2
+      ],
+      "scripts": [
+        "DRelayTrap"
+      ],
+      "dont_inherit": false,
+      "design_note": "DRelayTrapTarget={<6:@DS_Target;DRelayTrapDebug=3",
+      "dml_safe": false,
+      "note": "Targets within 6 units of the trap: tgt1, tgt2 (offsets 2 and 4 away)."
+    },
+    {
+      "name": "DS_Ops_trapChain",
+      "archetype": "Marker",
+      "archetype_verified": true,
+      "role": "trap",
+      "offset": [
+        2,
+        1,
+        2
+      ],
+      "scripts": [
+        "DRelayTrap"
+      ],
+      "dont_inherit": false,
+      "design_note": "DRelayTrapTarget=+&-ScriptParams+-[me];DRelayTrapDebug=3",
+      "dml_safe": true,
+      "note": "Walks one ScriptParams path trapChain -> tgt1 -> tgt2 -> tgt3. &- includes the anchor (Core:1301), and a relay that sends TurnOn to itself loops forever, so +-[me] removes it."
+    }
+  ],
+  "links": [
+    {
+      "flavor": "ControlDevice",
+      "from": "DS_Ops_start",
+      "to": "DS_Ops_trapAll",
+      "data": null
+    },
+    {
+      "flavor": "ScriptParams",
+      "from": "DS_Ops_trapChain",
+      "to": "DS_Ops_tgt1",
+      "data": null
+    },
+    {
+      "flavor": "ScriptParams",
+      "from": "DS_Ops_tgt1",
+      "to": "DS_Ops_tgt2",
+      "data": null
+    },
+    {
+      "flavor": "ScriptParams",
+      "from": "DS_Ops_tgt2",
+      "to": "DS_Ops_tgt3",
+      "data": null
+    }
+  ],
+  "qvars": [],
+  "steps": [
+    {
+      "do": "trapAll",
+      "bridge": [
+        "msg",
+        "DS_Ops_trapAll",
+        "TurnOn"
+      ],
+      "expect": "tgt1..5 print"
+    },
+    {
+      "do": "trapDirect",
+      "bridge": [
+        "msg",
+        "DS_Ops_trapDirect",
+        "TurnOn"
+      ],
+      "expect": "tgt1..5 print"
+    },
+    {
+      "do": "trapNear",
+      "bridge": [
+        "msg",
+        "DS_Ops_trapNear",
+        "TurnOn"
+      ],
+      "expect": "tgt1 only"
+    },
+    {
+      "do": "trapRand x5",
+      "bridge": [
+        "msg",
+        "DS_Ops_trapRand",
+        "TurnOn"
+      ],
+      "expect": "one target per press, varying"
+    },
+    {
+      "do": "trapMinus",
+      "bridge": [
+        "msg",
+        "DS_Ops_trapMinus",
+        "TurnOn"
+      ],
+      "expect": "all but tgt3 (T-29: first entry kept)"
+    },
+    {
+      "do": "trapRadius",
+      "bridge": [
+        "msg",
+        "DS_Ops_trapRadius",
+        "TurnOn"
+      ],
+      "expect": "tgt1, tgt2 (T-94)"
+    },
+    {
+      "do": "trapChain",
+      "bridge": [
+        "msg",
+        "DS_Ops_trapChain",
+        "TurnOn"
+      ],
+      "expect": "tgt1, tgt2, tgt3; the trap itself is removed by +-[me] (no loop)"
+    }
+  ],
+  "checks": [
+    "T-11",
+    "T-20",
+    "T-28",
+    "T-29",
+    "T-94",
+    "T-213"
+  ],
+  "todo": [
+    "TODO(positions: ^ and { need the real distances; offsets assume tgt1..5 on a line along +x)",
+    "TODO(DS_Target needs dark.gam.dml loaded; in DromEd apply_dbmods 1)",
+    "Variants: &<Flavor net, ]set]links, }set rendered, [random]1,3 as Delay, ->Prop:Field, <x,y,z> (teleport station), $a$b difficulty (station 12)"
+  ]
+}
