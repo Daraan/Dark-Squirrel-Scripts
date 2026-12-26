@@ -191,6 +191,25 @@ DScript <- {
 	_IntExp 	= ::regexp(@" *-?\d+ *")
 	_FloatExp 	= ::regexp(@" *-?\d+\.\d+ *")
 	_FileLocCache = {}		// T-155: '>' operator, file name -> path found by Engine.FindFileInPath. Hits only; lives until the VM reloads.
+	_EngineHas = {}		// T-219: HasEngine results. Engine features cannot change while the VM lives.
+
+	/* T-219: feature detection for NewDark API 12+ (T2 v1.28+) while DScript targets API 11.
+	   path is "Service.Method" ("Object.GetAll", "SqRootScript.SetPeriodicTimer") or a root name ("Listener").
+	   Checks the names, not GetAPIVersion(): the API 12/13 numbering is inferred and the 1.29 docs misspell some names. */
+	function HasEngine(path){
+		local cache = ::DScript._EngineHas
+		if (path in cache)
+			return cache[path]
+		local root = ::getroottable(), dot = path.find("."), has = false
+		if (dot == null)
+			has = path in root
+		else {
+			local service = path.slice(0, dot)
+			has = (service in root) && (path.slice(dot + 1) in root[service])
+		}
+		cache[path] <- has
+		return has
+	}
 
 	function IsNumber(d){
 		if (d != "" && d[kGetFirstChar] <= '9'){		// precheck for performance. regexp is slow. '-' is < '9'. T-196: "" threw.
