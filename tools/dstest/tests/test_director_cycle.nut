@@ -55,7 +55,7 @@ foreach (dn in ["", "DDirectorFixedTime=0"]) {
 	DTest("T-247: " + kind + " ride - three rounds, the index follows the waypoint the terrain is at", function () {
 		local r = Rig(ride)
 		Send(r.dir, "TurnOn")
-		AssertEq(Caught().find("R0 L0"), 0)
+		AssertEq(Caught().find("R0 L0"), 0)				// T-273: L0 comes twice; compare exactly once fixed
 		for (local round = 0; round < 3; round++) {
 			Arrive(r)
 			AssertEq(Caught(), "R1 L1")
@@ -89,7 +89,7 @@ DTest("T-247: a jump (Speed 0) on the closing link lands on the first point", fu
 	AssertFalse(Property.Get(r.dir, "MovingTerrain", "active"))
 	Link.Create("TPathNext", r.dir, r.w[0])								// the engine's link to the next point
 	Send(r.dir, "TurnOn")
-	AssertEq(Caught().find("L2 R0 L0"), 0)
+	AssertEq(Caught().find("L2 R0 L0"), 0)						// T-273: as above
 	AssertEq(r.s.GetData("Waypoint"), 0)
 	AssertEq(LinkDest(Link.GetOne("TPathNext", r.dir)), r.w[1])
 	AssertTrue(Property.Get(r.dir, "MovingTerrain", "active"))
@@ -103,7 +103,7 @@ DTest("T-247: a jump onto the last point carries on to the closing link", functi
 	::gCaught = []
 	Link.Create("TPathNext", r.dir, r.w[2])
 	Send(r.dir, "TurnOn")
-	AssertEq(Caught().find("L1 R2 End L2"), 0)
+	AssertEq(Caught().find("L1 R2 End L2"), 0)					// T-273: as above
 	AssertEq(LinkDest(Link.GetOne("TPathNext", r.dir)), r.w[0])
 })
 

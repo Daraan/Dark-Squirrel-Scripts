@@ -55,7 +55,7 @@ yet, or the review found smaller problems than the ones below.
 | `DStdButton` press (T-248), `DNotSuspAI` damage (T-254) | `[source]`, `[culprit]` and `ToQVar` see the previous sender, not the presser / attacker; player damage may not end the disguise. |
 | `DTrigger` `SingleOff` (T-249) | Treated as On: `TSingleOff` is never used. |
 | `DAutoTxtRepl` in the editor (T-255) | Overwrites Squirrel's `type()`, which can break other DScript code until `script_reload`. |
-| `DDirector` ride start (T-273) | `LeavingWaypoint0` is sent twice. |
+| `DDirector` pause on the first link or around a jump (T-273) | The ride does not stop there; `LeavingWaypoint<n>` is sent twice at the start and after a jump. |
 | `DDirector` jump (`Speed=0`) onto the last waypoint (T-274) | Without `CycleMode` the ride does not end. |
 | `DTrapDeleteQVar` (T-272) | Deleting a QVar does not fire `DTrigQVar`. |
 
