@@ -2719,17 +2719,19 @@ class DTrigger extends DRelayTrap
 
 	function TriggerMessages(ScriptAction = kScriptTurnOn, DN = null, data= null, data2= null, data3= null){
 		if (!DN) DN = userparams()
+		local OnOff = null												// String form for parameter names and DRelayMessages.
 		if (typeof ScriptAction == "string"){							// Normalize: DCheckParameters needs the integer action (kScriptTurnOn/Off).
-			if (ScriptAction.tolower() == "off")
-				ScriptAction = kScriptTurnOff
-			else
-				ScriptAction = kScriptTurnOn
+			local name = ScriptAction.tolower()
+			if (name != "on" && name != "off")
+				OnOff = ScriptAction									// T-249: a custom name ("SingleOff") keeps its own parameters, T<name>.
+			ScriptAction = name == "off"? kScriptTurnOff : kScriptTurnOn
 		}
 		else
 			ScriptAction = ScriptAction? kScriptTurnOn : kScriptTurnOff	// a bool (DDirector) never equals 1/0, and "trueF…" broke the repeat data
+		if (!OnOff)
+			OnOff = ScriptAction? "On" : "Off"
 		local entry = _script
 		_TModus = true
-		local OnOff = ScriptAction? "On" : "Off"						// String form for parameter names and DRelayMessages.
 		_script = _script + "T"
 		try {
 			if (DCheckCondition(DGetParamRaw(_script + OnOff + "Condition", DGetParamRaw(_script+"Condition", true, DN), DN))){

@@ -457,6 +457,15 @@ directly, and a second gem without it. A relay with `DRelayTrapTarget=@IsLoot` a
 **Pass:** each gem gets exactly one TurnOn. **Old:** the gem with its own `IsLoot` got two.
 The `LootSounds` total (`DTotalLoot`) counts that gem's loot once. dstest: `test_dscript_library.nut`.
 
+### 3.20 `DAutoTxtRepl` leaves `type()` alone (T-255, `06dd306`, editor only)
+
+*Was:* `DoOn` assigned `type` without `local`, which overwrote Squirrel's root `type()`.
+
+Any object with `DAutoTxtRepl`, no Design Note needed. `script_reload`, place it, then evaluate
+`typeof ::type` (MCP bridge `eval`, or print it from a `DCompileTrap`).
+**Pass:** `function`. **Old:** `bool` (or `string` with `DAutoTxtReplType`). Also check that
+`DAutoTxtReplType=<entry>` still sets the texture. dstest: `test_autotxt_type.nut`.
+
 ## 4. `DBaseTrap` — staging and parameters
 
 Base object: a Marker with `DRelayTrap`, target = a second Marker carrying a `DRelayTrap` with
@@ -659,6 +668,21 @@ override re-registers per-frame `T` repeats). This is the riskiest single change
 
 **Also confirm:** a delayed T action *relays the trigger messages* — it must not call the trap's own
 `DoOn`/`DoOff` (that would re-run the raycast).
+
+### 5.5 `TSingleOff` is its own message (T-249, `142aa76`)
+
+*Was:* `TriggerMessages` treated every string but "off" as On.
+
+A Marker with `DObjectPanTo` and a lamp B:
+
+```
+DObjectPanToTarget=player;DObjectPanToTSingleOff=TurnOn;DObjectPanToSingleOffTarget=<B>
+DObjectPanToTOn=TurnOff;DObjectPanToOnTarget=<B>
+```
+
+TurnOn the Marker and wait until it faces the player. **Pass:** B turns on. **Old:** B got TurnOff.
+Do not add `DObjectPanToTDelay`: a delayed `SingleOff` still sends `TOn` (T-273).
+dstest: `test_trigger_singleoff.nut`.
 
 ---
 
@@ -1044,6 +1068,25 @@ A frobbable loot object with `DGoMissing`; frob it in game mode, out of sight of
 `SuspObj` type `blood`, and `missingloot` 2 s later. **Old:** a script error at the frob, the type
 stayed `blood` and each further frob made another marker. dstest: `test_gomissing.nut`.
 
+### 9.8 `DStdButton` press records its source (T-248, `847db49`)
+
+*Was:* a press bypasses `DBaseFunction`, so `SourceObj` kept the sender of the last message.
+
+A button with `DStdButton` and `DStdButtonToQVar=presser`. Frob it, then evaluate
+`Quest.Get("presser")`. Then shoot the button part with an arrow and evaluate again.
+**Pass:** the player id after the frob, the arrow id after the shot. **Old:** an unrelated or empty
+id. With the arrow also check that `DStdButtonTarget=[culprit]` reaches the player.
+dstest: `test_button_source.nut`.
+
+### 9.9 `DNotSuspAI` reads the damage culprit (T-254, `dd2c522`)
+
+*Was:* `[culprit]` was resolved from the sender of the last message.
+
+An AI with `DNotSuspAI` while disguised (its `AI_Team` set to 0 by `DImUndercover` mode 8). Hit it with the
+sword; repeat with an arrow. **Pass:** `AI_Team` returns to the old value both times. Damage from
+another AI leaves it at 0. **Engine check:** if the arrow case fails, the culprit is the arrow and it
+has no `~CulpableFor` link to the player. dstest: `test_notsusp_culprit.nut`.
+
 ## 10. `DScript SFX.nut`
 
 ### 10.1 `DRay`, `DArmAttachment`, `DObjectPanTo`, `DDirector`
@@ -1206,6 +1249,35 @@ DRenameItemOn=TurnOn;DRenameItemOff=TurnOff;DRenameItemNewName=Poisoned;DRenameI
 
 Multiple sources must still stack, and a second TurnOn from the same source must reset the timer
 and fade in again — check both after the payload change.
+
+### 10.6 `DDirector` `CycleMode`, `DPortal`, drunk, rename, model by count (T-247, T-250..T-253)
+
+**T-247** (`test_director_cycle.nut`). A moving-terrain camera object with `TPathInit` to `w1`,
+`TPath` `w1`->`w2`->`w3`->`w1` (speed > 0 on each):
+
+```
+DDirectorCycleMode=1;DDirectorOff=TurnOff;DDirectorDebug=1
+```
+
+Add `OnReachedWaypoint0Target=<lamp A>`, `…1Target=<lamp B>`, `…2Target=<lamp C>` (arrival sends
+TurnOn) to see which waypoint is announced. TurnOn and watch three rounds, then TurnOff on the way from `w3` to `w1`. Then repeat with speed -5,
+then 0, on the `w3`->`w1` link and TurnOn again at `w3`; and save/load on that leg.
+
+Pass: the camera keeps riding, `ReachedWaypoint0/1/2` arrive in that order each round as the camera
+gets to each point, `ReachedEndpoint` at `w3`, TurnOff restores the player. Old: script error
+"the index '-1' does not exist" at `w3`. **Only the engine can show** that the terrain takes the
+closing link by itself (that `TPathNext` moves on to `w1`); dstest moves no terrain.
+
+| Ticket | Object and Design Note | Do | Pass | Old | dstest |
+|---|---|---|---|---|---|
+| T-250 | `DPortal`: `DPortalOn=TurnOn;DPortalTarget=<obj>;DPortalXYZ=<0,0,10>`, then `DPortalDelay=1;DPortalXYZ=<0,0,10>` | TurnOn; walk in | The target, resp. the entering object after 1 s, moves up 10 | "the index 'transObj' does not exist" | `test_sfx_defects.nut` |
+| T-251 | `DDrunkPlayerTrap`: `DDrunkPlayerTrapDelay=2;DDrunkPlayerTrapRepeat=2;DDrunkPlayerTrapLength=1` | TurnOn | Starts after 2 s, three times in all | Never started | `test_sfx_defects.nut` |
+| T-252 | `DRenameItem=<name of an item>;DRenameItemAppend=[Timer]10` | TurnOn | The item's name counts down | Script error on the first tick | `test_sfx_defects.nut` |
+| T-253 | A stackable item with `DModelByCount`: `DModelByCountVar=stack` | Pick up a second one | QVar `stack` holds the count, the model changes | QVar not written | `test_sfx_defects.nut` |
+
+T-250 also: `DPortal` **without** `DPortalTarget`, walk in. Pass: the walker is teleported, which
+shows that `[source]` on `PhysEnter` is the entering object (it relies on the message's `collType`
+and `contactType` being 0).
 
 ---
 
