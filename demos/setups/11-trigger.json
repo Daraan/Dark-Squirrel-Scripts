@@ -142,6 +142,17 @@
         "DS_Trip_trap",
         "TurnOn"
       ],
+      "run": [
+        [
+          "msg",
+          "DS_Trip_trap",
+          "TurnOn"
+        ],
+        [
+          "advance",
+          2
+        ]
+      ],
       "expect": "1st crossing: sink TurnOn about 1 s later (TDelay); 2nd crossing: Stage 4X under DHitScanTrapT (TCount=1)"
     },
     {
@@ -151,11 +162,31 @@
         "DS_Trip_trap",
         "ResetCount"
       ],
+      "run": [
+        [
+          "msg",
+          "DS_Trip_resetter",
+          "TurnOn"
+        ],
+        [
+          "advance",
+          1
+        ]
+      ],
       "expect": "sink TurnOn again"
     },
     {
       "do": "quicksave while armed, load, cross",
       "bridge": null,
+      "run": [
+        [
+          "reload"
+        ],
+        [
+          "advance",
+          1
+        ]
+      ],
       "expect": "beam still scanning (infinite repeat restored); T-131 per-copy timing not involved"
     }
   ],

@@ -1,0 +1,79 @@
+DML1
+// DML quoting probe for probe_dml.cmd (DEMO-PLAN D-3). Not a station. NOT YET RUN.
+// Each Marker carries one value the generator treats as unsafe. Expected read-back = the text
+// after the "" exactly; anything else (truncated, quotes eaten, parse error) marks it unsafe.
+
+Create "Marker" "DS_Probe_1"
+{
+	+ObjProp "DesignNote"
+	{
+		"" DRelayTrapTarget=//&ScriptParams
+	}
+}
+
+Create "Marker" "DS_Probe_2"
+{
+	+ObjProp "DesignNote"
+	{
+		"" DRelayTrapTarget={<6:@Marker
+	}
+}
+
+Create "Marker" "DS_Probe_3"
+{
+	+ObjProp "DesignNote"
+	{
+		"" DRelayTrapCondition=_$ds_x_>3
+	}
+}
+
+Create "Marker" "DS_Probe_4"
+{
+	+ObjProp "DesignNote"
+	{
+		"" DRelayTrapTOn=#5;DRelayTrapTarget=^Marker;DRelayTrapCount=?@Marker
+	}
+}
+
+Create "Marker" "DS_Probe_5"
+{
+	+ObjProp "DesignNote"
+	{
+		"" DRelayTrapTOn=<1,2,3>
+	}
+}
+
+Create "Marker" "DS_Probe_6"
+{
+	+ObjProp "DesignNote"
+	{
+		"" DRelayTrapTOn=Turn On;DRelayTrapDebug=3
+	}
+}
+
+// Whole value quoted: does the DML parser accept a quoted string here, and keep the spaces?
+Create "Marker" "DS_Probe_7"
+{
+	+ObjProp "DesignNote"
+	{
+		"" "DRelayTrapTOn=Turn On;DRelayTrapDebug=3"
+	}
+}
+
+// Embedded quotes inside a quoted value (Delay="10F" and DHub entries need them): escape form unknown.
+Create "Marker" "DS_Probe_8"
+{
+	+ObjProp "DesignNote"
+	{
+		"" "DRelayTrapDelay=\"10F\";DRelayTrapDebug=3"
+	}
+}
+
+// Backslash (station 07, DS_Ping_P: OnDPingBack=\&ControlDevice).
+Create "Marker" "DS_Probe_9"
+{
+	+ObjProp "DesignNote"
+	{
+		"" OnDPingBack=\&ControlDevice
+	}
+}

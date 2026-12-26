@@ -277,7 +277,14 @@
         "eval",
         "Property.SetSimple(Object.Named(\"DS_QVar_watch\"), \"DesignNote\", \"DTrigQVarName=ds_qvar_count;DTrigQVarCondition=_$ds_qvar_count_ >= 3;DTrigQVarDebug=3\")"
       ],
-      "expect": "then reload; DS_QVar_sink prints one TurnOff at start (first evaluation)"
+      "expect": "no sink line yet: DTrigQVar evaluates only on a QVar change, not at BeginScript (Core:3459-3512)",
+      "expect_sink": [
+        {
+          "sink": "DS_QVar_sink",
+          "msg": "TurnOff",
+          "count": 0
+        }
+      ]
     },
     {
       "do": "press startAdd three times",
@@ -286,7 +293,38 @@
         "DS_QVar_adder",
         "TurnOn"
       ],
-      "expect": "QVar 1, 2, 3 (eval DScript.GetQVar(\"ds_qvar_count\")); sink2 a line per change; DS_QVar_sink TurnOn once at 3, not on 4"
+      "run": [
+        [
+          "msg",
+          "DS_QVar_adder",
+          "TurnOn"
+        ]
+      ],
+      "times": 3,
+      "expect": "QVar 1, 2, 3 (eval DScript.GetQVar(\"ds_qvar_count\")); sink2 a line per change; DS_QVar_sink TurnOff at 1 (first evaluation always sends), TurnOn once at 3",
+      "expect_sink": [
+        {
+          "sink": "DS_QVar_sink",
+          "msg": "TurnOff",
+          "count": 1
+        },
+        {
+          "sink": "DS_QVar_sink",
+          "msg": "TurnOn",
+          "count": 1
+        },
+        {
+          "sink": "DS_QVar_sink2",
+          "msg": "TurnOn",
+          "count": 3
+        }
+      ],
+      "expect_eval": [
+        [
+          "DScript.GetQVar(\"ds_qvar_count\")",
+          3
+        ]
+      ]
     },
     {
       "do": "press reset",
@@ -295,7 +333,14 @@
         "DS_QVar_deleter",
         "TurnOn"
       ],
-      "expect": "QVar gone (GetQVar null/0); DS_QVar_sink TurnOff"
+      "run": [
+        [
+          "msg",
+          "DS_QVar_deleter",
+          "TurnOn"
+        ]
+      ],
+      "expect": "QVar gone (GetQVar null/0). VERIFY: DS_QVar_sink TurnOff only if the engine's Quest.Delete sends QuestChange - DScript.DeleteQVar notifies no DScript.Quest trigger itself (Core:1058-1093, P-33); the mock sends none, so dstest does not check it"
     },
     {
       "do": "press startFloat twice",
@@ -303,7 +348,21 @@
         "eval",
         "DScript.GetQVar(\"ds_qvar_float\")"
       ],
-      "expect": "0.5 then 1.0; Quest.Get(\"ds_qvar_float\") shows nothing (not an engine QVar)"
+      "run": [
+        [
+          "msg",
+          "DS_QVar_floater",
+          "TurnOn"
+        ]
+      ],
+      "times": 2,
+      "expect": "0.5 then 1.0; Quest.Get(\"ds_qvar_float\") shows nothing (not an engine QVar)",
+      "expect_eval": [
+        [
+          "DScript.GetQVar(\"ds_qvar_float\")",
+          1.0
+        ]
+      ]
     },
     {
       "do": "press startAdd once, then startFloat2",
@@ -311,12 +370,53 @@
         "eval",
         "Quest.Get(\"ds_qvar_count\")"
       ],
-      "expect": "1 -> 2 (1.5 rounded half away from zero) and a WARNING line (T-187)"
+      "run": [
+        [
+          "msg",
+          "DS_QVar_adder",
+          "TurnOn"
+        ],
+        [
+          "msg",
+          "DS_QVar_floater2",
+          "TurnOn"
+        ]
+      ],
+      "expect": "1 -> 2 (1.5 rounded half away from zero) and a WARNING line (T-187)",
+      "expect_eval": [
+        [
+          "Quest.Get(\"ds_qvar_count\")",
+          2
+        ]
+      ]
     },
     {
       "do": "quicksave at count 2, load, press startAdd",
       "bridge": null,
-      "expect": "3, watch fires"
+      "run": [
+        [
+          "reload"
+        ],
+        [
+          "msg",
+          "DS_QVar_adder",
+          "TurnOn"
+        ]
+      ],
+      "expect": "3, watch fires",
+      "expect_sink": [
+        {
+          "sink": "DS_QVar_sink",
+          "msg": "TurnOn",
+          "count": 1
+        }
+      ],
+      "expect_eval": [
+        [
+          "Quest.Get(\"ds_qvar_count\")",
+          3
+        ]
+      ]
     }
   ],
   "checks": [

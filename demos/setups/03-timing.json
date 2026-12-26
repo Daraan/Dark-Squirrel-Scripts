@@ -131,6 +131,40 @@
       "dml_safe": true
     },
     {
+      "name": "DS_Timing_stopC2",
+      "archetype": "Button",
+      "archetype_verified": false,
+      "role": "reset",
+      "offset": [
+        0,
+        1,
+        2
+      ],
+      "scripts": [
+        "DStdButton"
+      ],
+      "dont_inherit": true,
+      "design_note": null,
+      "dml_safe": true
+    },
+    {
+      "name": "DS_Timing_stopD",
+      "archetype": "Button",
+      "archetype_verified": false,
+      "role": "reset",
+      "offset": [
+        0,
+        2,
+        2
+      ],
+      "scripts": [
+        "DStdButton"
+      ],
+      "dont_inherit": true,
+      "design_note": null,
+      "dml_safe": true
+    },
+    {
       "name": "DS_Timing_trapA",
       "archetype": "Marker",
       "archetype_verified": true,
@@ -252,7 +286,44 @@
       ],
       "dont_inherit": false,
       "design_note": "DRelayTrapTOn=TurnOff;DRelayTrapDebug=3",
-      "dml_safe": true
+      "dml_safe": true,
+      "note": "Stops trapC only. One stopper per repeating trap: a TurnOff reaching an IDLE Delay+Repeat=-1 trap starts an infinite TurnOff repeat (Delay and Repeat apply to both actions, Core:2390-2395)."
+    },
+    {
+      "name": "DS_Timing_stopperC2",
+      "archetype": "Marker",
+      "archetype_verified": true,
+      "role": "helper",
+      "offset": [
+        5,
+        0,
+        2
+      ],
+      "scripts": [
+        "DRelayTrap"
+      ],
+      "dont_inherit": false,
+      "design_note": "DRelayTrapTOn=TurnOff;DRelayTrapDebug=3",
+      "dml_safe": true,
+      "note": "Stops trapC2 only."
+    },
+    {
+      "name": "DS_Timing_stopperD",
+      "archetype": "Marker",
+      "archetype_verified": true,
+      "role": "helper",
+      "offset": [
+        5,
+        1,
+        2
+      ],
+      "scripts": [
+        "DRelayTrap"
+      ],
+      "dont_inherit": false,
+      "design_note": "DRelayTrapTOn=TurnOff;DRelayTrapDebug=3",
+      "dml_safe": true,
+      "note": "Stops trapD only."
     },
     {
       "name": "DS_Timing_sink",
@@ -341,13 +412,25 @@
     },
     {
       "flavor": "ControlDevice",
-      "from": "DS_Timing_stopper",
+      "from": "DS_Timing_stopC2",
+      "to": "DS_Timing_stopperC2",
+      "data": null
+    },
+    {
+      "flavor": "ControlDevice",
+      "from": "DS_Timing_stopD",
+      "to": "DS_Timing_stopperD",
+      "data": null
+    },
+    {
+      "flavor": "ControlDevice",
+      "from": "DS_Timing_stopperC2",
       "to": "DS_Timing_trapC2",
       "data": null
     },
     {
       "flavor": "ControlDevice",
-      "from": "DS_Timing_stopper",
+      "from": "DS_Timing_stopperD",
       "to": "DS_Timing_trapD",
       "data": null
     },
@@ -397,7 +480,25 @@
         "DS_Timing_trapA",
         "TurnOn"
       ],
-      "expect": "sink line about 2 s later"
+      "run": [
+        [
+          "msg",
+          "DS_Timing_trapA",
+          "TurnOn"
+        ],
+        [
+          "advance",
+          2.5
+        ]
+      ],
+      "expect": "sink line about 2 s later",
+      "expect_sink": [
+        {
+          "sink": "DS_Timing_sink",
+          "msg": "TurnOn",
+          "count": 1
+        }
+      ]
     },
     {
       "do": "press B",
@@ -406,7 +507,25 @@
         "DS_Timing_trapB",
         "TurnOn"
       ],
-      "expect": "4 sink lines, 1 s apart"
+      "run": [
+        [
+          "msg",
+          "DS_Timing_trapB",
+          "TurnOn"
+        ],
+        [
+          "advance",
+          5
+        ]
+      ],
+      "expect": "4 sink lines, 1 s apart",
+      "expect_sink": [
+        {
+          "sink": "DS_Timing_sink",
+          "msg": "TurnOn",
+          "count": 4
+        }
+      ]
     },
     {
       "do": "press C, wait 3 s, press stop",
@@ -415,30 +534,141 @@
         "DS_Timing_trapC",
         "TurnOn"
       ],
-      "expect": "a sink TurnOn every second; after stop no more lines and no TurnOff line (T-123)"
+      "run": [
+        [
+          "msg",
+          "DS_Timing_trapC",
+          "TurnOn"
+        ],
+        [
+          "advance",
+          3.5
+        ],
+        [
+          "msg",
+          "DS_Timing_stopper",
+          "TurnOn"
+        ],
+        [
+          "advance",
+          3
+        ]
+      ],
+      "expect": "a sink TurnOn every second; after stop no more lines and no TurnOff line (T-123)",
+      "expect_sink": [
+        {
+          "sink": "DS_Timing_sink",
+          "msg": "TurnOn",
+          "count": 3
+        },
+        {
+          "sink": "DS_Timing_sink",
+          "msg": "TurnOff",
+          "count": 0
+        }
+      ]
     },
     {
-      "do": "press C2, wait, press stop",
+      "do": "press C2, wait, press stopC2",
       "bridge": [
         "msg",
         "DS_Timing_trapC2",
         "TurnOn"
       ],
-      "expect": "repeats, then stops on the stop press although Count=1 is used up (T-123)"
+      "run": [
+        [
+          "msg",
+          "DS_Timing_trapC2",
+          "TurnOn"
+        ],
+        [
+          "advance",
+          3.5
+        ],
+        [
+          "msg",
+          "DS_Timing_stopperC2",
+          "TurnOn"
+        ],
+        [
+          "advance",
+          3
+        ]
+      ],
+      "expect": "repeats, then stops on the stop press although Count=1 is used up (T-123)",
+      "expect_sink": [
+        {
+          "sink": "DS_Timing_sink",
+          "msg": "TurnOn",
+          "count": 3
+        },
+        {
+          "sink": "DS_Timing_sink",
+          "msg": "TurnOff",
+          "count": 0
+        }
+      ]
     },
     {
-      "do": "press D, wait, press stop",
+      "do": "press D, wait, press stopD",
       "bridge": [
         "msg",
         "DS_Timing_trapD",
         "TurnOn"
+      ],
+      "run": [
+        [
+          "msg",
+          "DS_Timing_trapD",
+          "TurnOn"
+        ],
+        [
+          "advance",
+          1
+        ],
+        [
+          "msg",
+          "DS_Timing_stopperD",
+          "TurnOn"
+        ],
+        [
+          "advance",
+          1
+        ]
       ],
       "expect": "monolog: sinkD line every 10 frames; stops on stop. Quicksave/load while running: continues (CHANGES 6.1)"
     },
     {
       "do": "press E twice within 3 s",
       "bridge": null,
-      "expect": "one sink line, 3 s after the 2nd press"
+      "run": [
+        [
+          "msg",
+          "DS_Timing_trapE",
+          "TurnOn"
+        ],
+        [
+          "advance",
+          1
+        ],
+        [
+          "msg",
+          "DS_Timing_trapE",
+          "TurnOn"
+        ],
+        [
+          "advance",
+          4
+        ]
+      ],
+      "expect": "one sink line, 3 s after the 2nd press",
+      "expect_sink": [
+        {
+          "sink": "DS_Timing_sink",
+          "msg": "TurnOn",
+          "count": 1
+        }
+      ]
     }
   ],
   "checks": [
@@ -450,6 +680,7 @@
   ],
   "todo": [
     "TODO(timing measurement: monolog has no timestamps - stopwatch or bridge eval GetSimTime() before/after)",
-    "Variant not in DML: per-frame repeat started by TurnOff and stopped by TurnOn (T-189) - needs a relay with TOn=TurnOff as start"
+    "Variant not in DML: per-frame repeat started by TurnOff and stopped by TurnOn (T-189) - needs a relay with TOn=TurnOff as start",
+    "Gotcha (demo design, not a defect): never press a stop button while its trap is idle - the TurnOff starts an infinite TurnOff repeat on that trap."
   ]
 }

@@ -53,7 +53,7 @@ release-blocker demo (`//` ping-back) directly.
 **D-4 Station isolation.** Every helper is a `Marker`, so `@Marker`, `*Marker`, `^Marker` and
 `DTrigQVar` with `Name=*` would reach every station. Rules: targets are named objects or
 `&ControlDevice` links; demos of the set operators (`@ * ^ ? {`) target a demo-only archetype
-`DS_Target` from `demos/setups/dark.gam.dml` (gamesys DML, `CreateArch "Marker" "DS_Target"`, 1.27+);
+`DS_Target` from `demos/setups/dml/dark.gam.dml` (gamesys DML generated from `demos/setups/gamesys.json`, `CreateArch "Marker" "DS_Target"`, 1.27+);
 QVar names carry the station prefix (`ds_<station>_...`).
 
 **D-5 Two triggers per station.** Each station is started by **TurnOn to `DS_<St>_start`**: (a) a
@@ -79,8 +79,8 @@ Design Note / link description can later generate (a) the mission DML and (b) a 
 (`World.NewObj`, `World.SetDN`, `World.AddScript`, `Link.Create` map 1:1, `tools/dstest/USAGE.md`), so
 the demo logic is tested offline before DromEd; it can hold placeholders (`null` positions,
 `archetype_verified`) and expected results, which a DML cannot. Schema: `demos/setups/README.md`.
-The generator is a follow-up (§10); the current DML fragments were rendered from the manifests by a
-one-off local script (not in the repo) - until the generator exists, change manifest and DML together.
+`tools/demo_gen.py` renders the DMLs, `apply_unsafe.json` and the dstest smoke tests from the
+manifests: edit the manifest and regenerate, never the DML.
 
 **D-8 Several DML files per mission.** NewDark loads `dbmods\<mission>.mis\*.dml` (DEMO-MISSIONS
 §2.2, P). So `00-base.dml` (`#script "squirrel"`, the handler, shared helpers) plus one file per
@@ -144,7 +144,7 @@ line (markers are invisible; their position only matters for distance operators 
 Station `n` of the Startpack layout sits on the west wall at `x = 143.8, y = 25 + 3n, z = -1`
 TODO(positions: wall extent, button facing, Startpack has ~10 slots between the torches; the rest go
 into a blue room). The JSON manifests keep positions as station-relative offsets with `null` where
-unknown; the hand-written DMLs use the absolute Startpack numbers above.
+unknown; `tools/demo_gen.py` adds them to the anchor of the chosen template (`--template`).
 
 **Signs.** A readable sign needs a book/plaque archetype with `Book` text in `strings/` (our own
 ASCII `.str`, no stock assets): TODO(archetype). Until then the sign is the station's
@@ -205,11 +205,11 @@ scripts that are fixed-unverified; P3 = needs assets/AI/geometry or is low value
 | 4 | `04-cond` | Cond | `Condition` (`$`, `!`, `\|\|`, `&&`, `==`), `On/OffCondition`, `ExclusiveMessage`, `FailChance` | P1 | JSON + DML | T-21, T-196 (empty condition), T-193 |
 | 5 | `05-qvar` | QVar | `DTrapSetQVar`, `DTrigQVar`, `DTrapDeleteQVar`, `ToQVar`, types | P1 | JSON + DML (DTrigQVar condition not DML-safe) | T-30, T-120, T-124, T-187, T-195 |
 | 6 | `06-copies` | Copies | `Copies` on `DRelayTrap` and `DTrigQVar` | P1 | JSON + DML | T-121, T-122, T-92 |
-| 7 | `07-pingback` | Ping | `/`, `//`, `OnDPingBack`, the two engine evals | **P1, release blocker** | JSON only (`//`) | **T-186** (CLAUDE.md release blocker), T-10 |
-| 8 | `08-operators` | Ops | `[me] [source] [player] [message] [random]`, `&`, `&-`, `&<`, `]`, `*`, `@`, `^`, `?`, `+`/`+-`, `{`, `}`, `<x,y,z>`, `->`, `#n` | P1 | JSON only (`{ } < >`) | T-11, T-20, T-28, T-29, T-94, T-104, T-213 |
-| 9 | `09-expr` | Expr | `_` expressions in `Condition` and values, `[\|..\|]`, `MissionConstants` | P1 | JSON only | **T-202** eval, T-180..T-188, T-201, T-203 |
-| 10 | `10-dhub` | Hub | `DHub` entries, defaults, `StopRepeat`, `ResetCount` | P1 | JSON only (quoted entries) | **T-40** (`CHANGES` §15), T-194 |
-| 11 | `11-trigger` | Trip | `DHitScanTrap` + DTrigger T-namespace (`TCount`, `TDelay`, `TCapacitor`) | P1 | JSON | T-15, T-131, T-134 |
+| 7 | `07-pingback` | Ping | `/`, `//`, `OnDPingBack`, the two engine evals | **P1, release blocker** | JSON + DML (3 notes via bridge) | **T-186** (CLAUDE.md release blocker), T-10 |
+| 8 | `08-operators` | Ops | `[me] [source] [player] [message] [random]`, `&`, `&-`, `&<`, `]`, `*`, `@`, `^`, `?`, `+`/`+-`, `{`, `}`, `<x,y,z>`, `->`, `#n` | P1 | JSON + DML (3 notes via bridge) | T-11, T-20, T-28, T-29, T-94, T-104, T-213 |
+| 9 | `09-expr` | Expr | `_` expressions in `Condition` and values, `[\|..\|]`, `MissionConstants` | P1 | JSON + DML (1 note via bridge) | **T-202** eval, T-180..T-188, T-201, T-203 |
+| 10 | `10-dhub` | Hub | `DHub` entries, defaults, `StopRepeat`, `ResetCount` | P1 | JSON + DML (note via bridge) | **T-40** (`CHANGES` §15), T-194 |
+| 11 | `11-trigger` | Trip | `DHitScanTrap` + DTrigger T-namespace (`TCount`, `TDelay`, `TCapacitor`) | P1 | JSON + DML (positions TODO) | T-15, T-131, T-134 |
 | 12 | `12-file` | File | `>strings>file.str>key`, `>[me]>objnames`, `$` in `>` | P2 | plan (+ `strings/dsdemo.str`) | T-67, T-117, T-184 |
 | 13 | `13-debug` | Debug | `Debug` bits, `DSpy`, in-game log | P2 | plan | T-142, T-52 |
 | 14 | `14-hud` | HUD | `DHudObject`, `DHudCompass` | P2 | plan (prototype DML exists) | T-39, T-160..T-166, `HUD_ROTATION.md` |
@@ -309,8 +309,11 @@ Notes, links) - **Showcase / variants** - **Verify** - **TODO**. Design Notes ar
   frame until TurnOff (fast scroll in monolog; Debug=3 floods the screen - use `Debug=1` here).
   E `Delay=3;ExclusiveDelay=1`: press twice within 3 s - only one print, 3 s after the 2nd press.
 - **Setup.** One trap per letter, sinks shared (`ControlDevice` -> `DS_Timing_sink`). Start buttons
-  send TurnOn; one stop button `DS_Timing_stop` -> `stopper` (`DRelayTrapTOn=TurnOff`,
-  `ControlDevice` -> C, D).
+  send TurnOn; one stop button per repeating trap (`DS_Timing_stop`/`stopC2`/`stopD` ->
+  `stopper`/`stopperC2`/`stopperD`, each `DRelayTrapTOn=TurnOff`, `ControlDevice` -> its own trap).
+  One shared stopper would be wrong: a TurnOff reaching an *idle* `Delay`+`Repeat=-1` trap starts an
+  infinite TurnOff repeat there (Delay and Repeat apply to both actions, Core:2390-2395). Found while
+  writing the dstest smoke tests; a demo gotcha, not a defect.
 - **Showcase / variants.** Off-started per-frame repeat (T-189): D with a variant that is started by
   TurnOff and stopped by TurnOn - include, it is a fixed bug. Count=1 + Repeat=-1 (T-123: the stop
   must not be swallowed) - include as variant C2 `Delay=1;Repeat=-1;Count=1`.
@@ -364,8 +367,11 @@ Notes, links) - **Showcase / variants** - **Verify** - **TODO**. Design Notes ar
   existing integer QVar is rounded with a WARNING) - variant `floater2` writing `VAL+0.5` into
   `ds_qvar_count`: **behaviour-change check**.
 - **Verify.** Bridge `eval DScript.GetQVar("ds_qvar_count")` after each press; `Quest.Get` for the
-  engine view; sink line exactly once at 3 (first evaluation always fires, Core:3501 - so expect one
-  TurnOff print at mission start too). After delete: TurnOff print. Save/load keeps the count.
+  engine view; TurnOn sink line exactly once at 3. The first evaluation always fires (Core:3501), but
+  `DTrigQVar` evaluates only on a QVar change, not at BeginScript (Core:3529-3557): the first TurnOff
+  comes with the first press (count 1), not at mission start (corrected after the dstest smoke run).
+  After delete: a TurnOff print only if the engine's `Quest.Delete` sends `QuestChange` - VERIFY
+  (P-33). Save/load keeps the count.
 - **TODO.** `VAL+1` contains `+`: is `+` safe in DML? By D-3 assumed yes. `DTrigQVar` `Type` default
   0 (engine mission QVar) - subscription to a `Type=-1` QVar goes through `DScript.Quest`
   (Core:3399-3457), verify with the float variant.
@@ -865,6 +871,7 @@ Found while planning; not fixed (no `.nut` changes on this branch). Numbers are 
 | P-30 | P2 | `DScript_ModdingTools.nut:536`; `DScript Core.nut:2789` | `type = ...` without `local` and no such member: likely overwrites root `type()`, which Core calls | `local type` (and pass it on) | proposed |
 | P-31 | P3 | `DScript_ModdingTools.nut:209, 496`; `DSConfigDefAutoTxt.nut:33` | `Mode=0` + TurnOn uses unparsed tables; documented `kUseInGame=2` leaves the class absent in game | Parse on first `DoOn`; test `kUseInGame` truthiness with per-value rules | proposed |
 | P-32 | P4 | `DScript_ModdingTools.nut:5-6` | `deditor` announce never prints: `DPrint` runs before `_script` is set and without `kDoPrint` | Call after `base.constructor()` with `kDoPrint` | proposed |
+| P-33 | P3 question | `DScript Core.nut:1058-1093` (`DScript.DeleteQVar`) | Deleting a QVar notifies no `DTrigQVar`: no `DScript.Quest.QuestChange` call (`SetQVar` makes one, Core:1055), so a watcher of a DScript-tier QVar (`Type<0`) never sees the delete; for an engine QVar it depends on whether `Quest.Delete` sends `QuestChange` (unknown). Found by the station 05 smoke test | Decide whether delete should fire triggers; if yes, notify with the old value. Not a known_bugs test until decided | proposed |
 
 P-12 also covers the duplicate found for station 14 (HUD keys not per copy). Gaps in the numbering are deliberate (P-5..P-9 unused).
 
@@ -872,25 +879,61 @@ P-12 also covers the duplicate found for station 14 (HUD keys not per copy). Gap
 
 ## 9. Test-day checklist (order)
 
-1. `dump_cmds cmds.txt`; `dbmod_log 1` in `cam.cfg` (DEMO-MISSIONS §7.5).
-2. Startpack copy as `dsdemo.mis`; `tools/mis_info.py --all StartingRoom.mis` for the torch names.
-3. Check archetype names in the Object Hierarchy: `Button` (and the two-state variants), a light,
-   a readable plaque/book, `Lever`, a stackable item, a human AI. Fill `archetype_verified`.
-4. **DML quoting probe (D-3).** One Marker with Design Note values containing `//`, `{<6:`, `"a;b"`,
-   `<1,2,3>`, `_$x_>3`, `#5`, and spaces; read back with bridge `dump`. Decide which manifests can
-   become DML.
-5. **Release checks first:** station 7 evals (T-186), station 9 eval (T-202), station 10 (T-40).
-6. `00-base`, then stations 1-6 from their DMLs (`dbmods\dsdemo.mis\*.dml`), then 8-13 by bridge.
-7. Save/load pass over stations 2, 3, 5.
-8. Report: flip `VERIFY`/`TODO` in the manifests; move confirmed P-rows to `OPEN_TASKS.md`.
+1. **Generate.** `python tools/demo_gen.py --dstest tools/dstest/tests/test_demo_stations.nut`
+   (regenerates `demos/setups/dml/` and the smoke tests; `python -m unittest tests.test_demo_gen`
+   fails when a committed file is stale). For an FM folder add `--mission miss20.mis --out <dir>`.
+2. **Assemble.** `demos/fm/build.md`: Startpack copy renamed `miss20.mis` (local only), the DMLs,
+   `dark.gam.dml`, strings, `sq_scripts/` with the bridge for this day. `dbmod_log 1` in `cam.cfg`;
+   `dump_cmds cmds.txt` (DEMO-MISSIONS §7.5); `tools/mis_info.py --all StartingRoom.mis`.
+3. **Archetypes.** Check the names in the Object Hierarchy: `Button` (and the two-state variants),
+   a light, a readable plaque/book, `Lever`, a stackable item, a human AI. Fill
+   `archetype_verified`, regenerate.
+4. **Load.** DromEd edit mode: `run .\dsdemo\cmds\load_all.cmd` (gamesys first, then 00-base,
+   then the stations); bridge once (`DMCPBridge` on a Marker), `bridge_bind.cmd` for edit-mode
+   triggers; `python tools/demo_apply.py demos/setups/dml/apply_unsafe.json --run --root <dir>`.
+5. **DML quoting probe (D-3).** `run .\dsdemo\cmds\probe_dml.cmd`, read `DS_Probe_1..9` back with
+   bridge `eval Property.Get(...)`. Mark the values that survive `dml_safe`, regenerate - fewer
+   notes in `apply_unsafe.json`.
+6. **Release checks first:** station 7 evals (T-186), station 9 eval (T-202), station 10 (T-40).
+7. **Play station by station via the bridge**: for each manifest step send its `bridge` action
+   (`d.call("msg", obj, msg)`), compare the monolog with `expect`; the dstest result below says what
+   the mock already showed. `00-base` first, then 1-11.
+8. Save/load pass over stations 2, 3, 5.
+9. **Report:** fill the DromEd column below, flip `VERIFY`/`TODO` in the manifests, move confirmed
+   P-rows to `OPEN_TASKS.md`.
+
+### 9.1 Package status
+
+DromEd: nothing has run (all "not run"). dstest = the generated smoke test under the mock engine
+(`tools/dstest/tests/test_demo_stations.nut`, 2026-12-26, WSL Ubuntu-24.04, 12/12 pass): it builds the
+station from its manifest with the full Design Notes and checks `expect_sink`/`expect_eval`.
+
+| Station | Manifest | DML | dstest smoke | Not checked by dstest | DromEd |
+|---|---|---|---|---|---|
+| 00-base | yes | full | pass | - | not run |
+| 01-relay | yes | full | pass | - | not run |
+| 02-count | yes | full | pass | - | not run |
+| 03-timing | yes | reduced (`trapD` unquoted `10F`) | pass | per-frame repeat output (mock storm guard) | not run |
+| 04-cond | yes | full | pass | - | not run |
+| 05-qvar | yes | reduced (`watch` without Condition) | pass | sink on delete (P-33) | not run |
+| 06-copies | yes | full | pass | copy 2's 2nd delayed TurnOff | not run |
+| 07-pingback | yes | 3 notes via bridge; `p3` light not created | pass | engine evals (T-186); `p3` is a Marker + catcher in dstest | not run |
+| 08-operators | yes | 3 notes via bridge | pass | `?@` random pick (smoke only) | not run |
+| 09-expr | yes | `gate` note via bridge | pass | - | not run |
+| 10-dhub | yes | note via bridge | pass (rows 2, 3, 4, 6) | rows 5, 7-13 | not run |
+| 11-trigger | yes | full, positions TODO | smoke only (no raycast in the mock) | the beam | not run |
+
+"full" = every object and Design Note is in the DML; "via bridge" = `apply_unsafe.json` +
+`tools/demo_apply.py`. dstest does not press `DStdButton`s (it sends the bridge message to the
+trap), does not render, and is not the engine.
 
 ---
 
 ## 10. Follow-ups
 
-- **Generator** `tools/demo_gen.py`: manifests -> `dbmods/*.dml` + a dstest file per manifest
-  (`tools/dstest/tests/demo_<id>.nut`) asserting the `steps[].expect` sink messages. Worth it after
-  the test day confirms the DML form.
 - Readable signs: our own `strings/dsdemo.str` + a plaque archetype once known.
-- Bigger shipping room (`build_room.cmd` with one wall per group).
+- Bigger shipping room (`build_room.cmd` with one wall per group), then calibrate `DSDEMO_ANCHORS`
+  in `tools/demo_gen.py`.
+- Goals: set `goal_visible_0` at mission start or drop `goals.str` (`demos/fm/build.md`).
+- Manifests for stations 12-27, then their smoke tests come for free.
 - SS2 variant: archetype names differ; nothing planned.

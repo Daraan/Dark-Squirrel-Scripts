@@ -1,0 +1,62 @@
+[
+  {
+    "station": "03-timing",
+    "name": "DS_Timing_trapD",
+    "design_note": "DRelayTrapDelay=\"10F\";DRelayTrapDebug=1",
+    "in_dml": "reduced"
+  },
+  {
+    "station": "05-qvar",
+    "name": "DS_QVar_watch",
+    "design_note": "DTrigQVarName=ds_qvar_count;DTrigQVarCondition=_$ds_qvar_count_ >= 3;DTrigQVarDebug=3",
+    "in_dml": "reduced"
+  },
+  {
+    "station": "07-pingback",
+    "name": "DS_Ping_trap",
+    "design_note": "DRelayTrapTarget=//&ScriptParams;DRelayTrapDebug=3",
+    "in_dml": "none"
+  },
+  {
+    "station": "07-pingback",
+    "name": "DS_Ping_trapReply",
+    "design_note": "DRelayTrapTarget=//&ScriptParams;DRelayTrapDebug=3",
+    "in_dml": "none"
+  },
+  {
+    "station": "07-pingback",
+    "name": "DS_Ping_P",
+    "design_note": "OnDPingBack=\\&ControlDevice;DRelayTrapDebug=3",
+    "in_dml": "none"
+  },
+  {
+    "station": "08-operators",
+    "name": "DS_Ops_trapNear",
+    "design_note": "DRelayTrapTarget=^DS_Target;DRelayTrapDebug=3",
+    "in_dml": "none"
+  },
+  {
+    "station": "08-operators",
+    "name": "DS_Ops_trapRand",
+    "design_note": "DRelayTrapTarget=?@DS_Target;DRelayTrapDebug=3",
+    "in_dml": "none"
+  },
+  {
+    "station": "08-operators",
+    "name": "DS_Ops_trapRadius",
+    "design_note": "DRelayTrapTarget={<6:@DS_Target;DRelayTrapDebug=3",
+    "in_dml": "none"
+  },
+  {
+    "station": "09-expr",
+    "name": "DS_Expr_gate",
+    "design_note": "DRelayTrapCondition=_$ds_expr_v_>5;DRelayTrapDebug=3",
+    "in_dml": "none"
+  },
+  {
+    "station": "10-dhub",
+    "name": "DS_Hub_trap",
+    "design_note": "DHubBar=\"TOn=A;Count=2\";DHubBar2=\"TOn=B\";DHubQux=\"TOn=Q;Delay=1;Repeat=-1\";DHubFrame=\"TOn=F;Delay=5F\";DHubCondition=\"1==1\";DHubTOn=TurnOn;DHubCnt=\"==\";DHubCntCount=1",
+    "in_dml": "none"
+  }
+]

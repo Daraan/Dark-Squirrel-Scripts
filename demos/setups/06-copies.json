@@ -162,12 +162,62 @@
         "DS_Copies_trap",
         "TurnOn"
       ],
-      "expect": "sink TurnOn at once; sink2 TurnOff 2 s later; stage prints under DRelayTrap and DRelayTrap2"
+      "run": [
+        [
+          "msg",
+          "DS_Copies_trap",
+          "TurnOn"
+        ],
+        [
+          "advance",
+          2.5
+        ]
+      ],
+      "expect": "sink TurnOn at once; sink2 TurnOff 2 s later; stage prints under DRelayTrap and DRelayTrap2",
+      "expect_sink": [
+        {
+          "sink": "DS_Copies_sink",
+          "msg": "TurnOn",
+          "count": 1
+        },
+        {
+          "sink": "DS_Copies_sink2",
+          "msg": "TurnOff",
+          "count": 1
+        }
+      ]
     },
     {
       "do": "press start1 again within 2 s",
       "bridge": null,
-      "expect": "the base script is not blocked by copy 2's pending timer (T-122): sink line at once"
+      "run": [
+        [
+          "msg",
+          "DS_Copies_trap",
+          "TurnOn"
+        ],
+        [
+          "advance",
+          1
+        ],
+        [
+          "msg",
+          "DS_Copies_trap",
+          "TurnOn"
+        ],
+        [
+          "advance",
+          3
+        ]
+      ],
+      "expect": "the base script is not blocked by copy 2's pending timer (T-122): sink line at once",
+      "expect_sink": [
+        {
+          "sink": "DS_Copies_sink",
+          "msg": "TurnOn",
+          "count": 2
+        }
+      ]
     },
     {
       "do": "press start2 twice",
@@ -176,7 +226,20 @@
         "DS_Copies_trapCount",
         "TurnOn"
       ],
-      "expect": "1st: sink and sink2; 2nd: sink only, DRelayTrap2 Stage 4X"
+      "times": 2,
+      "expect": "1st: sink and sink2; 2nd: sink only, DRelayTrap2 Stage 4X",
+      "expect_sink": [
+        {
+          "sink": "DS_Copies_sink",
+          "msg": "TurnOn",
+          "count": 2
+        },
+        {
+          "sink": "DS_Copies_sink2",
+          "msg": "TurnOn",
+          "count": 1
+        }
+      ]
     }
   ],
   "checks": [

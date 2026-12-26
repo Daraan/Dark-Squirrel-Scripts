@@ -64,7 +64,106 @@
         "DS_Hub_trap",
         "Bar"
       ],
-      "expect": "as the CHANGES 15 table (e.g. Bar x3 -> A, B, A, B, B)"
+      "times": 3,
+      "expect": "as the CHANGES 15 table (e.g. Bar x3 -> A, B, A, B, B)",
+      "expect_sink": [
+        {
+          "sink": "DS_Hub_sink",
+          "msg": "A",
+          "count": 2
+        },
+        {
+          "sink": "DS_Hub_sink",
+          "msg": "B",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "do": "CHANGES 15 row 3: send BarResetCount, then Bar",
+      "bridge": [
+        "msg",
+        "DS_Hub_trap",
+        "BarResetCount"
+      ],
+      "run": [
+        [
+          "msg",
+          "DS_Hub_trap",
+          "BarResetCount"
+        ],
+        [
+          "msg",
+          "DS_Hub_trap",
+          "Bar"
+        ]
+      ],
+      "expect": "A, B again",
+      "expect_sink": [
+        {
+          "sink": "DS_Hub_sink",
+          "msg": "A",
+          "count": 1
+        },
+        {
+          "sink": "DS_Hub_sink",
+          "msg": "B",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "do": "CHANGES 15 row 4: send Cnt twice",
+      "bridge": [
+        "msg",
+        "DS_Hub_trap",
+        "Cnt"
+      ],
+      "times": 2,
+      "expect": "one TurnOn only (top-level DHubCntCount=1)",
+      "expect_sink": [
+        {
+          "sink": "DS_Hub_sink",
+          "msg": "TurnOn",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "do": "CHANGES 15 row 6: send Qux, wait 3 s, send QuxStopRepeat",
+      "bridge": [
+        "msg",
+        "DS_Hub_trap",
+        "Qux"
+      ],
+      "run": [
+        [
+          "msg",
+          "DS_Hub_trap",
+          "Qux"
+        ],
+        [
+          "advance",
+          3.5
+        ],
+        [
+          "msg",
+          "DS_Hub_trap",
+          "QuxStopRepeat"
+        ],
+        [
+          "advance",
+          3
+        ]
+      ],
+      "expect": "Q every second, then nothing",
+      "expect_sink": [
+        {
+          "sink": "DS_Hub_sink",
+          "msg": "Q",
+          "count": 3
+        }
+      ]
     }
   ],
   "checks": [

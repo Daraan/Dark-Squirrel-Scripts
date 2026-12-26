@@ -1,0 +1,4 @@
+// Goal text for miss20.mis. A goal shows only when the mission sets QVar goal_visible_0 to 1 (TODO, see build.md).
+
+text_0: "Visit every station."
+fiction_0: "Press the start button of every DScript demo station and read what the sinks print."

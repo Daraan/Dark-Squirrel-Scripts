@@ -227,12 +227,52 @@
         "DS_Count_trapA",
         "TurnOn"
       ],
-      "expect": "Stage 4A Count 1, 2 with a sink line each; 3rd press Stage 4X, no sink line. If 4X never appears: T-37 failed (no Count slot on a DML-created object)"
+      "times": 3,
+      "expect": "Stage 4A Count 1, 2 with a sink line each; 3rd press Stage 4X, no sink line. If 4X never appears: T-37 failed (no Count slot on a DML-created object)",
+      "expect_sink": [
+        {
+          "sink": "DS_Count_sink",
+          "msg": "TurnOn",
+          "count": 2
+        }
+      ]
     },
     {
       "do": "quicksave after the 1st press of A, load, press twice",
       "bridge": null,
-      "expect": "2nd press passes, 3rd blocks (counter survives in SetData)"
+      "run": [
+        [
+          "msg",
+          "DS_Count_trapA",
+          "ResetCount"
+        ],
+        [
+          "msg",
+          "DS_Count_trapA",
+          "TurnOn"
+        ],
+        [
+          "reload"
+        ],
+        [
+          "msg",
+          "DS_Count_trapA",
+          "TurnOn"
+        ],
+        [
+          "msg",
+          "DS_Count_trapA",
+          "TurnOn"
+        ]
+      ],
+      "expect": "2nd press passes, 3rd blocks (counter survives in SetData)",
+      "expect_sink": [
+        {
+          "sink": "DS_Count_sink",
+          "msg": "TurnOn",
+          "count": 2
+        }
+      ]
     },
     {
       "do": "press DS_Count_reset, then A",
@@ -241,7 +281,27 @@
         "DS_Count_trapA",
         "ResetCount"
       ],
-      "expect": "A passes again (Count 1)"
+      "run": [
+        [
+          "msg",
+          "DS_Count_resetter",
+          "TurnOn"
+        ],
+        [
+          "msg",
+          "DS_Count_trapA",
+          "TurnOn"
+        ]
+      ],
+      "expect": "A passes again (Count 1)",
+      "expect_sink": [
+        {
+          "sink": "DS_Count_sink",
+          "msg": "TurnOn",
+          "from": "DS_Count_trapA",
+          "count": 1
+        }
+      ]
     },
     {
       "do": "press DS_Count_startB six times",
@@ -250,12 +310,71 @@
         "DS_Count_trapB",
         "TurnOn"
       ],
-      "expect": "Stage 3X on presses 1, 2, 4, 5; sink line on 3 and 6"
+      "times": 6,
+      "expect": "Stage 3X on presses 1, 2, 4, 5; sink line on 3 and 6",
+      "expect_sink": [
+        {
+          "sink": "DS_Count_sink",
+          "msg": "TurnOn",
+          "count": 2
+        }
+      ]
     },
     {
       "do": "press DS_Count_startC three times within 2 s, then three times 3 s apart",
       "bridge": null,
-      "expect": "fast: sink line on the 3rd; slow: never (charges fall off)"
+      "run": [
+        [
+          "msg",
+          "DS_Count_trapC",
+          "TurnOn"
+        ],
+        [
+          "msg",
+          "DS_Count_trapC",
+          "TurnOn"
+        ],
+        [
+          "msg",
+          "DS_Count_trapC",
+          "TurnOn"
+        ],
+        [
+          "advance",
+          10
+        ],
+        [
+          "msg",
+          "DS_Count_trapC",
+          "TurnOn"
+        ],
+        [
+          "advance",
+          3
+        ],
+        [
+          "msg",
+          "DS_Count_trapC",
+          "TurnOn"
+        ],
+        [
+          "advance",
+          3
+        ],
+        [
+          "msg",
+          "DS_Count_trapC",
+          "TurnOn"
+        ]
+      ],
+      "expect": "fast: sink line on the 3rd; slow: never (charges fall off)",
+      "expect_sink": [
+        {
+          "sink": "DS_Count_sink",
+          "msg": "TurnOn",
+          "count": 1
+        }
+      ]
     }
   ],
   "checks": [

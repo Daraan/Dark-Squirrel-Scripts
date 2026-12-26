@@ -1,0 +1,35 @@
+{
+  "comment": "Gamesys archetypes for the demo FM. tools/demo_gen.py renders them into dark.gam.dml (CreateArch, T2 1.27+) and recreates them in the dstest smoke tests.",
+  "archetypes": [
+    {
+      "name": "DS_RelayMarker",
+      "parent": "Marker",
+      "scripts": [
+        "DRelayTrap"
+      ],
+      "dont_inherit": false,
+      "design_note": null,
+      "note": "A relay marker archetype: Create \"DS_RelayMarker\" in a mission DML gives a ready DRelayTrap. Not used by the stations."
+    },
+    {
+      "name": "DS_Handler",
+      "parent": "Marker",
+      "scripts": [
+        "DScriptHandler"
+      ],
+      "dont_inherit": false,
+      "design_note": null,
+      "note": "The DScript handler as an archetype, so a mission DML can write Create \"DS_Handler\" \"DScriptHandler\". Not used by the stations (00-base creates a plain Marker)."
+    },
+    {
+      "name": "DS_Target",
+      "parent": "Marker",
+      "scripts": [
+        "DRelayTrap"
+      ],
+      "dont_inherit": false,
+      "design_note": "DRelayTrapTOn=[null];DRelayTrapTOff=[null];DRelayTrapDebug=3",
+      "note": "Used ONLY by station 08-operators, so that @DS_Target, *DS_Target, ^DS_Target and ?@DS_Target address the demo targets and nothing else. Each instance is a sink. VERIFY: that an archetype DesignNote is inherited by instances and read by userparams()."
+    }
+  ]
+}

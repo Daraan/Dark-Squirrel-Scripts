@@ -204,7 +204,15 @@
         "DS_Relay_trap1",
         "TurnOn"
       ],
-      "expect": "trap1 Stage 1, 2, 5; DS_Relay_sink: Received TurnOn from trap1"
+      "expect": "trap1 Stage 1, 2, 5; DS_Relay_sink: Received TurnOn from trap1",
+      "expect_sink": [
+        {
+          "sink": "DS_Relay_sink",
+          "msg": "TurnOn",
+          "from": "DS_Relay_trap1",
+          "count": 1
+        }
+      ]
     },
     {
       "do": "press DS_Relay_start2",
@@ -213,7 +221,29 @@
         "DS_Relay_trap2",
         "TurnOn"
       ],
-      "expect": "DS_Relay_sink and DS_Relay_sink2 each receive TurnOn and TurnOff (4 lines)"
+      "expect": "DS_Relay_sink and DS_Relay_sink2 each receive TurnOn and TurnOff (4 lines)",
+      "expect_sink": [
+        {
+          "sink": "DS_Relay_sink",
+          "msg": "TurnOn",
+          "count": 1
+        },
+        {
+          "sink": "DS_Relay_sink",
+          "msg": "TurnOff",
+          "count": 1
+        },
+        {
+          "sink": "DS_Relay_sink2",
+          "msg": "TurnOn",
+          "count": 1
+        },
+        {
+          "sink": "DS_Relay_sink2",
+          "msg": "TurnOff",
+          "count": 1
+        }
+      ]
     },
     {
       "do": "press DS_Relay_start3",
@@ -222,7 +252,20 @@
         "DS_Relay_trap3",
         "TurnOn"
       ],
-      "expect": "DS_Relay_sink receives TurnOff"
+      "expect": "DS_Relay_sink receives TurnOff",
+      "expect_sink": [
+        {
+          "sink": "DS_Relay_sink",
+          "msg": "TurnOff",
+          "from": "DS_Relay_trap3",
+          "count": 1
+        },
+        {
+          "sink": "DS_Relay_sink",
+          "msg": "TurnOn",
+          "count": 0
+        }
+      ]
     }
   ],
   "checks": [

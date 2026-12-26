@@ -321,7 +321,27 @@
         "DS_Cond_trapA",
         "TurnOn"
       ],
-      "expect": "A: Stage 2X; B: sink line"
+      "run": [
+        [
+          "msg",
+          "DS_Cond_trapA",
+          "TurnOn"
+        ],
+        [
+          "msg",
+          "DS_Cond_trapB",
+          "TurnOn"
+        ]
+      ],
+      "expect": "A: Stage 2X; B: sink line",
+      "expect_sink": [
+        {
+          "sink": "DS_Cond_sink",
+          "msg": "TurnOn",
+          "from": "DS_Cond_trapB",
+          "count": 1
+        }
+      ]
     },
     {
       "do": "press gateOn, then A and B",
@@ -329,7 +349,38 @@
         "eval",
         "DScript.GetQVar(\"ds_cond_gate\")"
       ],
-      "expect": "QVar 1; A: sink line; B: Stage 2X"
+      "run": [
+        [
+          "msg",
+          "DS_Cond_gate",
+          "TurnOn"
+        ],
+        [
+          "msg",
+          "DS_Cond_trapA",
+          "TurnOn"
+        ],
+        [
+          "msg",
+          "DS_Cond_trapB",
+          "TurnOn"
+        ]
+      ],
+      "expect": "QVar 1; A: sink line; B: Stage 2X",
+      "expect_sink": [
+        {
+          "sink": "DS_Cond_sink",
+          "msg": "TurnOn",
+          "from": "DS_Cond_trapA",
+          "count": 1
+        }
+      ],
+      "expect_eval": [
+        [
+          "DScript.GetQVar(\"ds_cond_gate\")",
+          1
+        ]
+      ]
     },
     {
       "do": "press gateOff, then A",
@@ -337,7 +388,32 @@
         "eval",
         "DScript.GetQVar(\"ds_cond_gate\")"
       ],
-      "expect": "QVar 0 (T-203: Operation=0 is written); A: Stage 2X"
+      "run": [
+        [
+          "msg",
+          "DS_Cond_gateOffRelay",
+          "TurnOn"
+        ],
+        [
+          "msg",
+          "DS_Cond_trapA",
+          "TurnOn"
+        ]
+      ],
+      "expect": "QVar 0 (T-203: Operation=0 is written); A: Stage 2X",
+      "expect_sink": [
+        {
+          "sink": "DS_Cond_sink",
+          "msg": "TurnOn",
+          "count": 0
+        }
+      ],
+      "expect_eval": [
+        [
+          "DScript.GetQVar(\"ds_cond_gate\")",
+          0
+        ]
+      ]
     },
     {
       "do": "press C 20 times",
@@ -346,12 +422,38 @@
         "DS_Cond_trapC",
         "TurnOn"
       ],
-      "expect": "roughly 10 sink lines"
+      "times": 20,
+      "expect": "roughly 10 sink lines",
+      "expect_sink": [
+        {
+          "sink": "DS_Cond_sink",
+          "msg": "TurnOn",
+          "min": 1,
+          "max": 19
+        }
+      ]
     },
     {
       "do": "script_reload in DromEd, then press E",
       "bridge": null,
-      "expect": "one 'ERROR: DRelayTrapCondition is empty' line at load; press: no sink line, no exception (T-196)"
+      "run": [
+        [
+          "reload"
+        ],
+        [
+          "msg",
+          "DS_Cond_trapE",
+          "TurnOn"
+        ]
+      ],
+      "expect": "one 'ERROR: DRelayTrapCondition is empty' line at load; press: no sink line, no exception (T-196)",
+      "expect_sink": [
+        {
+          "sink": "DS_Cond_sink",
+          "msg": "TurnOn",
+          "count": 0
+        }
+      ]
     }
   ],
   "checks": [

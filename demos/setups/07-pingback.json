@@ -233,7 +233,24 @@
         "DS_Ping_trap",
         "TurnOn"
       ],
-      "expect": "target dump: p1, p3 (not p2); p1 prints TurnOn; p2 silent; light p3 on"
+      "expect": "target dump: p1, p3 (not p2); p1 prints TurnOn; p2 silent; light p3 on",
+      "expect_sink": [
+        {
+          "sink": "DS_Ping_p1",
+          "msg": "TurnOn",
+          "count": 1
+        },
+        {
+          "sink": "DS_Ping_p2",
+          "msg": "TurnOn",
+          "count": 0
+        },
+        {
+          "sink": "DS_Ping_p3",
+          "msg": "TurnOn",
+          "count": 1
+        }
+      ]
     },
     {
       "do": "press DS_Ping_startReply",
@@ -242,7 +259,20 @@
         "DS_Ping_trapReply",
         "TurnOn"
       ],
-      "expect": "B prints TurnOn from DS_Ping_trapReply (sender id = trapReply, not P); P prints no Stage 1 TurnOn (CHANGES 12.8). B getting TurnOn from P instead means P was in the set (fail)"
+      "expect": "B prints TurnOn from DS_Ping_trapReply (sender id = trapReply, not P); P prints no Stage 1 TurnOn (CHANGES 12.8). B getting TurnOn from P instead means P was in the set (fail)",
+      "expect_sink": [
+        {
+          "sink": "DS_Ping_B",
+          "msg": "TurnOn",
+          "from": "DS_Ping_trapReply",
+          "count": 1
+        },
+        {
+          "sink": "DS_Ping_P",
+          "msg": "TurnOn",
+          "count": 0
+        }
+      ]
     }
   ],
   "checks": [

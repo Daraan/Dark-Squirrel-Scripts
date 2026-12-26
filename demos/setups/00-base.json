@@ -60,12 +60,32 @@
     {
       "do": "start the mission",
       "bridge": null,
-      "expect": "DS_Base_sink prints 'Stage 1 - Received a Message: TurnOn from <DScriptHandler id>' once (monolog, overlay, screen)"
+      "expect": "DS_Base_sink prints 'Stage 1 - Received a Message: TurnOn from <DScriptHandler id>' once (monolog, overlay, screen)",
+      "expect_sink": [
+        {
+          "sink": "DS_Base_sink",
+          "msg": "TurnOn",
+          "from": "DScriptHandler",
+          "count": 1
+        }
+      ]
     },
     {
       "do": "quicksave, quickload",
       "bridge": null,
-      "expect": "no second welcome (handler Locked after its first DoOn, Core:2988-2992)"
+      "run": [
+        [
+          "reload"
+        ]
+      ],
+      "expect": "no second welcome (handler Locked after its first DoOn, Core:2988-2992)",
+      "expect_sink": [
+        {
+          "sink": "DS_Base_sink",
+          "msg": "TurnOn",
+          "count": 0
+        }
+      ]
     },
     {
       "do": "check there is exactly one handler",
@@ -73,7 +93,13 @@
         "eval",
         "Object.Named(\"DScriptHandler\")"
       ],
-      "expect": "one id; list_obj_name in DromEd shows one DScriptHandler"
+      "expect": "one id; list_obj_name in DromEd shows one DScriptHandler",
+      "expect_eval": [
+        [
+          "Object.Named(\"DScriptHandler\") > 0",
+          true
+        ]
+      ]
     }
   ],
   "checks": [

@@ -273,7 +273,34 @@
         "DS_Ops_trapAll",
         "TurnOn"
       ],
-      "expect": "tgt1..5 print"
+      "expect": "tgt1..5 print",
+      "expect_sink": [
+        {
+          "sink": "DS_Ops_tgt1",
+          "msg": "TurnOn",
+          "count": 1
+        },
+        {
+          "sink": "DS_Ops_tgt2",
+          "msg": "TurnOn",
+          "count": 1
+        },
+        {
+          "sink": "DS_Ops_tgt3",
+          "msg": "TurnOn",
+          "count": 1
+        },
+        {
+          "sink": "DS_Ops_tgt4",
+          "msg": "TurnOn",
+          "count": 1
+        },
+        {
+          "sink": "DS_Ops_tgt5",
+          "msg": "TurnOn",
+          "count": 1
+        }
+      ]
     },
     {
       "do": "trapDirect",
@@ -282,7 +309,34 @@
         "DS_Ops_trapDirect",
         "TurnOn"
       ],
-      "expect": "tgt1..5 print"
+      "expect": "tgt1..5 print",
+      "expect_sink": [
+        {
+          "sink": "DS_Ops_tgt1",
+          "msg": "TurnOn",
+          "count": 1
+        },
+        {
+          "sink": "DS_Ops_tgt2",
+          "msg": "TurnOn",
+          "count": 1
+        },
+        {
+          "sink": "DS_Ops_tgt3",
+          "msg": "TurnOn",
+          "count": 1
+        },
+        {
+          "sink": "DS_Ops_tgt4",
+          "msg": "TurnOn",
+          "count": 1
+        },
+        {
+          "sink": "DS_Ops_tgt5",
+          "msg": "TurnOn",
+          "count": 1
+        }
+      ]
     },
     {
       "do": "trapNear",
@@ -291,7 +345,19 @@
         "DS_Ops_trapNear",
         "TurnOn"
       ],
-      "expect": "tgt1 only"
+      "expect": "tgt1 only",
+      "expect_sink": [
+        {
+          "sink": "DS_Ops_tgt1",
+          "msg": "TurnOn",
+          "count": 1
+        },
+        {
+          "sink": "DS_Ops_tgt2",
+          "msg": "TurnOn",
+          "count": 0
+        }
+      ]
     },
     {
       "do": "trapRand x5",
@@ -300,6 +366,7 @@
         "DS_Ops_trapRand",
         "TurnOn"
       ],
+      "times": 5,
       "expect": "one target per press, varying"
     },
     {
@@ -309,7 +376,34 @@
         "DS_Ops_trapMinus",
         "TurnOn"
       ],
-      "expect": "all but tgt3 (T-29: first entry kept)"
+      "expect": "all but tgt3 (T-29: first entry kept)",
+      "expect_sink": [
+        {
+          "sink": "DS_Ops_tgt1",
+          "msg": "TurnOn",
+          "count": 1
+        },
+        {
+          "sink": "DS_Ops_tgt2",
+          "msg": "TurnOn",
+          "count": 1
+        },
+        {
+          "sink": "DS_Ops_tgt3",
+          "msg": "TurnOn",
+          "count": 0
+        },
+        {
+          "sink": "DS_Ops_tgt4",
+          "msg": "TurnOn",
+          "count": 1
+        },
+        {
+          "sink": "DS_Ops_tgt5",
+          "msg": "TurnOn",
+          "count": 1
+        }
+      ]
     },
     {
       "do": "trapRadius",
@@ -318,7 +412,24 @@
         "DS_Ops_trapRadius",
         "TurnOn"
       ],
-      "expect": "tgt1, tgt2 (T-94)"
+      "expect": "tgt1, tgt2 (T-94)",
+      "expect_sink": [
+        {
+          "sink": "DS_Ops_tgt1",
+          "msg": "TurnOn",
+          "count": 1
+        },
+        {
+          "sink": "DS_Ops_tgt2",
+          "msg": "TurnOn",
+          "count": 1
+        },
+        {
+          "sink": "DS_Ops_tgt3",
+          "msg": "TurnOn",
+          "count": 0
+        }
+      ]
     },
     {
       "do": "trapChain",
@@ -327,7 +438,29 @@
         "DS_Ops_trapChain",
         "TurnOn"
       ],
-      "expect": "tgt1, tgt2, tgt3; the trap itself is removed by +-[me] (no loop)"
+      "expect": "tgt1, tgt2, tgt3; the trap itself is removed by +-[me] (no loop)",
+      "expect_sink": [
+        {
+          "sink": "DS_Ops_tgt1",
+          "msg": "TurnOn",
+          "count": 1
+        },
+        {
+          "sink": "DS_Ops_tgt2",
+          "msg": "TurnOn",
+          "count": 1
+        },
+        {
+          "sink": "DS_Ops_tgt3",
+          "msg": "TurnOn",
+          "count": 1
+        },
+        {
+          "sink": "DS_Ops_tgt4",
+          "msg": "TurnOn",
+          "count": 0
+        }
+      ]
     }
   ],
   "checks": [

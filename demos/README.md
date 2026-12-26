@@ -10,7 +10,7 @@ room in DromEd once; every DScript object, Design Note, script and link comes fr
 |---|---|
 | `cmds/build_room.cmd` (+ `grow_*10.cmd`) | DromEd command script, step 1: `new_world`, one air cube at the origin, stretched to the room size. No save; rerun while calibrating. |
 | `cmds/finish_room.cmd` | Step 2: room brush, portalize, `ambient 20`, relight, rooms + AI databases, `save_mission dsdemo.mis`. |
-| `dark.gam.dml` | Gamesys extension example: archetypes `DS_RelayMarker`, `DS_Handler` via `CreateArch`, no `.gam` shipped. |
+| `setups/dml/dark.gam.dml` | Gamesys extension (generated from `setups/gamesys.json` by `tools/demo_gen.py`): archetypes `DS_RelayMarker`, `DS_Handler`, `DS_Target` via `CreateArch`, no `.gam` shipped. |
 | `startpack/` | The same demo placed in Brethren's Thief 2 Startpack `StartingRoom.mis` (template for local live tests, not redistributable without asking). |
 | `dsdemo.mis.dml` | Adds the demo to `dsdemo.mis`: `DScriptHandler` marker, a button (`DStdButton`), a `DRelayTrap` with a 1 s delay, a `DHudObject`, and the `ControlDevice` links between them. Loads `squirrel.osm` itself (`#script "squirrel"`). |
 
