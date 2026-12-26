@@ -526,7 +526,7 @@ class DGoMissing extends SqRootScript
 		::Property.Set(newobj,"SuspObj","Is Suspicious",true);
 		::Property.Set(newobj,"SuspObj","Suspicious Type","blood");
 		::Object.Teleport(newobj, vector(), vector(), self);
-		Object.EndContact(newobj)
+		Object.EndCreate(newobj)
 		SetData("OutOfPlace",true);
 		SetOneShotTimer("NotAware",2,newobj)
 	  }
