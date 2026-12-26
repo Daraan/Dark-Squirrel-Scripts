@@ -205,6 +205,13 @@ drifting from the base — what deleting the sole `print()` body of an `if` look
 against the commit right before your edit: bracket counts include brackets in strings and
 comments, so a distant base reports drift from legitimate fixes. It is not a syntax check.
 
+### Git history
+
+History was rewritten on 2026-12-26 (author identity); every commit hash from before that date is
+obsolete. The old-to-new map is kept outside the repo on purpose (attached to the Kepler task; ask
+the user). Branch from, merge and push only the current `origin/*` heads — never an old hash, a
+pre-rewrite clone or `refs/kepler/sync/*` (those bring the old history back).
+
 ### Searching
 
 Filenames contain spaces and `&` — always quote: `"DScript File&Blob.nut"`.
