@@ -1024,6 +1024,15 @@ a TurnOn to `<objB>` on a hit) and put a crate between the trap and the player.
 
 ---
 
+### 9.7 `DGoMissing` marker is finished (T-217)
+
+*Was:* `Object.EndContact` right after `Object.BeginCreate`; the `Object` service has no such method.
+
+A frobbable loot object with `DGoMissing`; frob it in game mode, out of sight of any AI.
+**Pass:** no script error; a `MissingLoot` marker is at the object's old place with
+`SuspObj` type `blood`, and `missingloot` 2 s later. **Old:** a script error at the frob, the type
+stayed `blood` and each further frob made another marker. dstest: `test_gomissing.nut`.
+
 ## 10. `DScript SFX.nut`
 
 ### 10.1 `DRay`, `DArmAttachment`, `DObjectPanTo`, `DDirector`
@@ -1071,6 +1080,13 @@ DObjectPanToOn=TurnOn;DObjectPanToTarget=player;DObjectPanToSpeed=3;DObjectPanTo
 | Speed-0 jump bounded | `PanSpeed=0` at the last waypoint | No index past the end of `Path` |
 | `DoOff` before any `DoOn` | Send TurnOff first | No throw |
 | T-66 `FixedTime` reachable | `DDirectorFixedTime=0` | The per-frame path runs; default (unset) behaves exactly as shipped | 
+
+**T-244 ride saved while running.** Default ride (no `DDirectorFixedTime` key), save mid-ride,
+load, with no other per-frame script in the mission. **Pass:** no error from
+`DDirector.OnBeginScript` at the load. With `DDirectorFixedTime=0` the ride also continues
+(per-frame updates re-registered; not for a Freelook ride, which has none). **Old:** "indexing null
+with string" at the load; a `FixedTime=0` ride froze. Watch the default ride to its end and report
+errors at a waypoint (T-246). dstest: `test_bridge_director_load.nut`.
 
 **T-211 waypoint T delays (`de92033`).** On a working director with a light L:
 `OnReachedWaypoint1Target=L;OnReachedWaypoint1TDelay=1F`. **Pass:** from waypoint 1 on, L gets
@@ -1532,6 +1548,14 @@ delete it with `DTrapDeleteQVarType=-3`. **Pass:** `Quest.BinExists("<name>")` i
 `T-182` recipe above with no `SharedBinTable` yet). **Pass:** no exception.
 
 ---
+
+### 12.10 `DMCPBridge` polls in game mode (T-243)
+
+*Was:* `OnBeginScript` read `_script` (only `DBaseTrap` has it) and threw before registering.
+
+`DMCPBridge` on a marker, game mode, `Dromed(root).call("ping")`. **Pass:** `status ok` within a
+second, no error from `DMCPBridge.OnBeginScript` in `monolog.txt`. **Old:** "the index '_script'
+does not exist" at `BeginScript`, and `ping` timed out (only `script_test` worked).
 
 ## 13. `DScript File&Blob.nut` — `dfile` / `dblob` / `dCSV`
 
