@@ -12,6 +12,7 @@ DTest("T-216: CONTAINED(containee, container) and the default container in an ex
 	AssertEq(Expr("CONTAINED(" + item + ")"), true, "default container = any")
 	AssertEq(Expr("CONTAINED(" + loose + ")"), false, "default container, held by nobody")
 	// the Design Note form the DromEd recipe uses
-	World.SetDN(s.self, "DRelayTrapA=\"_CONTAINED(" + item + "," + box + ")\"")
-	AssertEq(s.DGetParam("DRelayTrapA"), true)
+	local trap = World.NewObj("Marker")
+	World.SetDN(trap, "DRelayTrapA=\"_CONTAINED(" + item + "," + box + ")\"")
+	AssertEq(World.AddScript(trap, "DRelayTrap").DGetParam("DRelayTrapA"), true)
 })
