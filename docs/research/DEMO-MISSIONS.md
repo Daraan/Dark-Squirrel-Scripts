@@ -25,8 +25,8 @@ Confidence tags: **P** primary (spec, source code, NewDark doc text, a file read
 | Write a `.mis` from scratch | **No** | Needs `WREXT` worldrep (cells, BSP, portals, lightmaps), `ROOM_DB`, AI pathfinding — all computed by DromEd's build step. No open-source portalizer found. |
 | Patch an existing `.mis` binary | Possible, not worth it | KCTools (C#, MIT) round-trips tag files and edits `P$`/`L$` chunks. A DML does the same edits as text, with engine-side validation. |
 | **DML on a human-built room** | **Yes — recommended** | DML `Create`, `+ObjProp`, `+Link`, `+QuestVar`, `#script` cover every object-side need of a script demo. Text, diffable, no copyrighted content. |
-| DromEd command file (`.cmd`, `run`) | Partly, unverified | Brush, build and save commands exist, but their argument formats are unverified and no command was found to create an object from an archetype or set a property value. |
-| Drive DromEd via the MCP bridge | Partly | `cmd` = `Debug.Command`, so any console command is reachable, and `eval` reaches `Object.Create`/`Property.Set`/`Link.Create`. But edit mode does not tick: every request needs a human to type `script_test <bridge id>`, and brushes can't be made from Squirrel. |
+| DromEd command file (`.cmd`, `run`) | **Yes for box rooms** (round 2, §7) | Brush, medium, build and `save_mission <file>` commands confirmed in real toolkit scripts. Size and rotation only in relative steps; no create-object-from-archetype command. Prototype `demos/cmds/build_room.cmd`. |
+| Drive DromEd via the MCP bridge | Partly, can be automated (§7.4) | `cmd` = `Debug.Command`, so every console command incl. brush commands and `run <file>` is reachable; `eval` reaches `Object.Create`/`Property.Set`/`Link.Create`. Squirrel itself has no brush API. Edit mode does not tick, so a trigger per request is needed — a key bind + injected keystroke can supply it. |
 
 ## 2. Findings
 
@@ -209,6 +209,128 @@ and press `script_test <id>` once per request in edit mode.
 - **Offline patching** with KCTools if a binary `.mis` must be produced without DromEd (e.g. CI);
   not needed for demos.
 
+## 7. Round 2 (2026-12-26): template, command scripts, gamesys, live DromEd
+
+Follow-up questions: start from an empty default world as a template and extend it; extend the
+object database; can `.cmd` scripts build brushes; can Claude drive a real DromEd on Windows.
+Still nothing run in DromEd.
+
+Sources in this round: the DromEd **Basic Toolkit** files mirrored in
+github.com/JarrodDoyle/rogue-patcher (`Resources/Basic Toolkit/`: `Cmds/*.cmd`, `Default.bnd`,
+`DromEd.cfg`, `Menus.cfg`, `Docs/.../Command Help.rtf`) — the `.cmd`/`.bnd`/`.cfg` files are
+**P** (real working scripts), Command Help.rtf (2000, pre-NewDark) is **S**. One researcher also
+read a third-party port built on leaked LGS source; anything found only there is listed as **U**
+below, and nothing from it is used in this repo.
+
+### 7.1 Template mission
+
+- **No downloadable blank/template T2 `.mis` with reuse terms was found.** The Basic Toolkit only
+  adds an "Open Template" menu entry for `levels\template.mis` and a commented
+  `;load_file levels\template.mis` in its `StartUp.cmd` **P** — the file itself is not shipped.
+  FM source repos (vfig/newbridge: Thief Gold, WTFPL; JarrodDoyle FMs: no licence) and tutorial
+  demos (starforge: no terms or "package kept intact") are not usable as a redistributed base.
+- So **our template is the room we build once** (`demos/README.md` §1, by hand or by
+  `build_room.cmd`), saved as `dsdemo.mis` and committed as our own content. Every further demo
+  copies it and adds a DML.
+- **DromEd2 EULA** (`DromEd2 License.txt`, in the same mirror) **P**: a distributed level must be
+  free, name its author with a contact, and its readme must say "This level was not made and is
+  not supported by Looking Glass Studios or Eidos Interactive."
+
+### 7.2 Command scripts can build box rooms
+
+Confirmed in toolkit files **P** unless marked:
+
+| Need | Command |
+|---|---|
+| Run a script | `run .\cmds\File.cmd` (nested `run` used by the toolkit); comments start with `;` |
+| Variables | `set <var> [val]`, `unset <var>`, `eval <var> <cmd with %s>`; NewDark `ifeq`/`ifneq`/`toggle` |
+| Auto-run | DromEd.cfg `edit_script_StartUp .\cmds\StartUp.cmd` runs on entering edit mode |
+| Key binds | `edit bind <key> "<command>"` in `.bnd`, e.g. `edit bind ins "insert_brush"` |
+| New brush | `new_brush` ("identical to the last brush selected but 2,2,2", **S**); `insert_brush` clones; toolkit `ins+ctrl "new_brush 1"` = cube |
+| Air / solid / water / flood | `set_medium 1` / `0` / `2` / `3` (current brush) |
+| Move / resize / rotate | `brush_translate n`, `brush_stretch n`, `brush_rotate n`; toolkit binds n: 0 south, 1 east, 3 north, 4 west, 5 up, 2 down. Steps are relative (size of a step **U**) |
+| Exact position | `vm_teleport x,y,z` (camera, **S**) then `brush_to_cam 2` (NewDark, **P**) — chain untested |
+| Exact size | **no command found**; count stretch steps or type into the brush dialog |
+| Texture | `set_brush_tx`, `set_brush_def_tx` (NewDark), `cycle_face`, `load_a_texture` **S** |
+| Prefab | `load_group <file.vbr>` / `save_group` **S**; NewDark `load_group_ex` keeps textures |
+| Build | `compress_br_ids`, `clear_surface_cache`, `set_lighting_mode 0`, `portalize` or `optimize`, `rooms_build`, `ai_build_path_database`, `build_ai_room_database` (toolkit `DoOpti.cmd`) |
+| Save | `save_mission Done.mis` — with a filename, no dialog (toolkit `DoOpti.cmd`) |
+| Load | `load_file <file>` (.mis, .cow or .gam) **S**, `dbmod_load` (NewDark) |
+| Objects | `cam_marker` (NewDark), `link_objs`, `destroy_obj`, `find_obj` **S** — **no** create-from-archetype or set-property command |
+
+Consequence: geometry (box rooms, corridors as more boxes, prefabs) and the build/save cycle are
+scriptable; objects come from DML or Squirrel (`eval Object.Create(...)` via the bridge).
+`demos/cmds/build_room.cmd` is the prototype; the step size is the one unknown that the first
+run calibrates.
+
+Hazards: `save_mission` may ask Yes/No after sim time has run (after game mode) **U**; the
+toolkit's `Portalize.cmd`/`Optimize.cmd` call `DoLight.cmd`, which needs `kctools.osm` — our
+script uses the plain sequence instead.
+
+### 7.3 Extending the object database without a `.gam`
+
+- Gamesys DML **P** (`dbmod-sample.dml`): "A gamesys dml can only affect abstract objects and
+  gamesys tag blocks." Name it `dark.gam.dml` (one gamesys) or `gamesys.dml` (all), or put it in
+  a `dbmods\` folder; same location rules as mission DMLs.
+- `CreateArch "<parent>" "<name>" { +ObjProp … }` makes archetypes, metaproperties
+  (`"MetaProperty"`) and stims (`"Stimulus"`) — T2 **1.27+**. `#schema`, `ObjName`, `ObjArch`,
+  `DestroyArch*`, `QuestVar` and the EXIST/ARCH/SCR/CFG fingerprints are **1.28+**, outside our
+  1.27 baseline.
+- Limits: no command for new property types or link flavours (by absence); archetype ids from
+  `CreateArch` are not stable (saracoth's newdark-mods comments, **P**), so instances go in by
+  **name** from a mission DML, never placed by hand in a `.mis`; DromEd only sees them with
+  `apply_dbmods 1`/`dbmod_load`.
+- Models to copy: saracoth/newdark-mods (MIT; `#script "squirrel"` + `CreateArch`, unique name
+  prefix), Xanfre/T2FMDML `MTT/` (Squirrel + `gamesys.dml`, needs 1.28), Xanfre/T2Fix
+  (`dark.gam.dml`). All are mods, not FMs.
+- `dbmod_log 1` (cam.cfg) writes `dbmod.log` with DML warnings/errors **P**.
+- Prototype: `demos/dark.gam.dml` (`DS_RelayMarker`, `DS_Handler`).
+
+### 7.4 Driving a real DromEd on Windows
+
+Yes, if DromEd runs on the machine where Claude runs: Claude can write files, run PowerShell and
+read `monolog.txt` there. What exists and what is missing:
+
+1. **Game mode:** the bridge polls by itself — fully agent-driven today.
+2. **Edit mode** needs one trigger per request. Options, most robust first:
+   - **Key bind + injected key:** `edit bind f12 "run .\mcp.cmd"` in the `.bnd`; the agent
+     rewrites `mcp.cmd` (any console/brush commands, `dbmod_load`, `script_test <bridge id>`),
+     sends F12 to the DromEd window (PowerShell `WScript.Shell` `AppActivate`/`SendKeys`, or
+     pywinauto), and waits for a completion marker the script writes last (`dump_cmds
+     mcp_ack_<n>.txt`, the bridge's existing trick). Whether `run` re-reads a changed file each
+     time and whether DromEd accepts synthetic keys (window messages vs DirectInput) are **U**.
+     Foreground-lock rules may block `AppActivate` from a background process; an elevated DromEd
+     blocks input from a non-elevated one; nothing works on a locked screen.
+   - **Menu entry + `WM_COMMAND`:** `Menus.cfg` items run commands; if the menu bar is a native
+     Win32 menu (**U**), `PostMessage(WM_COMMAND)` triggers it without focus or keystrokes.
+   - **Serve loop:** one `script_test` starts a loop that blocks in
+     `Debug.Command("run_sys_wait", "wait_for_request.bat")` (NewDark: "run system commands in
+     file and wait for them to finish", **P**) and polls between waits. One human action per
+     session, but the editor's message loop freezes ("Not Responding") while waiting — **U**,
+     try on a backup.
+   - Posted messages and timers in edit mode are not dispatched but saved into the mission as
+     ghost messages (**P**, modders notes) — an edit-mode pump must not post messages or set timers.
+3. **Startup:** DromEd.cfg `file <mission>` loads a mission at start (**P**, release notes);
+   `edit_script_*` runs a command file on entering edit mode (**P**, toolkit).
+4. **GUI-only steps** (brush dialog, hierarchy picks): pywinauto/UI Automation if the dialogs are
+   standard Win32 (**U**); Claude computer use as last resort — it takes over the user's mouse and
+   keyboard, so only on a backup mission and with the user away from the machine.
+5. **Reading state back:** `monolog.txt`; `dump_cmds`, `dump_props_full`, `dump_tagblocks*`,
+   `list_obj_name`/`list_obj_type`, `list_rooms`, `fpos`, `wr_dump` (worldrep, not brushes)
+   (**P**, NewDark); bridge `eval`/`dump` for objects; no brush-list dump found.
+
+### 7.5 Test-day plan (when DromEd is available)
+
+1. `dump_cmds cmds.txt`; keep `default.bnd`/`user.bnd`/`menus.cfg` — confirms every command name
+   above for this exact build.
+2. `run .\dsdemo\build_room.cmd` step by step; calibrate the stretch count; fix the file.
+3. Place the player start and a light; save `dsdemo.mis` (the template).
+4. Bridge once: copy `DScript MCPBridge.nut`, `script_reload`, `DMCPBridge` on a Marker, note its id.
+5. Trigger test: add `edit bind f12 "run .\mcp.cmd"`, let the agent send F12; if blocked, try
+   the menu `WM_COMMAND` route.
+6. `dbmod_load dsdemo.mis.dml` in DromEd, check the objects, then play the FM with the DML
+   (`dbmod_log 1`) and frob the button.
+
 ## Sources
 
 - openDarkEngine: https://github.com/volca02/openDarkEngine (`src/base/file/darkdb.h`,
@@ -227,5 +349,9 @@ and press `script_test <id>` once per request in edit mode.
 - ShockEd tutorial: https://systemshock.org/shocktut/shockedtut.htm — S
 - thiefmissions.com hosting: https://www.thiefmissions.com/hosting.html — P
 - FM source example: https://github.com/vfig/newbridge — S
+- DromEd Basic Toolkit (cmds, binds, cfg, Command Help.rtf, DromEd2 License.txt), mirrored in
+  https://github.com/JarrodDoyle/rogue-patcher (`Resources/Basic Toolkit/`) — P (.cmd/.bnd/.cfg), S (Command Help)
+- saracoth/newdark-mods: https://github.com/saracoth/newdark-mods — P (files read)
+- Xanfre/T2Fix: https://github.com/Xanfre/T2Fix — S
 - Embracer acquisition: https://embracer.com/?p=11625 — S
 - Thief Tourism DML devlog: https://jp.itch.io/thief-tourism/devlog/236650/new-build-use-a-dml-instead-of-replacing-darkgam — S
