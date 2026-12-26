@@ -344,7 +344,7 @@ _MSG_CLASS <- {
 ::World <- {
 	editor = true          // DromEd parity by default; flip before loading for game mode
 	darkGame = 2           // 0 = T1/G, 1 = SS2, 2 = T2
-	apiVersion = 12
+	apiVersion = 11         // DScript's target (T2 v1.27); API 12+ names come from the mock_api12_*.nut files
 
 	time = 0.0
 	frame = 0
