@@ -53,6 +53,14 @@ yet, or the review found smaller problems than the ones below.
 | `Copies` above 9 | Now parses, but nothing has confirmed the higher suffixes behave. `DTeleportStatic` is still read under a hard-coded name (T-100). |
 | `DHudCompass` while leaning (T-162) | In the default mode the compass may tilt the wrong way while you lean; `ExactRotation=1` keeps it level instead. Which one is right is unknown until tested in DromEd. |
 | `DObjectPanTo` with a large `Offset` (T-165) | In the default (basic) mode an `Offset` beyond ±180 pans the long way round. Use `ExactRotation=1` or keep offsets within ±180. |
+| `DStdButton` press (T-248), `DNotSuspAI` damage (T-254) | `[source]`, `[culprit]` and `ToQVar` see the previous sender, not the presser / attacker; player damage may not end the disguise. |
+| `DTrigger` `SingleOff` (T-249) | Treated as On: `TSingleOff` is never used. |
+| `DPortal` with `DPortalTarget` (T-250) | TurnOn throws a script error. |
+| `DDrunkPlayerTrap` (T-251) | `Delay`, `Repeat` and capacitor falloff do nothing. |
+| `DRenameItem` with `[Timer]` and an object name (T-252) | Throws on the first tick; use an object id. |
+| `DModelByCount` (T-253) | Writes no QVar, unlike `DStackToQVar`. |
+| `DAutoTxtRepl` in the editor (T-255) | Overwrites Squirrel's `type()`, which can break other DScript code until `script_reload`. |
+| `DTrapDeleteQVar` (T-272) | Deleting a QVar does not fire `DTrigQVar`. |
 
 ## Fixed on this branch — unverified, please test
 
