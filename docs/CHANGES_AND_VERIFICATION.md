@@ -1806,12 +1806,12 @@ Run on **T2 v1.29** DromEd; the "API 11" lines on **T2 v1.27** (or confirm by re
 nothing new was called). Evals go through the MCP bridge (`eval` op, one expression) — on 1.29 the
 bridge itself is the first thing to check (19.3 step 1).
 
-### 19.3 NewDark 1.29 — scripts, paths, UI, bridge (T-228, T-230, T-232, T-233, T-238, T-239, T-240 — `873a930`, `0326cec`, `lane/nd-scripts-ui`)
+### 19.3 NewDark 1.29 — scripts, paths, UI, bridge (T-228, T-230, T-232, T-233, T-238, T-243, T-244 — `873a930`, `0326cec`, `lane/nd-scripts-ui`)
 
 Both new switches are consts in `DSConfigDefault.nut`, **off** by default. Turn one on with a line in
 `DSConfigMyFM.nut` (`const kDAddScriptViaLink = true`), then `script_reload`.
 
-**1. Bridge in game mode (T-239) — first, everything below uses it.** `DMCPBridge` on a marker,
+**1. Bridge in game mode (T-243) — first, everything below uses it.** `DMCPBridge` on a marker,
 game mode, `Dromed(root).call("ping")`.
 - **New:** `status ok` within a second; `monolog.txt` has no error from `DMCPBridge.OnBeginScript`.
 - **Old:** "the index '_script' does not exist" at `BeginScript`, and `ping` timed out in game mode
@@ -1883,7 +1883,7 @@ so put the files at the **root** of the directory named and use an empty path fi
    lock it did not set (data key `MoveLocked` on the DDirector object).
 5. If `LockMovement` locks the *camera* (view) instead of the player, report it — the switch stays off.
 
-**7. Ride saved while running (T-240), any version.** Default ride (no `DDirectorFixedTime` key),
+**7. Ride saved while running (T-244), any version.** Default ride (no `DDirectorFixedTime` key),
 save mid-ride, load.
 - **New:** the ride continues and ends normally, no error. With `DDirectorFixedTime=0` it also
   continues (per-frame updates re-registered; not for a Freelook ride, which has none).

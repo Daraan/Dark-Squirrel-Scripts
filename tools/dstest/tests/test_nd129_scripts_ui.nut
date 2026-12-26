@@ -257,7 +257,7 @@ DTest("T-233: no lock with Freelook or AllowCancel=2, and no unlock either", fun
 	}, { kDDirectorLockMovement = true })
 })
 
-DTest("T-240: a default (FixedTime) ride survives a load - no per-frame re-registration on a null database", function () {
+DTest("T-244: a default (FixedTime) ride survives a load - no per-frame re-registration on a null database", function () {
 	local dir = DirectorRig("")
 	On(dir)
 	local saved = ::DHandler.PerFrame_database
@@ -281,7 +281,7 @@ class TestBridge extends DMCPBridge {
 DTest("T-238: a Ping / MCPPoll message pumps the bridge like script_test, other messages do not", function () {
 	local o = World.NewObj("Marker")
 	local b = World.AddScript(o, "TestBridge")
-	local registered = false												// T-239: OnBeginScript threw before it registered
+	local registered = false												// T-243: OnBeginScript threw before it registered
 	foreach (d in ::DHandler.PerFrame_database) registered = registered || d[1] == b
 	AssertTrue(registered, "the bridge polls per frame in game mode")
 	::DHandler.ClearData("PerFrame_Active")									// no frame loop in the message pump
