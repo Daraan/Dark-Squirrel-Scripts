@@ -14,8 +14,14 @@
       "archetype_verified": true,
       "role": "helper",
       "offset": null,
-      "position_startpack": [150, 37.5, 0],
-      "scripts": ["DScriptHandler"],
+      "position_startpack": [
+        150,
+        37.5,
+        0
+      ],
+      "scripts": [
+        "DScriptHandler"
+      ],
       "dont_inherit": false,
       "design_note": "DScriptHandlerTOn=TurnOn;DScriptHandlerDebug=3",
       "dml_safe": true,
@@ -27,8 +33,14 @@
       "archetype_verified": true,
       "role": "sink",
       "offset": null,
-      "position_startpack": [150, 40, 0],
-      "scripts": ["DRelayTrap"],
+      "position_startpack": [
+        150,
+        40,
+        0
+      ],
+      "scripts": [
+        "DRelayTrap"
+      ],
       "dont_inherit": false,
       "design_note": "DRelayTrapTOn=[null];DRelayTrapTOff=[null];DRelayTrapDebug=3",
       "dml_safe": true,
@@ -36,7 +48,12 @@
     }
   ],
   "links": [
-    {"flavor": "ControlDevice", "from": "DScriptHandler", "to": "DS_Base_sink", "data": null}
+    {
+      "flavor": "ControlDevice",
+      "from": "DScriptHandler",
+      "to": "DS_Base_sink",
+      "data": null
+    }
   ],
   "qvars": [],
   "steps": [
@@ -52,11 +69,17 @@
     },
     {
       "do": "check there is exactly one handler",
-      "bridge": ["eval", "Object.Named(\"DScriptHandler\")"],
+      "bridge": [
+        "eval",
+        "Object.Named(\"DScriptHandler\")"
+      ],
       "expect": "one id; list_obj_name in DromEd shows one DScriptHandler"
     }
   ],
-  "checks": ["DML-only mission creates its handler", "T-191 (order question)"],
+  "checks": [
+    "DML-only mission creates its handler",
+    "T-191 (order question)"
+  ],
   "todo": [
     "TODO(DromEd: is the handler's BeginScript run before the other DML objects' BeginScript; T-191)",
     "TODO(the room .mis must not already contain a DScriptHandler - see demos/README.md)"

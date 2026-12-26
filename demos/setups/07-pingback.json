@@ -5,61 +5,251 @@
   "slot": 6,
   "priority": "P1 release blocker",
   "plan": "DEMO-PLAN.md 5.7",
-  "requires": ["00-base"],
+  "requires": [
+    "00-base"
+  ],
   "status": "draft, not run; not DML-safe (//, \\): objects from DML or DromEd, Design Notes by bridge",
   "objects": [
-    {"name": "DS_Ping_start", "archetype": "Button", "archetype_verified": false, "role": "start", "offset": [0, 0, 0],
-     "scripts": ["DStdButton"], "dont_inherit": true, "design_note": null, "dml_safe": true},
-    {"name": "DS_Ping_startReply", "archetype": "Button", "archetype_verified": false, "role": "start", "offset": [0, 1, 0],
-     "scripts": ["DStdButton"], "dont_inherit": true, "design_note": null, "dml_safe": true},
-    {"name": "DS_Ping_trap", "archetype": "Marker", "archetype_verified": true, "role": "trap", "offset": [4, 0, 1],
-     "scripts": ["DRelayTrap"], "dont_inherit": false,
-     "design_note": "DRelayTrapTarget=//&ScriptParams;DRelayTrapDebug=3", "dml_safe": false,
-     "note": "Pings its ScriptParams set (p1, p2, p3) and relays TurnOn to every object that did not refuse. Debug=3 dumps the target set (DMultiMessage, needs DScript_ModdingTools.nut)."},
-    {"name": "DS_Ping_p1", "archetype": "Marker", "archetype_verified": true, "role": "tgt", "offset": [6, 0, 1],
-     "scripts": ["DRelayTrap"], "dont_inherit": false,
-     "design_note": "DRelayTrapTOn=[null];DRelayTrapTOff=[null];DRelayTrapDebug=3", "dml_safe": true,
-     "note": "DScript with default OnDPingBack: replies with itself, stays in the set, prints TurnOn."},
-    {"name": "DS_Ping_p2", "archetype": "Marker", "archetype_verified": true, "role": "tgt", "offset": [6, 1, 1],
-     "scripts": ["DRelayTrap"], "dont_inherit": false,
-     "design_note": "OnDPingBack=[null];DRelayTrapTOn=[null];DRelayTrapTOff=[null];DRelayTrapDebug=3", "dml_safe": true,
-     "note": "Refuses (Reply(FALSE), Core:2050-2051): drops out, must NOT print TurnOn."},
-    {"name": "DS_Ping_p3", "archetype": "TODO(a stock light, e.g. a Startpack torch)", "archetype_verified": false, "role": "light", "offset": null,
-     "scripts": [], "dont_inherit": false, "design_note": null, "dml_safe": true,
-     "note": "No DScript: SendMessage returns null, so it stays in the set (Core:1430) and the light turns on. If it does not: the T-186 assumption failed (SendMessage returns 0) - see CHANGES 12.8. Use an existing torch by name instead of creating one."},
-    {"name": "DS_Ping_trapReply", "archetype": "Marker", "archetype_verified": true, "role": "trap", "offset": [4, 1, 1],
-     "scripts": ["DRelayTrap"], "dont_inherit": false,
-     "design_note": "DRelayTrapTarget=//&ScriptParams;DRelayTrapDebug=3", "dml_safe": false,
-     "note": "CHANGES 12.8 '\\ ping-back reply': pings P, P answers with its ControlDevice set."},
-    {"name": "DS_Ping_P", "archetype": "Marker", "archetype_verified": true, "role": "tgt", "offset": [5, 1, 2],
-     "scripts": ["DRelayTrap"], "dont_inherit": false,
-     "design_note": "OnDPingBack=\\&ControlDevice;DRelayTrapDebug=3", "dml_safe": false,
-     "note": "Replies with B (its ControlDevice target) instead of itself; P must get no TurnOn."},
-    {"name": "DS_Ping_B", "archetype": "Marker", "archetype_verified": true, "role": "sink", "offset": [6, 1, 2],
-     "scripts": ["DRelayTrap"], "dont_inherit": false,
-     "design_note": "DRelayTrapTOn=[null];DRelayTrapTOff=[null];DRelayTrapDebug=3", "dml_safe": true}
+    {
+      "name": "DS_Ping_start",
+      "archetype": "Button",
+      "archetype_verified": false,
+      "role": "start",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "scripts": [
+        "DStdButton"
+      ],
+      "dont_inherit": true,
+      "design_note": null,
+      "dml_safe": true
+    },
+    {
+      "name": "DS_Ping_startReply",
+      "archetype": "Button",
+      "archetype_verified": false,
+      "role": "start",
+      "offset": [
+        0,
+        1,
+        0
+      ],
+      "scripts": [
+        "DStdButton"
+      ],
+      "dont_inherit": true,
+      "design_note": null,
+      "dml_safe": true
+    },
+    {
+      "name": "DS_Ping_trap",
+      "archetype": "Marker",
+      "archetype_verified": true,
+      "role": "trap",
+      "offset": [
+        4,
+        0,
+        1
+      ],
+      "scripts": [
+        "DRelayTrap"
+      ],
+      "dont_inherit": false,
+      "design_note": "DRelayTrapTarget=//&ScriptParams;DRelayTrapDebug=3",
+      "dml_safe": false,
+      "note": "Pings its ScriptParams set (p1, p2, p3) and relays TurnOn to every object that did not refuse. Debug=3 dumps the target set (DMultiMessage, needs DScript_ModdingTools.nut)."
+    },
+    {
+      "name": "DS_Ping_p1",
+      "archetype": "Marker",
+      "archetype_verified": true,
+      "role": "tgt",
+      "offset": [
+        6,
+        0,
+        1
+      ],
+      "scripts": [
+        "DRelayTrap"
+      ],
+      "dont_inherit": false,
+      "design_note": "DRelayTrapTOn=[null];DRelayTrapTOff=[null];DRelayTrapDebug=3",
+      "dml_safe": true,
+      "note": "DScript with default OnDPingBack: replies with itself, stays in the set, prints TurnOn."
+    },
+    {
+      "name": "DS_Ping_p2",
+      "archetype": "Marker",
+      "archetype_verified": true,
+      "role": "tgt",
+      "offset": [
+        6,
+        1,
+        1
+      ],
+      "scripts": [
+        "DRelayTrap"
+      ],
+      "dont_inherit": false,
+      "design_note": "OnDPingBack=[null];DRelayTrapTOn=[null];DRelayTrapTOff=[null];DRelayTrapDebug=3",
+      "dml_safe": true,
+      "note": "Refuses (Reply(FALSE), Core:2050-2051): drops out, must NOT print TurnOn."
+    },
+    {
+      "name": "DS_Ping_p3",
+      "archetype": "TODO(a stock light, e.g. a Startpack torch)",
+      "archetype_verified": false,
+      "role": "light",
+      "offset": null,
+      "scripts": [],
+      "dont_inherit": false,
+      "design_note": null,
+      "dml_safe": true,
+      "note": "No DScript: SendMessage returns null, so it stays in the set (Core:1430) and the light turns on. If it does not: the T-186 assumption failed (SendMessage returns 0) - see CHANGES 12.8. Use an existing torch by name instead of creating one."
+    },
+    {
+      "name": "DS_Ping_trapReply",
+      "archetype": "Marker",
+      "archetype_verified": true,
+      "role": "trap",
+      "offset": [
+        4,
+        1,
+        1
+      ],
+      "scripts": [
+        "DRelayTrap"
+      ],
+      "dont_inherit": false,
+      "design_note": "DRelayTrapTarget=//&ScriptParams;DRelayTrapDebug=3",
+      "dml_safe": false,
+      "note": "CHANGES 12.8 '\\ ping-back reply': pings P, P answers with its ControlDevice set."
+    },
+    {
+      "name": "DS_Ping_P",
+      "archetype": "Marker",
+      "archetype_verified": true,
+      "role": "tgt",
+      "offset": [
+        5,
+        1,
+        2
+      ],
+      "scripts": [
+        "DRelayTrap"
+      ],
+      "dont_inherit": false,
+      "design_note": "OnDPingBack=\\&ControlDevice;DRelayTrapDebug=3",
+      "dml_safe": false,
+      "note": "Replies with B (its ControlDevice target) instead of itself; P must get no TurnOn."
+    },
+    {
+      "name": "DS_Ping_B",
+      "archetype": "Marker",
+      "archetype_verified": true,
+      "role": "sink",
+      "offset": [
+        6,
+        1,
+        2
+      ],
+      "scripts": [
+        "DRelayTrap"
+      ],
+      "dont_inherit": false,
+      "design_note": "DRelayTrapTOn=[null];DRelayTrapTOff=[null];DRelayTrapDebug=3",
+      "dml_safe": true
+    }
   ],
   "links": [
-    {"flavor": "ControlDevice", "from": "DS_Ping_start", "to": "DS_Ping_trap", "data": null},
-    {"flavor": "ControlDevice", "from": "DS_Ping_startReply", "to": "DS_Ping_trapReply", "data": null},
-    {"flavor": "ScriptParams", "from": "DS_Ping_trap", "to": "DS_Ping_p1", "data": null},
-    {"flavor": "ScriptParams", "from": "DS_Ping_trap", "to": "DS_Ping_p2", "data": null},
-    {"flavor": "ScriptParams", "from": "DS_Ping_trap", "to": "DS_Ping_p3", "data": null},
-    {"flavor": "ScriptParams", "from": "DS_Ping_trapReply", "to": "DS_Ping_P", "data": null},
-    {"flavor": "ControlDevice", "from": "DS_Ping_P", "to": "DS_Ping_B", "data": null}
+    {
+      "flavor": "ControlDevice",
+      "from": "DS_Ping_start",
+      "to": "DS_Ping_trap",
+      "data": null
+    },
+    {
+      "flavor": "ControlDevice",
+      "from": "DS_Ping_startReply",
+      "to": "DS_Ping_trapReply",
+      "data": null
+    },
+    {
+      "flavor": "ScriptParams",
+      "from": "DS_Ping_trap",
+      "to": "DS_Ping_p1",
+      "data": null
+    },
+    {
+      "flavor": "ScriptParams",
+      "from": "DS_Ping_trap",
+      "to": "DS_Ping_p2",
+      "data": null
+    },
+    {
+      "flavor": "ScriptParams",
+      "from": "DS_Ping_trap",
+      "to": "DS_Ping_p3",
+      "data": null
+    },
+    {
+      "flavor": "ScriptParams",
+      "from": "DS_Ping_trapReply",
+      "to": "DS_Ping_P",
+      "data": null
+    },
+    {
+      "flavor": "ControlDevice",
+      "from": "DS_Ping_P",
+      "to": "DS_Ping_B",
+      "data": null
+    }
   ],
   "qvars": [],
   "steps": [
-    {"do": "engine eval (a): a Marker with no scripts", "bridge": ["eval", "typeof SendMessage(<id of a script-less Marker>, \"DPingBack\")"],
-     "expect": "null. 'integer' = release blocker fails, revert per CHANGES 12.8"},
-    {"do": "engine eval (b): an object whose only script is a non-replying stock script", "bridge": ["eval", "typeof SendMessage(<id>, \"DPingBack\")"],
-     "expect": "null"},
-    {"do": "press DS_Ping_start", "bridge": ["msg", "DS_Ping_trap", "TurnOn"],
-     "expect": "target dump: p1, p3 (not p2); p1 prints TurnOn; p2 silent; light p3 on"},
-    {"do": "press DS_Ping_startReply", "bridge": ["msg", "DS_Ping_trapReply", "TurnOn"],
-     "expect": "B prints TurnOn; P gets no TurnOn (CHANGES 12.8)"}
+    {
+      "do": "engine eval (a): a Marker with no scripts",
+      "bridge": [
+        "eval",
+        "typeof SendMessage(<id of a script-less Marker>, \"DPingBack\")"
+      ],
+      "expect": "null. 'integer' = release blocker fails, revert per CHANGES 12.8"
+    },
+    {
+      "do": "engine eval (b): an object whose only script is a non-replying stock script",
+      "bridge": [
+        "eval",
+        "typeof SendMessage(<id>, \"DPingBack\")"
+      ],
+      "expect": "null"
+    },
+    {
+      "do": "press DS_Ping_start",
+      "bridge": [
+        "msg",
+        "DS_Ping_trap",
+        "TurnOn"
+      ],
+      "expect": "target dump: p1, p3 (not p2); p1 prints TurnOn; p2 silent; light p3 on"
+    },
+    {
+      "do": "press DS_Ping_startReply",
+      "bridge": [
+        "msg",
+        "DS_Ping_trapReply",
+        "TurnOn"
+      ],
+      "expect": "B prints TurnOn from DS_Ping_trapReply (sender id = trapReply, not P); P prints no Stage 1 TurnOn (CHANGES 12.8). B getting TurnOn from P instead means P was in the set (fail)"
+    }
   ],
-  "checks": ["T-186 (release blocker)", "T-10", "CHANGES 4.2, 12.8"],
+  "checks": [
+    "T-186 (release blocker)",
+    "T-10",
+    "CHANGES 4.2, 12.8"
+  ],
   "todo": [
     "TODO(which stock script for eval (b): TrapRelay from gen.osm - the Startpack loads it)",
     "TODO(torch name in StartingRoom.mis: tools/mis_info.py --all)",

@@ -79,7 +79,8 @@ Design Note / link description can later generate (a) the mission DML and (b) a 
 (`World.NewObj`, `World.SetDN`, `World.AddScript`, `Link.Create` map 1:1, `tools/dstest/USAGE.md`), so
 the demo logic is tested offline before DromEd; it can hold placeholders (`null` positions,
 `archetype_verified`) and expected results, which a DML cannot. Schema: `demos/setups/README.md`.
-The generator is a follow-up (§10); until then the DML fragments are hand-written from the manifests.
+The generator is a follow-up (§10); the current DML fragments were rendered from the manifests by a
+one-off local script (not in the repo) - until the generator exists, change manifest and DML together.
 
 **D-8 Several DML files per mission.** NewDark loads `dbmods\<mission>.mis\*.dml` (DEMO-MISSIONS
 §2.2, P). So `00-base.dml` (`#script "squirrel"`, the handler, shared helpers) plus one file per
@@ -91,7 +92,7 @@ the handler must come first - name order is assumed).
 id (`SendMessage`, `Property.Get`) is unverified (DEMO-MISSIONS §5). A Design Note value starting
 with a letter stays a plain string (Core:1209-1211). So the P1 stations reach their targets by links
 (`&ControlDevice`, `&ScriptParams`) and archetypes; names appear only where the station tests them
-(`08-operators` `+-DS_Ops_tgt3`, `11-trigger` `To=DS_Trip_end`, the prototype's `DHudObject=`).
+(`08-operators` names-probe variant, `11-trigger` `To=DS_Trip_end`, the prototype's `DHudObject=`).
 
 ---
 
@@ -286,7 +287,7 @@ Notes, links) - **Showcase / variants** - **Verify** - **TODO**. Design Notes ar
 - **Setup.** `trapA` `DRelayTrapCount=2;DRelayTrapDebug=3`; `trapB`
   `DRelayTrapCapacitor=3;DRelayTrapDebug=3`; `trapC`
   `DRelayTrapCapacitor=3;DRelayTrapCapacitorFalloff=2;DRelayTrapDebug=3`; `resetter`
-  `DRelayTrapTOn=ResetCount`, `ControlDevice` -> `trapA`, `trapB`.
+  `DRelayTrapTOn=ResetCount`, `ControlDevice` -> `trapA`.
 - **Showcase / variants.** `CountOnly=1` (count only On; Off passes) - variant on A with a second
   button sending TurnOff via `DRelayTrapTOn=TurnOff`. `OnCapacitor` with a general `Capacitor`:
   **not** worth a variant except as a documentation check - the general one makes `On/OffCapacitor`
@@ -317,8 +318,10 @@ Notes, links) - **Showcase / variants** - **Verify** - **TODO**. Design Notes ar
 - **Verify.** Timestamps of sink lines in monolog (TODO: monolog has no timestamps - count with a
   stopwatch, or read `GetSimTime()` via the bridge before and after). After save/load during C and D
   the repeat continues (`CHANGES` §6.1, per-frame chain restart).
-- **TODO.** `Delay=10F` unquoted in a DML: by `DCheckString` (Core:1716-1720) `10F` fails both number
-  regexes and stays the string the frame parser wants (Core:2347) - DML-safe by reading.
+- **TODO.** `Delay=10F` unquoted: once it is a string, `DCheckString` keeps it (fails both number
+  regexes, Core:1716-1720) for the frame parser (Core:2347). How the engine's `userparams()` parses an
+  unquoted `10F` is not documented, and every repo example quotes it (`Delay="3F"`). The manifest holds
+  the quoted form; the DML carries the unquoted one as a probe (Stage 5 shows which).
 
 ### 5.4 `04-cond` - Condition, ExclusiveMessage, FailChance
 
@@ -351,8 +354,9 @@ Notes, links) - **Showcase / variants** - **Verify** - **TODO**. Design Notes ar
   button deletes the QVar (`DTrapDeleteQVar`) - the trigger relays `TurnOff` (condition now false).
   A fourth button stores a float (`Type=-1`, `OnOperation=VAL+0.5`) into `ds_qvar_float`.
 - **Setup.** `adder` (`DTrapSetQVarName=ds_qvar_count;DTrapSetQVarOnOperation=VAL+1`), `watch`
-  (`DTrigQVarName=ds_qvar_count;DTrigQVarCondition=_$ds_qvar_count_>=3`, `ControlDevice` -> sink;
-  condition not DML-safe: `>`), `deleter` (`DTrapDeleteQVarName=ds_qvar_count`), `floater`
+  (`DTrigQVarName=ds_qvar_count;DTrigQVarCondition=_$ds_qvar_count_ >= 3`, `ControlDevice` -> sink;
+  condition not DML-safe: `>` and spaces). Underscores in the QVar name are fine: an operand ends
+  at the next `_` not followed by a letter or digit (Core:741-747, dstest `dstest_qa`), `deleter` (`DTrapDeleteQVarName=ds_qvar_count`), `floater`
   (`DTrapSetQVarName=ds_qvar_float;DTrapSetQVarType=-1;DTrapSetQVarOnOperation=VAL+0.5`).
 - **Showcase / variants.** `AllowRepeats=1` on a second watcher = the QVar display helper (§3.3).
   `ToQVar` on a relay (stores the sender id) - variant, but it is stale for `DStdButton` presses
@@ -412,12 +416,14 @@ Notes, links) - **Showcase / variants** - **Verify** - **TODO**. Design Notes ar
 - **Demo.** A row of five `DS_Target` markers (demo archetype, D-4) at different distances; each runs
   a sink. One trap per operator, each start button prints which targets got the message:
   `@DS_Target` (all 5), `^DS_Target` (nearest to the trap), `?@DS_Target` (one random),
-  `{<6:@DS_Target` (the ones within 6 units), `+@DS_Target+-DS_Ops_tgt3` (all but #3),
+  `{<6:@DS_Target` (the ones within 6 units), `+@DS_Target+-&ScriptParams` (all but #3, linked),
   `+&-ScriptParams+-[me]` (a chain tgt1 -> tgt2 -> tgt3 walked).
 - **Setup.** `DS_Ops_tgt1..5` (archetype `DS_Target` = Marker child with `DRelayTrap` sink script in
   the gamesys DML); `trapAll` `DRelayTrapTarget=@DS_Target`, `trapNear` `DRelayTrapTarget=^DS_Target`,
   `trapRand` `DRelayTrapTarget=?@DS_Target`, `trapRadius` `DRelayTrapTarget={<6:@DS_Target` (not
-  DML-safe), `trapMinus` `DRelayTrapTarget=+@DS_Target+-DS_Ops_tgt3`, `trapChain`
+  DML-safe), `trapMinus` `DRelayTrapTarget=+@DS_Target+-&ScriptParams` (link -> tgt3; a plain name in `+-`
+  stays a string and never matches the ids from `@`, Core:1209-1211/1583 - names-probe variant only),
+  `trapChain`
   `DRelayTrapTarget=+&-ScriptParams+-[me]` with `ScriptParams` links trapChain -> tgt1 -> tgt2 -> tgt3.
   **Hazard:** `&-` and `&<` include the anchor (Core:1301), so a relay targeting `&-Flavor` sends its
   own `TOn` to itself and loops forever when `TOn` is in its `On` set; `+-[me]` removes it. Worth a
@@ -774,7 +780,7 @@ button and only proves the press. "bridge only" = Design Note is not DML-safe (D
   the arm; cycle weapons and it stays single.
 - **Setup.** `trap` = jointed object with Tweq->Joints (unverified) `DTweqDevice`,
   `DTweqDeviceOn=TurnOn;DTweqDeviceControl=2;DTweqDeviceJoints=1,-2;DTweqDeviceDebug=3`
-  (`,` not DML-safe: bridge). `arm` = weapon-type item, Inventory->Limb Object set (unverified)
+  (DML-safe since `,` is in the D-3 set). `arm` = weapon-type item, Inventory->Limb Object set (unverified)
   `DArmAttachment`, `DArmAttachmentUseObject=0;DArmAttachmentModel=<model>;DArmAttachmentPos=<0.1,-0.6,-0.43;DArmAttachmentDebug=3`
   with `<model>` = TODO(a .bin present in stock).
   Triggers (D-5 exception): arm: select it (`InvSelect`, acts 0.5 s later); bridge

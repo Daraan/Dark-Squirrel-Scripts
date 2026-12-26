@@ -5,46 +5,186 @@
   "slot": 5,
   "priority": "P1",
   "plan": "DEMO-PLAN.md 5.6",
-  "requires": ["00-base"],
+  "requires": [
+    "00-base"
+  ],
   "status": "draft, not run",
   "objects": [
-    {"name": "DS_Copies_start1", "archetype": "Button", "archetype_verified": false, "role": "start", "offset": [0, 0, 0],
-     "scripts": ["DStdButton"], "dont_inherit": true, "design_note": null, "dml_safe": true},
-    {"name": "DS_Copies_start2", "archetype": "Button", "archetype_verified": false, "role": "start", "offset": [0, 1, 0],
-     "scripts": ["DStdButton"], "dont_inherit": true, "design_note": null, "dml_safe": true},
-    {"name": "DS_Copies_trap", "archetype": "Marker", "archetype_verified": true, "role": "trap", "offset": [4, 0, 1],
-     "scripts": ["DRelayTrap"], "dont_inherit": false,
-     "design_note": "DRelayTrapCopies=2;DRelayTrapDebug=3;DRelayTrap2Target=&ScriptParams;DRelayTrap2TOn=TurnOff;DRelayTrap2Delay=2;DRelayTrap2Debug=3", "dml_safe": true,
-     "note": "Copy 1: TurnOn to sink (ControlDevice) at once. Copy 2: TurnOff to sink2 (ScriptParams) after 2 s."},
-    {"name": "DS_Copies_trapCount", "archetype": "Marker", "archetype_verified": true, "role": "trap", "offset": [4, 1, 1],
-     "scripts": ["DRelayTrap"], "dont_inherit": false,
-     "design_note": "DRelayTrapCopies=2;DRelayTrapDebug=3;DRelayTrap2Target=&ScriptParams;DRelayTrap2Count=1;DRelayTrap2Debug=3", "dml_safe": true,
-     "note": "Copy 2 has Count=1, copy 1 is unlimited: from the 2nd press only sink prints."},
-    {"name": "DS_Copies_sink", "archetype": "Marker", "archetype_verified": true, "role": "sink", "offset": [6, 0, 1],
-     "scripts": ["DRelayTrap"], "dont_inherit": false,
-     "design_note": "DRelayTrapTOn=[null];DRelayTrapTOff=[null];DRelayTrapDebug=3", "dml_safe": true},
-    {"name": "DS_Copies_sink2", "archetype": "Marker", "archetype_verified": true, "role": "sink", "offset": [6, 1, 1],
-     "scripts": ["DRelayTrap"], "dont_inherit": false,
-     "design_note": "DRelayTrapTOn=[null];DRelayTrapTOff=[null];DRelayTrapDebug=3", "dml_safe": true}
+    {
+      "name": "DS_Copies_start1",
+      "archetype": "Button",
+      "archetype_verified": false,
+      "role": "start",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "scripts": [
+        "DStdButton"
+      ],
+      "dont_inherit": true,
+      "design_note": null,
+      "dml_safe": true
+    },
+    {
+      "name": "DS_Copies_start2",
+      "archetype": "Button",
+      "archetype_verified": false,
+      "role": "start",
+      "offset": [
+        0,
+        1,
+        0
+      ],
+      "scripts": [
+        "DStdButton"
+      ],
+      "dont_inherit": true,
+      "design_note": null,
+      "dml_safe": true
+    },
+    {
+      "name": "DS_Copies_trap",
+      "archetype": "Marker",
+      "archetype_verified": true,
+      "role": "trap",
+      "offset": [
+        4,
+        0,
+        1
+      ],
+      "scripts": [
+        "DRelayTrap"
+      ],
+      "dont_inherit": false,
+      "design_note": "DRelayTrapCopies=2;DRelayTrapDebug=3;DRelayTrap2Target=&ScriptParams;DRelayTrap2TOn=TurnOff;DRelayTrap2Delay=2;DRelayTrap2Debug=3",
+      "dml_safe": true,
+      "note": "Copy 1: TurnOn to sink (ControlDevice) at once. Copy 2: TurnOff to sink2 (ScriptParams) after 2 s."
+    },
+    {
+      "name": "DS_Copies_trapCount",
+      "archetype": "Marker",
+      "archetype_verified": true,
+      "role": "trap",
+      "offset": [
+        4,
+        1,
+        1
+      ],
+      "scripts": [
+        "DRelayTrap"
+      ],
+      "dont_inherit": false,
+      "design_note": "DRelayTrapCopies=2;DRelayTrapDebug=3;DRelayTrap2Target=&ScriptParams;DRelayTrap2Count=1;DRelayTrap2Debug=3",
+      "dml_safe": true,
+      "note": "Copy 2 has Count=1, copy 1 is unlimited: from the 2nd press only sink prints."
+    },
+    {
+      "name": "DS_Copies_sink",
+      "archetype": "Marker",
+      "archetype_verified": true,
+      "role": "sink",
+      "offset": [
+        6,
+        0,
+        1
+      ],
+      "scripts": [
+        "DRelayTrap"
+      ],
+      "dont_inherit": false,
+      "design_note": "DRelayTrapTOn=[null];DRelayTrapTOff=[null];DRelayTrapDebug=3",
+      "dml_safe": true
+    },
+    {
+      "name": "DS_Copies_sink2",
+      "archetype": "Marker",
+      "archetype_verified": true,
+      "role": "sink",
+      "offset": [
+        6,
+        1,
+        1
+      ],
+      "scripts": [
+        "DRelayTrap"
+      ],
+      "dont_inherit": false,
+      "design_note": "DRelayTrapTOn=[null];DRelayTrapTOff=[null];DRelayTrapDebug=3",
+      "dml_safe": true
+    }
   ],
   "links": [
-    {"flavor": "ControlDevice", "from": "DS_Copies_start1", "to": "DS_Copies_trap", "data": null},
-    {"flavor": "ControlDevice", "from": "DS_Copies_start2", "to": "DS_Copies_trapCount", "data": null},
-    {"flavor": "ControlDevice", "from": "DS_Copies_trap", "to": "DS_Copies_sink", "data": null},
-    {"flavor": "ScriptParams", "from": "DS_Copies_trap", "to": "DS_Copies_sink2", "data": null},
-    {"flavor": "ControlDevice", "from": "DS_Copies_trapCount", "to": "DS_Copies_sink", "data": null},
-    {"flavor": "ScriptParams", "from": "DS_Copies_trapCount", "to": "DS_Copies_sink2", "data": null}
+    {
+      "flavor": "ControlDevice",
+      "from": "DS_Copies_start1",
+      "to": "DS_Copies_trap",
+      "data": null
+    },
+    {
+      "flavor": "ControlDevice",
+      "from": "DS_Copies_start2",
+      "to": "DS_Copies_trapCount",
+      "data": null
+    },
+    {
+      "flavor": "ControlDevice",
+      "from": "DS_Copies_trap",
+      "to": "DS_Copies_sink",
+      "data": null
+    },
+    {
+      "flavor": "ScriptParams",
+      "from": "DS_Copies_trap",
+      "to": "DS_Copies_sink2",
+      "data": null
+    },
+    {
+      "flavor": "ControlDevice",
+      "from": "DS_Copies_trapCount",
+      "to": "DS_Copies_sink",
+      "data": null
+    },
+    {
+      "flavor": "ScriptParams",
+      "from": "DS_Copies_trapCount",
+      "to": "DS_Copies_sink2",
+      "data": null
+    }
   ],
   "qvars": [],
   "steps": [
-    {"do": "press start1", "bridge": ["msg", "DS_Copies_trap", "TurnOn"],
-     "expect": "sink TurnOn at once; sink2 TurnOff 2 s later; stage prints under DRelayTrap and DRelayTrap2"},
-    {"do": "press start1 again within 2 s", "bridge": null,
-     "expect": "the base script is not blocked by copy 2's pending timer (T-122): sink line at once"},
-    {"do": "press start2 twice", "bridge": ["msg", "DS_Copies_trapCount", "TurnOn"],
-     "expect": "1st: sink and sink2; 2nd: sink only, DRelayTrap2 Stage 4X"}
+    {
+      "do": "press start1",
+      "bridge": [
+        "msg",
+        "DS_Copies_trap",
+        "TurnOn"
+      ],
+      "expect": "sink TurnOn at once; sink2 TurnOff 2 s later; stage prints under DRelayTrap and DRelayTrap2"
+    },
+    {
+      "do": "press start1 again within 2 s",
+      "bridge": null,
+      "expect": "the base script is not blocked by copy 2's pending timer (T-122): sink line at once"
+    },
+    {
+      "do": "press start2 twice",
+      "bridge": [
+        "msg",
+        "DS_Copies_trapCount",
+        "TurnOn"
+      ],
+      "expect": "1st: sink and sink2; 2nd: sink only, DRelayTrap2 Stage 4X"
+    }
   ],
-  "checks": ["T-121", "T-122", "T-37 (copy Count slot on a DML-created object)", "CHANGES 5.3, 12.4"],
+  "checks": [
+    "T-121",
+    "T-122",
+    "T-37 (copy Count slot on a DML-created object)",
+    "CHANGES 5.3, 12.4"
+  ],
   "todo": [
     "Variants not in DML: ExclusiveMessage on copy 2 (T-121); Copies > 9 (T-92) skipped - no use case"
   ]

@@ -156,7 +156,7 @@
       ],
       "dont_inherit": false,
       "design_note": "DRelayTrapTarget=^DS_Target;DRelayTrapDebug=3",
-      "dml_safe": true,
+      "dml_safe": false,
       "note": "Closest DS_Target to the trap: tgt1."
     },
     {
@@ -191,9 +191,9 @@
         "DRelayTrap"
       ],
       "dont_inherit": false,
-      "design_note": "DRelayTrapTarget=+@DS_Target+-DS_Ops_tgt3;DRelayTrapDebug=3",
+      "design_note": "DRelayTrapTarget=+@DS_Target+-&ScriptParams;DRelayTrapDebug=3",
       "dml_safe": true,
-      "note": "All but tgt3. Depends on a plain name resolving to the object for the +- comparison: TODO(names vs ids in sets)."
+      "note": "All but tgt3: the removed subset comes from a ScriptParams link (ids). A plain name (+-DS_Ops_tgt3) would stay a string (Core:1209-1211) and never match the ids from @ (Core:1583), so it removes nothing - variant only as a names probe."
     },
     {
       "name": "DS_Ops_trapRadius",
@@ -254,6 +254,12 @@
     {
       "flavor": "ScriptParams",
       "from": "DS_Ops_tgt2",
+      "to": "DS_Ops_tgt3",
+      "data": null
+    },
+    {
+      "flavor": "ScriptParams",
+      "from": "DS_Ops_trapMinus",
       "to": "DS_Ops_tgt3",
       "data": null
     }
