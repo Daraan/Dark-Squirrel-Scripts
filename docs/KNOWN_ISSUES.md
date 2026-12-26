@@ -79,7 +79,7 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | `DDrunkPlayerTrap` | Fade values were corrupt after the first tick. |
 | `DAddScript` | Slot check accepted a slot holding a *different* script. |
 | `DDirector` | Crashed on TurnOff-before-TurnOn; link data conversions threw on non-numeric data. A `TDelay` on a waypoint message (`OnReachedWaypoint1TDelay=…`) never relayed — a frame delay even restarted the ride every frame (T-211). A leaving or endpoint relay ignored `DDirectorTOn` and the `On<msg>TOn` you set: it relays as Off, so it now reads `On<msg>TOff` > `DDirectorTOff` > `TurnOff`, and the editor warns about a key for the wrong direction (T-215). |
-| `CONTAINED()` in expressions, inventory master containment checks (T-216) | `CONTAINED(obj, container)` threw on every use. It and the `DInventoryMaster` scripts also read the "not held" constant as `eContainType.ECONTAIN_NULL`, a name the engine reference does not list; they use `ECONTAIN_NULL` now. |
+| `CONTAINED()` in expressions (T-216) | `CONTAINED(obj, container)` threw on every use. It and the `DInventoryMaster` scripts now read the "not held" constant as `ECONTAIN_NULL`, the spelling in the engine reference. |
 | `cDIngameLogOverlay` | Negative-Y positioning used the wrong axis. Whether the background box still resizes is unconfirmed. |
 | Counters / capacitors | Were initialised in the editor only, so objects created at runtime never got them. |
 | `DRay` | Crashed on the **second** TurnOn in the default configuration and never destroyed the particle object it created on TurnOff. Its `Scaling=1` lifetime path wrote a property field name that did not match the one it read. |
