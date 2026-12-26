@@ -874,7 +874,6 @@ class _MockService {
 	function WorldToObject(o, v)   { local r = ::World.Obj(o); return r ? v - r.pos : clone v }
 	function ObjectToWorld(o, v)   { local r = ::World.Obj(o); return r ? v + r.pos : clone v }
 	function RenderedThisFrame(o)  { return false }
-	function EndContact(o, o2)     { ::World.Trace("Object", "EndContact", [o, o2]) }
 })()
 
 ::Property <- (class extends _MockService {
