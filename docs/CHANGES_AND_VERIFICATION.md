@@ -1796,3 +1796,83 @@ entries in `docs/KNOWN_ISSUES.md` — once DromEd confirms each area, not before
 | Editor tools — `DAutoTxtRepl` CSV | 3.12 | | |
 | Shipping build (no ModdingTools) | 1.5, 5.1 | | |
 | SS2 pass | 9.2, 10.3 | | |
+
+---
+
+## 19. NewDark 1.29 upgrades
+
+Group R work on `newdark/v1.29`. Run these on **T2 1.29** unless a step says otherwise. "Eval" means
+`d.call("eval", "<expression>")` through the MCP bridge (see CLAUDE.md, "Driving DromEd"); the
+bridge prints `result: <value>` to `monolog.txt`.
+
+### 19.2 NewDark 1.29 — persistence, timers, QVars (T-224, T-226, T-229 — `lane/nd-persist-timers`)
+
+No code changed. These evals settle the questions that blocked the upgrade. Rationale and the
+follow-up designs: [`docs/lanes/nd-persist-timers.md`](lanes/nd-persist-timers.md). Record every
+result in that file and in the T-row.
+
+**Priority order:** E7 first (it decides whether the existing persistence works outside the editor
+at all, on 1.27 too), then T1–T5, then E1–E6, then Q1.
+
+**E7 — does the persistence hack write in the game exe? (T-224, also applies to 1.27)**
+1. Use the §14 setup. Play the mission in `Thief2.exe` (not DromEd) and trigger the writer.
+2. For `DPersistentSave`, check whether `taglist_vals.txt` in the install dir got a fresh
+   timestamp and contains the `$…` record in `Env Zone 63`. For `DPersistentSaveSimple`, check
+   whether `<EventName>_<hex>.dsav` appeared.
+3. Expected if it works: the file is there. If not, `Debug.Command("dump_tagblocks_vals")` /
+   `"dump_cmds"` is DromEd-only and the whole persistence chain is editor-only. In that case, log
+   it in `KNOWN_ISSUES.md` (persistence row) and in T-224.
+
+**T1–T5 — `SetPeriodicTimer` semantics (T-226).** Put this throwaway probe into `sq_scripts/` as
+`zz_NdpTimerProbe.nut`, add `NdpTimerProbe` to a Marker, and remove both afterwards:
+
+```squirrel
+class NdpTimerProbe extends SqRootScript
+{
+	function OnTest(){										// script_test <marker id> (or script_ping on 1.28+)
+		SetData("n", 0)
+		SetData("h", SetPeriodicTimer("NdpTick", 2.0, "payload"))
+		print("NdpProbe start t=" + message().time)
+	}
+	function OnTimer(){
+		local m = message()
+		if (m.name != "NdpTick") return
+		local n = GetData("n") + 1
+		SetData("n", n)
+		print("NdpProbe tick " + n + " data=" + m.data + " t=" + m.time)
+		if (n == 10){ KillTimer(GetData("h")); print("NdpProbe KillTimer from OnTimer") }
+	}
+	function OnTurnOff(){ KillTimer(GetData("h")); print("NdpProbe KillTimer from outside") }
+}
+```
+
+| # | Do | Expected for a safe switch | Record |
+|---|---|---|---|
+| T1 | Game mode, `script_test` the marker | Ticks every ~2 s (`t` steps ≈ 2000 ms), first tick ≈ 2 s after start (not immediately), `data=payload` on every tick | first-tick delay, step, data |
+| T2 | Let it run to tick 10 | `KillTimer from OnTimer` printed, **no tick 11** within 10 s | does a kill from inside its own `OnTimer` work |
+| T3 | Restart, at tick ~3 send `TurnOff` (a lever linked to the marker, or bridge `msg <id> TurnOff`) | No further ticks | does a kill from outside work |
+| T4 | Restart, quicksave at tick ~3, run to ~6, quickload | Ticks resume at 4 with `data=payload`, still 2 s apart; KillTimer at 10 still stops them, so the handle from `GetData("h")` is still valid after the load | persisted? handle valid? |
+| T5 | Restart, open the in-game menu / pause for ~10 s, resume | No burst of catch-up ticks | burst count |
+
+Expected for a safe switch means all five rows hold. If any row fails, T-226 stays "won't switch"
+and gets a note saying why.
+
+**E1–E6 — tag block semantics (T-224).** DromEd, a mission loaded, edit mode is fine:
+
+| # | Eval / command | Expected | Settles |
+|---|---|---|---|
+| E1 | `eWhichVarFile.kCampaignVar` | `2` | enum value (from the C++ header order) |
+| E2 | `::Engine.GetTagBlock("ENVMAPVAR", "Env Zone 0")` and the same with `"Environment Maps"` as name | The tag-name form returns the mission's zone-0 texture string (compare with Mission Variables → Environment Maps), the label form `null` | whether `name` is the tag or the dialog label; value type (`typeof`) |
+| E3 | `cmd dump_tagblocks`, then open `taglist.txt` | A list of tag blocks | whether the list shows which var file each block belongs to; note every **campaign** block |
+| E4 | `::Engine.GetTagBlock("ENVMAPVAR", "Env Zone 0", eWhichVarFile.kCampaignVar)` | `null` (ENVMAPVAR is a mission var) | how a wrong var file fails: `null`, `""`, or a throw |
+| E5 | `::Engine.SetTagBlock("DSCRIPTNDP", "Foo", "bar", eWhichVarFile.kCampaignVar)`, then `::Engine.GetTagBlock("DSCRIPTNDP", "Foo", eWhichVarFile.kCampaignVar)` | A failure return, then `null` | whether arbitrary blocks or fields can be created (expected: no) |
+| E6 | Only if E3 found a campaign block with a string field: set it, then in game mode quicksave, change it, quickload, read it | Value rolls back with the load | lifetime: savegame-bound (not a replacement for the disk file) or not |
+
+**Q1 — `Quest.GetFirst/GetNext` calling convention (T-229, informational).** Game mode with a few
+mission QVars set:
+
+```
+(function(){ local n = string(), v = int_ref(), c = 0; if (::Quest.GetFirst(eQuestDataType.kQuestDataMission, n, v)) do c++; while (::Quest.GetNext(n, v)); local t = 0; foreach (k, x in ::Quest.GetAllVars(eQuestDataType.kQuestDataMission)) t++; return c + " / " + t })()
+```
+
+Expected `N / N`, the same count both ways. Record the result in the 1.29 Custom reference next to `GetFirst`.
