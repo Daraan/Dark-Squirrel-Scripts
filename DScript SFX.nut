@@ -1859,7 +1859,7 @@ class DDirector extends DObjectPanTo
 		local DN = userparams()
 		if (IsDataSet("Active")){
 			GetPath()
-			if (!(_script + "FixedTime" in DN))							// Else handled via base timer
+			if (!DGetParam(_script + "FixedTime", true, DN) && !DGetParam(_script + "Freelook", false, DN))	// Else handled via base timer, or a Freelook ride (no updates). T-244: the default is FixedTime (DoOn); a missing key re-registered a timer ride per frame and threw on a null database
 				::DHandler.PerFrame_ReRegister(this, 1)
 		}
 		DN[_script + "AutoOff"] <- false
