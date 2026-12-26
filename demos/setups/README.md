@@ -30,9 +30,11 @@ python tools/demo_apply.py demos/setups/dml/apply_unsafe.json --run --root <Drom
 
 - `--template startpack` (default): slot `n` on the west wall of the Thief 2 Startpack at
   `x = 143.8, y = 25 + 3n, z = -1` (`demos/startpack/README.md`). `--template dsdemo`: our
-  32x32x12 room, anchors in `DSDEMO_ANCHORS` (guesses until the room is built).
+  32x32x12 room, anchors in `DSDEMO_ANCHORS` (guesses until the room is built; slots 10+ on the east wall with dx mirrored).
 - `dml_safe: false`: the DML gets `dml_design_note` if present (marked REDUCED), otherwise no
   Design Note and a comment; either way the full note goes to `apply_unsafe.json`.
+- `tools/demo_apply.py` adds the DesignNote property when missing, then `Property.SetSimple`, then
+  `reload`. VERIFY: that a note set this way is picked up after `script_reload`.
 - Archetype `TODO(...)`: the object and its links are skipped with a comment. `offset: null`: no
   Position block (TODO comment).
 - Output is deterministic and ASCII; `python -m unittest tests.test_demo_gen` fails when a

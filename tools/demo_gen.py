@@ -73,7 +73,10 @@ def position(m, o, template):
     if o.get("offset") is None or m.get("slot") is None:
         return None
     a = startpack_anchor(m["slot"]) if template == "startpack" else DSDEMO_ANCHORS[m["slot"]]
-    return tuple(a[i] + o["offset"][i] for i in range(3))
+    d = list(o["offset"])
+    if template == "dsdemo" and m["slot"] >= 10:
+        d[0] = -d[0]          # east wall: stations face west, so "behind the wall" is +x mirrored
+    return tuple(a[i] + d[i] for i in range(3))
 
 
 def dml_note(o):

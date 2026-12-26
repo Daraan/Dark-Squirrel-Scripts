@@ -284,7 +284,7 @@ Create "Marker" "DS_Timing_trapE"
 	}
 }
 
-// Stops trapC only. One stopper per repeating trap: a TurnOff reaching an IDLE Delay+Repeat=-1 trap starts an infinite TurnOff repeat (Delay and Repeat apply to both actions, Core:2390-2395).
+// Stops trapC only. One stopper per repeating trap: a TurnOff reaching an IDLE Delay+Repeat=-1 trap starts an infinite TurnOff repeat (Delay and Repeat apply to both actions, Core:2376-2380).
 Create "Marker" "DS_Timing_stopper"
 {
 	+ObjProp "Position"

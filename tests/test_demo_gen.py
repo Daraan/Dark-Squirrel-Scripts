@@ -91,7 +91,9 @@ class TestRepoPackage(unittest.TestCase):
 class TestApply(unittest.TestCase):
     def test_calls_escape_and_end_with_reload(self):
         c = demo_apply.calls([{"name": "P", "design_note": 'A=\\&B;C="x"'}])
-        self.assertEqual(c[0], ("eval", 'Property.SetSimple(Object.Named("P"), "DesignNote", "A=\\\\&B;C=\\"x\\"")'))
+        self.assertIn('Property.SetSimple(o, "DesignNote", "A=\\\\&B;C=\\"x\\"")', c[0][1])
+        self.assertIn('Property.Add(o, "DesignNote")', c[0][1])
+        self.assertTrue(c[0][1].endswith('(Object.Named("P"))'))
         self.assertEqual(c[-1], ("reload", None))
 
     def test_dry_run_sends_nothing(self):

@@ -96,7 +96,7 @@
       "expect": "one id; list_obj_name in DromEd shows one DScriptHandler",
       "expect_eval": [
         [
-          "Object.Named(\"DScriptHandler\") > 0",
+          "::DHandler.self == Object.Named(\"DScriptHandler\")",
           true
         ]
       ]

@@ -85,7 +85,7 @@ DTest("demo 00-base: Handler, global sink, welcome message", function () {
 	DemoRun([["reload"]], 1)
 	DemoExpectSink("DS_Base_sink", "TurnOn", null, 0, 0, "step 1 (quicksave, quickload)")
 	// step 2 (check there is exactly one handler)
-	AssertEq((Object.Named("DScriptHandler") > 0), true, "step 2 (check there is exactly one handler): Object.Named(\"DScriptHandler\") > 0")
+	AssertEq((::DHandler.self == Object.Named("DScriptHandler")), true, "step 2 (check there is exactly one handler): ::DHandler.self == Object.Named(\"DScriptHandler\")")
 })
 
 DTest("demo 01-relay: DRelayTrap: default chain, message lists, several targets, inverter", function () {

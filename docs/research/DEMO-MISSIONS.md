@@ -305,7 +305,7 @@ script uses the plain sequence instead.
   prefix), Xanfre/T2FMDML `MTT/` (Squirrel + `gamesys.dml`, needs 1.28), Xanfre/T2Fix
   (`dark.gam.dml`). All are mods, not FMs.
 - `dbmod_log 1` (cam.cfg) writes `dbmod.log` with DML warnings/errors **P**.
-- Prototype: `demos/dark.gam.dml` (`DS_RelayMarker`, `DS_Handler`).
+- Prototype: `demos/setups/dml/dark.gam.dml`, generated from `demos/setups/gamesys.json` (`DS_RelayMarker`, `DS_Handler`, `DS_Target`).
 
 ### 7.4 Driving a real DromEd on Windows
 

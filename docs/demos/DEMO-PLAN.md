@@ -312,7 +312,7 @@ Notes, links) - **Showcase / variants** - **Verify** - **TODO**. Design Notes ar
   send TurnOn; one stop button per repeating trap (`DS_Timing_stop`/`stopC2`/`stopD` ->
   `stopper`/`stopperC2`/`stopperD`, each `DRelayTrapTOn=TurnOff`, `ControlDevice` -> its own trap).
   One shared stopper would be wrong: a TurnOff reaching an *idle* `Delay`+`Repeat=-1` trap starts an
-  infinite TurnOff repeat there (Delay and Repeat apply to both actions, Core:2390-2395). Found while
+  infinite TurnOff repeat there (Delay and Repeat apply to both actions, Core:2376-2380). Found while
   writing the dstest smoke tests; a demo gotcha, not a defect.
 - **Showcase / variants.** Off-started per-frame repeat (T-189): D with a variant that is started by
   TurnOff and stopped by TurnOn - include, it is a fixed bug. Count=1 + Repeat=-1 (T-123: the stop

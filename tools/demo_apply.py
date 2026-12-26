@@ -18,8 +18,10 @@ def sq_str(s):
 
 
 def calls(entries):
-    out: list = [("eval", f'Property.SetSimple(Object.Named({sq_str(e["name"])}), "DesignNote", {sq_str(e["design_note"])})')
-           for e in entries]
+    # Most of these objects have no DesignNote in the DML. VERIFY: whether SetSimple needs the Add.
+    out: list = [("eval", '(function (o) { if (!Property.Possessed(o, "DesignNote")) Property.Add(o, "DesignNote"); '
+                  f'return Property.SetSimple(o, "DesignNote", {sq_str(e["design_note"])}) }})(Object.Named({sq_str(e["name"])}))')
+                 for e in entries]
     out.append(("reload", None))
     return out
 
