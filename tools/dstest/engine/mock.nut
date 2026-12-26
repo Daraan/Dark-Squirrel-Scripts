@@ -74,7 +74,7 @@ const TRAPF_INVERT = 2
 const TRAPF_NOON = 4
 const TRAPF_NOOFF = 8
 
-const ECONTAIN_NULL = 2147483647		// a bare constant in squirrel.osm, there is no eContainType enum
+const ECONTAIN_NULL = 2147483647		// API-reference.txt lists it bare; an eContainType enum is unverified, so not mocked
 enum eScrMsgFlags { kSMF_MsgSent = 1, kSMF_MsgBlock = 2, kSMF_MsgSendToProxy = 4, kSMF_MsgPostToOwner = 8 }
 enum eScrTimedMsgKind { kSTM_OneShot = 0, kSTM_Periodic = 1 }
 enum eKeyUse { kKeyUseDefault = 0, kKeyUseOpen = 1, kKeyUseClose = 2, kKeyUseCheck = 3 }

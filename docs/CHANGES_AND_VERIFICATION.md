@@ -871,8 +871,6 @@ Exercised through the operators, but each has a direct probe:
 | `DGetStringParamRaw` | null compare instead of `>= 0` | a sub-parameter at index 0 of a value string | found |
 | `_tempstore.APPEND` | array/string branches return the appended result | a compiled expression using APPEND | returns the appended value, not null |
 
----
-
 **T-216 `CONTAINED()` in expressions** (d9d1a39). A chest C holding an object I (Contains link), a light L,
 and a trap with `DRelayTrapCondition="_CONTAINED(<I>,<C>)";DRelayTrapTarget=<L>` (object ids).
 TurnOn. **Pass:** L goes on; after removing the Contains link (and `script_reload`) it stays off.
@@ -880,6 +878,10 @@ Then `_CONTAINED(<I>)` (any container). **Pass:** L goes on while I is in any co
 rests on `Container.IsHeld` accepting `OBJ_WILDCARD`, which dstest only assumes. **Old:** a script
 error on every TurnOn. Also run one `DInventoryMaster` pick-up/drop round: no `ECONTAIN` or
 `eContainType` error in `monolog.txt`. dstest: `test_contained.nut`.
+With the MCP bridge, also eval `ECONTAIN_NULL` (**Pass:** 2147483647) and
+`eContainType.ECONTAIN_NULL` (records whether that enum exists in the engine).
+
+---
 
 ## 9. `DScript General.nut`
 

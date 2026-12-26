@@ -1,7 +1,7 @@
 # NewDark 1.28 / 1.29 — impact on DScript (2026-12-26)
 
 DScript 0.81 targets `GetAPIVersion() >= 11` = T2 v1.27 / SS2 v2.48 (`DScript Core.nut:132`). The
-README/CLAUDE.md wording "NewDark ≥ 1.25" is wrong: 1.27 is the real minimum.
+README/CLAUDE.md wording "NewDark ≥ 1.25" is wrong: 1.27 is the real minimum (README and manual fixed in e30169b).
 
 Sources: NewDark 1.29 `doc\` tree as redistributed in the RoguePatcher repo
 (codeberg.org/keepers-compound/kc-roguepatcher, commit `0e355105dd`, 1.28 docs in its parent
