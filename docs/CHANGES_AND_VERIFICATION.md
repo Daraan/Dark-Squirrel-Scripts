@@ -1813,8 +1813,8 @@ instance as `this`. Write `::SqRootScript.LinkSource` anyway, because the code c
 
 1. `"LinkSource" in ::SqRootScript`. **Pass:** `true` on 1.29, `false` on 1.27. On 1.29 also
    `DScript.HasEngine("SqRootScript.LinkSource")`, which should be `true`.
-2. Static call, on any link `l` (e.g. `l = Link.GetOne("ControlDevice", <a>)`):
-   `::SqRootScript.LinkSource(<l>) == sLink(<l>).source`. **Pass:** `true` (the object id of
+2. Static call, with `<a>` any object that has a `ControlDevice` link (one expression):
+   `::SqRootScript.LinkSource(Link.GetOne("ControlDevice", <a>)) == sLink(Link.GetOne("ControlDevice", <a>)).source`. **Pass:** `true` (the object id of
    `<a>`). A throw means the native needs a script instance. Then `_dFROM` throws for every stim
    message on 1.29, so revert a7f0d1f.
 3. Stim recipe: an object with `DRelayTrap` and `DRelayTrapOn="WaterStimulus";DRelayTrapTarget="[source]";DRelayTrapDebug=1`
