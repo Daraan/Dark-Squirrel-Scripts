@@ -54,6 +54,7 @@ DefOff = null
 	}
 		
 	function ButtonPush(){
+		SourceObj = message()._dFROM		// T-248: a press bypasses DBaseFunction, which sets it for [source], [culprit] and ToQVar.
 		//Play Sound when locked and standard Event Activate sound. TODO: Check for sounds but should be fine.
 		if (Property.Get(self,"Locked")){
 			Sound.PlaySchemaAtObject(self,DGetParam(_script + "LockSound","noluck"),self)
@@ -469,6 +470,7 @@ maxAlert = 2				//Max Suspecious level 2
 	}
 
 	function OnDamage(){									// Any way to cheat this with bash dmg?
+		SourceObj = message()._dFROM						// T-254: the damage culprit - [culprit] also follows its ~CulpableFor link.
 		if (DCheckString("[culprit]") == ::PlayerID)		// T-16: PlayerID is an integer, not a function.
 			DoOff()
 	}
