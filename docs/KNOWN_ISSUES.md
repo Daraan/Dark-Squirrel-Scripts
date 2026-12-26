@@ -53,6 +53,14 @@ yet, or the review found smaller problems than the ones below.
 | `Copies` above 9 | Now parses, but nothing has confirmed the higher suffixes behave. `DTeleportStatic` is still read under a hard-coded name (T-100). |
 | `DHudCompass` while leaning (T-162) | In the default mode the compass may tilt the wrong way while you lean; `ExactRotation=1` keeps it level instead. Which one is right is unknown until tested in DromEd. |
 | `DObjectPanTo` with a large `Offset` (T-165) | In the default (basic) mode an `Offset` beyond ±180 pans the long way round. Use `ExactRotation=1` or keep offsets within ±180. |
+| `DStdButton` press (T-248), `DNotSuspAI` damage (T-254) | `[source]`, `[culprit]` and `ToQVar` see the previous sender, not the presser / attacker; player damage may not end the disguise. |
+| `DTrigger` `SingleOff` (T-249) | Treated as On: `TSingleOff` is never used. |
+| `DPortal` with `DPortalTarget` (T-250) | TurnOn throws a script error. |
+| `DDrunkPlayerTrap` (T-251) | `Delay`, `Repeat` and capacitor falloff do nothing. |
+| `DRenameItem` with `[Timer]` and an object name (T-252) | Throws on the first tick; use an object id. |
+| `DModelByCount` (T-253) | Writes no QVar, unlike `DStackToQVar`. |
+| `DAutoTxtRepl` in the editor (T-255) | Overwrites Squirrel's `type()`, which can break other DScript code until `script_reload`. |
+| `DTrapDeleteQVar` (T-272) | Deleting a QVar does not fire `DTrigQVar`. |
 
 ## Fixed on this branch — unverified, please test
 
@@ -60,6 +68,7 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 
 | Script / feature | What was wrong |
 |---|---|
+| `@` on a meta property, `LootSounds` total (T-242) | An object reached along two inheritance paths (meta property on the object and on its archetype) was returned twice: double relays, double loot total, `?` picked it twice as often. Now each object once, in first-seen order. |
 | `DHitScanTrap` | Dead in both directions: `DoOff()` had the wrong signature so every TurnOff threw, TurnOn threw unless *both* `TOnResult` and `TOffResult` were set, and a vector `From` never reached the raycast. |
 | Persistent save (`DPersistentSave`, `DPersistentSaveSimple`, `DPersistentSaveTrap`) | Four independent fatal faults in the read/parse/relay chain, each sufficient on its own. Still the least-trustworthy area here — do not build campaign-persistent state on it without testing first. |
 | `DTrigQVar` | Never subscribed to any QVar, so it never triggered; and the subscription path recursed unboundedly on every QVar change. |

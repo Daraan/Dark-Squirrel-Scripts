@@ -278,11 +278,16 @@ DScript <- {
 	//			So @ will also return every concrete object that inherits Meta-Properties via archetypes.
 	//			And * will return only the concrete objects which have that Meta-Property set directly.	
 	//
-	GetAllDescendants = function(from, objset, allowInherit = true, filterfunc = null){
+	GetAllDescendants = function(from, objset, allowInherit = true, filterfunc = null, seen = null){
 	/* '@' and '*' operator analysis. Gets all descending concrete objects of an archetype or meta property. 
-		With the filterfunc a function can be passed to filter out the obj, already at this point.*/
+		With the filterfunc a function can be passed to filter out the obj, already at this point.
+		seen: T-242, ~MetaProp is a graph (a meta property on an object and on its archetype), so each id
+		is visited once; the first visit keeps its place in the order.*/
+		if (!seen) seen = {}
 		foreach ( l in ::Link.GetAll("~MetaProp", from)){
 			local id = ::SqRootScript.LinkDest(l)
+			if (id in seen) continue
+			seen[id] <- true
 			if (id > 0){
 				if (!filterfunc || filterfunc(id))
 					objset.append(id)
@@ -290,7 +295,7 @@ DScript <- {
 			}
 			// @ operator will check for abstract (negative ObjID) inheritance as well.
 			if (allowInherit)	
-				::DScript.GetAllDescendants.call(this,id, objset, true, filterfunc)
+				::DScript.GetAllDescendants.call(this,id, objset, true, filterfunc, seen)
 		}
 	}
 
