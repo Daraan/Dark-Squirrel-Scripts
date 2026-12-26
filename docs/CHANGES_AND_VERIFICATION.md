@@ -1796,3 +1796,60 @@ entries in `docs/KNOWN_ISSUES.md` — once DromEd confirms each area, not before
 | Editor tools — `DAutoTxtRepl` CSV | 3.12 | | |
 | Shipping build (no ModdingTools) | 1.5, 5.1 | | |
 | SS2 pass | 9.2, 10.3 | | |
+| NewDark 1.29 (API 12/13) | 19 | | |
+
+---
+
+## 19. NewDark 1.29 (API 12/13, feature-detected)
+
+DScript stays on API 11. API 12/13 calls run only behind `DScript.HasEngine` (T-219), so every
+recipe here needs **1.27 and 1.29**: 1.27 proves the old path is unchanged, 1.29 proves the new
+one. The evals use the MCP bridge (`d.call("eval", …)`). The bridge evaluates one expression with
+the root table as `this`, so write `::SqRootScript.LinkSource`, not bare `LinkSource`.
+
+### 19.1 Native queries (T-234 `a7f0d1f`; T-225, T-231 evaluated, no code — `lane/nd-queries`)
+
+**T-234 `LinkSource`.** Run in priority order:
+
+1. `"LinkSource" in ::SqRootScript`. **Pass:** `true` on 1.29, `false` on 1.27. On 1.29 also
+   `DScript.HasEngine("SqRootScript.LinkSource")`, which should be `true`.
+2. Static call, on any link `l` (e.g. `l = Link.GetOne("ControlDevice", <a>)`):
+   `::SqRootScript.LinkSource(<l>) == sLink(<l>).source`. **Pass:** `true` (the object id of
+   `<a>`). A throw means the native needs a script instance. Then `_dFROM` throws for every stim
+   message on 1.29, so revert a7f0d1f.
+3. Stim recipe: an object with `DRelayTrap` and `DRelayTrapOn="WaterStimulus";DRelayTrapTarget="[source]";DRelayTrapDebug=1`
+   (or `DSpy`) and a Water receptron with the "Send to scripts" effect, hit by a water arrow. **Pass:** the same `[source]` object on 1.27 and 1.29. With
+   `DSpy`, the `source`/`sensor` rows show the same object on both versions.
+4. Lower priority: `::SqRootScript.LinkSource(-<l>)` (reverse id) against `sLink(-<l>).source`,
+   and `::SqRootScript.LinkSource(999999)` (dead id). The result is information only: the stim
+   path never passes either.
+
+**T-225 trait/spatial queries: kept in Squirrel.** These evals decide whether a native path can
+ever return the same result (`OPEN_TASKS.md` T-225 explains why). Record the answers in the 1.29
+Custom reference.
+
+1. Constants: `"eTraitQueryType" in getconsttable()` and `"kTraitQueryAllDescendents" in getconsttable()`.
+   Then print all seven values (`kTraitQueryArchetype`, `…Donors`, `…Descendents`, `…Transitive`,
+   `…AllArchetypes`, `…AllDonors`, `…AllDescendents`) in whichever form exists. **Wanted:** whether
+   `All* == base | Transitive`.
+2. Fixture: metaproperty `DstM`; archetype `DstA` with `DstM`; concrete `o1` (archetype `DstA`);
+   `o2` (archetype `DstA`, plus `DstM` directly — the diamond); `o3` (any archetype, `DstM`
+   directly). Compare, as strings:
+   ```
+   (function(){ local a=[], s=""; DScript.GetAllDescendants("DstM", a); foreach (o in a) s += o + " "; return s })()
+   (function(){ local s=""; foreach (o in Object.GetAll("DstM", <AllDescendents value>)) s += o + " "; return s })()
+   ```
+   **Wanted:** whether the native set lists `o2` once or twice, whether it contains `DstA` (negative
+   id) or `DstM` itself, and whether the order matches the walk's (for a single-object `@DstM`,
+   the walk's last element wins). Repeat with `GetAllDescendants("DstM", a, false)` against
+   `<Descendents value>` (the `*` operator).
+3. Spatial: three markers of archetype `DstP` at distances 2, 5 and 8 from an anchor that also
+   inherits from `DstP`. Run `Object.FindDescendentsSpatial(<anchor>, "DstP", 5.0, 10, true, true, false)`
+   as a string like in item 2. **Wanted:** whether 5 is included (the `{` filter keeps
+   `dist == r`), whether the anchor itself is included, the order (closest first?), and what
+   `number` = 0 or -1 returns ("all"?). Also check that `FindDescendentsSpatial` is the name that
+   exists (`DScript.HasEngine("Object.FindDescendentsSpatial")`; the release note spells it
+   "Descendants").
+
+**T-231 indexed properties: proposal only.** If the author wants `->Prop:Field[n]`, first check
+whether `Property.GetIndexed(obj, prop, field, 0)` or `…, 1)` addresses the first element.
