@@ -1815,13 +1815,29 @@ result in that file and in the T-row.
 at all, on 1.27 too), then T1–T5, then E1–E6, then Q1.
 
 **E7 — does the persistence hack write in the game exe? (T-224, also applies to 1.27)**
-1. Use the §14 setup. Play the mission in `Thief2.exe` (not DromEd) and trigger the writer.
-2. For `DPersistentSave`, check whether `taglist_vals.txt` in the install dir got a fresh
-   timestamp and contains the `$…` record in `Env Zone 63`. For `DPersistentSaveSimple`, check
-   whether `<EventName>_<hex>.dsav` appeared.
-3. Expected if it works: the file is there. If not, `Debug.Command("dump_tagblocks_vals")` /
-   `"dump_cmds"` is DromEd-only and the whole persistence chain is editor-only. In that case, log
-   it in `KNOWN_ISSUES.md` (persistence row) and in T-224.
+1. In the install dir (and the FM dir), delete `taglist_vals.txt`, `*.dsav`, and any files named
+   `DumpForBackups` / `NowSave`.
+2. Mission 1 gets two writer Markers, each fired by a lever (`script_test` crashes the
+   1.27 game exe; levers work on both versions):
+   ```
+   DPersistentSaveSimpleOn=TurnOn;DPersistentSaveSimpleEventName=MyEvent;DPersistentSaveSimpleClearAtNewGame=1
+   DPersistentSaveOn=TurnOn;DPersistentSaveEventID=1;DPersistentSaveData=1
+   ```
+   Mission 2 gets the §14 reader Marker. Play the campaign in `Thief2.exe`, not DromEd, and pull
+   both levers in mission 1.
+3. Check the install dir:
+   - `DPersistentSaveSimple`: `MyEvent_<hex>.dsav` appeared.
+   - `DPersistentSave`: `taglist_vals.txt` exists and holds a `$…` record in `Env Zone 63`.
+   - Files named `DumpForBackups` / `NowSave` appeared. That would mean `dump_tagblocks_vals`, like
+     `dump_cmds`, takes its argument as the output file name, so `SaveFile` never updates
+     `taglist_vals.txt`. That is a code bug, not an editor-only command.
+4. In mission 1 and in mission 2, eval or print `Quest.Get("DTimestamp")`. It is a **mission** QVar
+   (`Quest.Set` default). If mission 2 shows a different value, `DPersistentSaveSimple` with
+   `ClearAtNewGame=1` (the default) cannot see mission 1's file.
+5. Expected if everything works: both files are there, no `DumpForBackups`/`NowSave` files, the
+   mission 2 reader relays, and `DTimestamp` is equal in both missions. If no file appears at all,
+   `dump_tagblocks_vals` / `dump_cmds` are DromEd-only and the whole persistence chain is
+   editor-only. In every failure case, log it in `KNOWN_ISSUES.md` (persistence row) and in T-224.
 
 **T1–T5 — `SetPeriodicTimer` semantics (T-226).** Put this throwaway probe into `sq_scripts/` as
 `zz_NdpTimerProbe.nut`, add `NdpTimerProbe` to a Marker, and remove both afterwards:
@@ -1829,50 +1845,62 @@ at all, on 1.27 too), then T1–T5, then E1–E6, then Q1.
 ```squirrel
 class NdpTimerProbe extends SqRootScript
 {
-	function OnTest(){										// script_test <marker id> (or script_ping on 1.28+)
-		SetData("n", 0)
-		SetData("h", SetPeriodicTimer("NdpTick", 2.0, "payload"))
-		print("NdpProbe start t=" + message().time)
+	function Stop(why){
+		if (IsDataSet("h")){ KillTimer(ClearData("h")); print("NdpProbe KillTimer " + why) }
 	}
+	function OnTest(){										// script_test <marker id>
+		Stop("on restart")									// a leaked timer from an earlier row would double the ticks
+		local g = (IsDataSet("g") ? GetData("g") : 0) + 1
+		SetData("g", g)
+		SetData("n", 0)
+		SetData("h", SetPeriodicTimer("NdpTick", 2.0, g))
+		print("NdpProbe start gen=" + g + " t=" + message().time)
+	}
+	function OnPing(){ OnTest() }							// 1.28+: script_ping <marker id> sends "Ping"
 	function OnTimer(){
 		local m = message()
 		if (m.name != "NdpTick") return
 		local n = GetData("n") + 1
 		SetData("n", n)
-		print("NdpProbe tick " + n + " data=" + m.data + " t=" + m.time)
-		if (n == 10){ KillTimer(GetData("h")); print("NdpProbe KillTimer from OnTimer") }
+		print("NdpProbe tick " + n + " data=" + m.data + " gen=" + GetData("g") + " t=" + m.time)
+		if (n == 10) Stop("from OnTimer")
 	}
-	function OnTurnOff(){ KillTimer(GetData("h")); print("NdpProbe KillTimer from outside") }
+	function OnTurnOff(){ Stop("from outside") }
 }
 ```
 
+A tick whose `data` differs from the current `gen` comes from a timer that should be dead. That is
+a failed kill.
+
 | # | Do | Expected for a safe switch | Record |
 |---|---|---|---|
-| T1 | Game mode, `script_test` the marker | Ticks every ~2 s (`t` steps ≈ 2000 ms), first tick ≈ 2 s after start (not immediately), `data=payload` on every tick | first-tick delay, step, data |
+| T1 | Game mode, `script_test` the marker | Ticks every ~2 s (`t` steps ≈ 2000 ms), first tick ≈ 2 s after start (not immediately), `data` = current `gen` on every tick | first-tick delay, step, data |
 | T2 | Let it run to tick 10 | `KillTimer from OnTimer` printed, **no tick 11** within 10 s | does a kill from inside its own `OnTimer` work |
 | T3 | Restart, at tick ~3 send `TurnOff` (a lever linked to the marker, or bridge `msg <id> TurnOff`) | No further ticks | does a kill from outside work |
-| T4 | Restart, quicksave at tick ~3, run to ~6, quickload | Ticks resume at 4 with `data=payload`, still 2 s apart; KillTimer at 10 still stops them, so the handle from `GetData("h")` is still valid after the load | persisted? handle valid? |
-| T5 | Restart, open the in-game menu / pause for ~10 s, resume | No burst of catch-up ticks | burst count |
+| T4 | Restart, quicksave at tick ~3, run to ~6, quickload | Ticks resume at 4 with the same `data`, still 2 s apart; the kill at 10 still stops them, so the handle from `GetData("h")` is still valid after the load | persisted? handle valid? |
+| T5 | Optional: cause one long frame hitch while it runs (pausing doesn't count, because the sim clock stops) | No burst of several ticks with the same `t` | burst count |
 
-Expected for a safe switch means all five rows hold. If any row fails, T-226 stays "won't switch"
-and gets a note saying why.
+Expected for a safe switch means T1–T4 hold (and T5 if it was run). If any row fails, T-226 stays
+"won't switch" and gets a note saying why. If quicksave/quickload doesn't work in DromEd game mode,
+run T4 in `Thief2.exe`: `script_test` works in the game exe from 1.28 on, or add
+`function OnTurnOn(){ OnTest() }` and use a lever.
 
 **E1–E6 — tag block semantics (T-224).** DromEd, a mission loaded, edit mode is fine:
 
 | # | Eval / command | Expected | Settles |
 |---|---|---|---|
 | E1 | `eWhichVarFile.kCampaignVar` | `2` | enum value (from the C++ header order) |
-| E2 | `::Engine.GetTagBlock("ENVMAPVAR", "Env Zone 0")` and the same with `"Environment Maps"` as name | The tag-name form returns the mission's zone-0 texture string (compare with Mission Variables → Environment Maps), the label form `null` | whether `name` is the tag or the dialog label; value type (`typeof`) |
+| E2 | Pick a zone N that has a texture in Mission Variables → Environment Maps (set one if none does). `::Engine.GetTagBlock("ENVMAPVAR", "Env Zone N")`, `typeof ::Engine.GetTagBlock("ENVMAPVAR", "Env Zone N")`, and the first with `"Environment Maps"` as name | The tag-name form returns that texture string (`typeof` = `"string"`), the label form `null` | whether `name` is the tag or the dialog label; value type |
 | E3 | `cmd dump_tagblocks`, then open `taglist.txt` | A list of tag blocks | whether the list shows which var file each block belongs to; note every **campaign** block |
 | E4 | `::Engine.GetTagBlock("ENVMAPVAR", "Env Zone 0", eWhichVarFile.kCampaignVar)` | `null` (ENVMAPVAR is a mission var) | how a wrong var file fails: `null`, `""`, or a throw |
 | E5 | `::Engine.SetTagBlock("DSCRIPTNDP", "Foo", "bar", eWhichVarFile.kCampaignVar)`, then `::Engine.GetTagBlock("DSCRIPTNDP", "Foo", eWhichVarFile.kCampaignVar)` | A failure return, then `null` | whether arbitrary blocks or fields can be created (expected: no) |
-| E6 | Only if E3 found a campaign block with a string field: set it, then in game mode quicksave, change it, quickload, read it | Value rolls back with the load | lifetime: savegame-bound (not a replacement for the disk file) or not |
+| E6 | Only if E3 found a campaign block with a string field: set it, then in game mode quicksave, change it, quickload, read it. **Don't save the mission or gamesys afterwards** (editor campaign-var changes were buggy before 1.28, `modders_notes.txt`). If DromEd game mode can't quickload, use `Thief2.exe` | Value rolls back with the load | lifetime: savegame-bound (not a replacement for the disk file) or not |
 
 **Q1 — `Quest.GetFirst/GetNext` calling convention (T-229, informational).** Game mode with a few
 mission QVars set:
 
 ```
-(function(){ local n = string(), v = int_ref(), c = 0; if (::Quest.GetFirst(eQuestDataType.kQuestDataMission, n, v)) do c++; while (::Quest.GetNext(n, v)); local t = 0; foreach (k, x in ::Quest.GetAllVars(eQuestDataType.kQuestDataMission)) t++; return c + " / " + t })()
+(function(){ local n = string(), v = int_ref(), c = 0; if (::Quest.GetFirst(eQuestDataType.kQuestDataMission, n, v)) do { c++ } while (::Quest.GetNext(n, v)); local t = 0; foreach (k, x in ::Quest.GetAllVars(eQuestDataType.kQuestDataMission)) t++; return c + " / " + t })()
 ```
 
 Expected `N / N`, the same count both ways. Record the result in the 1.29 Custom reference next to `GetFirst`.

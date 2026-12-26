@@ -30,8 +30,13 @@ Sources: the shipped 1.29 `doc\` tree (`release_notes.txt`, `modders_notes.txt`,
    - It survives **loading an older savegame**: the player can't undo a recorded event by reloading.
    - `cDSaveHandler` keeps 8 fingerprinted slots, so it survives a **new game** and holds records
      for other FMs.
-   - `DPersistentSaveSimple` with `ClearAtNewGame=1` ties the file to a playthrough through the
-     `DTimestamp` mission QVar.
+   - `DPersistentSaveSimple` with `ClearAtNewGame=1` (the default) stamps the file name with
+     `DTimestamp`. The manual says this ties the file to a playthrough, but `DTimestamp` is a
+     **mission** QVar (`Quest.Set` default `kQuestDataMission`, `File&Blob.nut` `OnBeginScript` and
+     `cDSaveHandler` constructor). If mission QVars reset at a mission change, mission 2 gets a new
+     stamp and never finds mission 1's file, so the default setup carries nothing across missions.
+     That is unverified (E7 step 4), and no T-row covers it yet. Proposed fix after E7: store
+     `DTimestamp` as `kQuestDataCampaign`.
 
    A store that the engine writes into the savegame would roll back with the savegame. That is a
    different lifetime, not a better backend.
@@ -45,7 +50,7 @@ Sources: the shipped 1.29 `doc\` tree (`release_notes.txt`, `modders_notes.txt`,
 | Question | Answer from the docs |
 |---|---|
 | Signature | `HRESULT SetTagBlock(string name, string field, string value, eWhichVarFile which = kMissionVar, int index = 0)`; `cMultiParm GetTagBlock(name, field, which, index)` (`Engine.txt`, `API-reference_services.txt`). `eWhichVarFile { kMissionVar, kGameSysVar, kCampaignVar }` = 0, 1, 2 (`Engine.txt` enum order). |
-| What a tag block name / field is | Not defined. Every tag block named anywhere is an **engine-defined struct** with sdesc fields: `ENVMAPVAR` ("Env Zone N", the editor's Mission Variables → "Environment Maps"), `DARKMISS` ("Mission Game"), `RENDPARAMS` ("Motion DB Res"), `STAROBJVAR`, `SKYMODE`, the HWTL variant's `HWTLPARVAR`. It's unknown whether `name` takes the tag (`ENVMAPVAR`) or the dialog label, and whether `field` takes the sdesc label (`Env Zone 63`). |
+| What a tag block name / field is | Not defined in the API docs, but the release notes point to name = tag and field = sdesc label: 'added "Mission Game" field to the "DARKMISS" tag block' (likewise `RENDPARAMS` "Motion DB Res", `STAROBJVAR` "Star Orientation"). Every tag block named anywhere is an **engine-defined struct** with sdesc fields; the HWTL variant adds `HWTLPARVAR`. `ENVMAPVAR` / `SKYMODE` and the field label "Env Zone N" don't appear in the docs; they come from DScript's own `eDLoad` (`DSConfigDefault.nut`), i.e. from a `taglist_vals.txt` dump. E2 confirms the convention. |
 | Arbitrary names / fields | Nothing says new blocks or fields can be created. `value` is a string parsed into the field's sdesc type, so a field holds what its struct allows. A string field such as `Env Zone N` is a fixed-size char array, which is why the current hack has 63 characters per slot. |
 | Which blocks are campaign vars | Not listed anywhere. `modders_notes.txt` only mentions that "campaign data/vars modification after returning from game mode" was an editor bug. `dump_tagblocks` writes the block list to `taglist.txt` (DromEd); whether that shows the var file is unknown. |
 | When the campaign var file is written | Not documented. By analogy with campaign QVars it most likely travels in the savegame and between missions. That would make it roll back with savegames (see "Two facts" above). |
@@ -74,10 +79,16 @@ stores in the campaign bin store. The manual should point to that from the DPers
   `getParamsWithPrefix` parse. That is one `dump_tagblocks_vals` less per write, and the backup
   values no longer depend on the dump's line endings (T-154). The load path still has to parse the
   file, because earlier sessions' data exists only there.
-  - **Danger:** a wrong name returns `null` or `""`. `SaveFile` skips empty backups, so the save
-    strings would stay in env zones 56-63 in place of the mission's real environment maps until
-    the next mission load.
-  - **Guard:** only use the result when `typeof == "string"`; fall back to the dump otherwise.
+  - **Danger:** with a wrong name, `GetTagBlock` returns `null` or `""`.
+    - `SaveFile` skips only `""` (`data != ""`). A `null` would be passed to `SetEnvMapZone`.
+    - An `""` result can't be told apart from a really empty zone, so the save strings would stay
+      in place of the mission's real environment maps. ENVMAPVAR is a mission var, so they may
+      also end up in any savegame made meanwhile (unverified).
+    - The save strings already stay in slots that were empty before; that is current behaviour.
+  - **Guard:** a `typeof == "string"` check isn't enough, because `""` passes it. Validate the
+    name/field once per session by read-back: after `SetEnvMapZone(slot, Saves[slot])`,
+    `GetTagBlock("ENVMAPVAR", "Env Zone " + slot)` must equal `Saves[slot]`. Only after that
+    check passes, take the backups from `GetTagBlock`; otherwise keep the dump.
   - Detect with `HasEngine("Engine.GetTagBlock")`.
 - **P-2 (only if E5/E6 show a campaign-var string field that survives save/load the way the disk
   file does):** don't replace the file. Instead make a second, savegame-consistent backend
@@ -93,6 +104,12 @@ stores in the campaign bin store. The manual should point to that from the DPers
 `Thief2.exe`, then `cDSaveHandler` can't write anything outside the editor, on 1.27 as well as 1.29.
 `DPersistentSaveSimple` uses `dump_cmds`, which has the same question. Check this first.
 
+A second, cheaper explanation is possible as well. `SaveFile` passes an argument:
+`Debug.Command("dump_tagblocks_vals", "DumpForBackups")` / `"NowSave"`. If that command treats its
+argument as the output file name, as `dump_cmds` does with `event_name + ".dsav"`, then `SaveFile`
+writes files called `DumpForBackups` / `NowSave` and never updates `taglist_vals.txt`. That would be
+a plain code bug. E7 step 3 checks for those files.
+
 ---
 
 ## T-226 — `SetPeriodicTimer` for time-based Repeat / InfRepeat
@@ -104,8 +121,8 @@ stores in the campaign bin store. The manual should point to that from the DPers
   `InfRepeat` stores the action for infinite repeats.
 - Each `OnTimer` tick parses the payload, re-arms with `repeatsLeft - 1` (or `-1` for infinite), and
   runs `DoOn`/`DoOff`.
-- The same re-arm code exists three times: `DBaseTrap.OnTimer`, `DTrigger.OnTimer` (`T` namespace)
-  and `DHub.OnTimer` (per entry).
+- The re-arm code exists twice: `DBaseTrap.OnTimer` and `DTrigger.OnTimer` (`T` namespace).
+  `DHub.OnTimer` sets `_script` to the entry and calls `DBaseTrap`'s.
 - Killers:
   - `ExclusiveDelay`: `KillTimer(GetData(DelayTimer))`, with the T-38 exception.
   - `DStopInfRepeat`: `KillTimer(ClearData(DelayTimer))`.
@@ -138,29 +155,38 @@ repeats need a per-tick countdown. The periodic payload is fixed, so a finite re
 extra `SetData` counter per tick, which costs what it saves. **Finite repeats should stay on
 one-shot timers regardless.**
 
-### Proposal (only if evals T1–T5 all come back as below)
+### Proposal (only if evals T1–T4, and T5 if run, come back as below)
 
 Required results:
 - `KillTimer` cancels the timer, both from outside and inside its own `OnTimer`, and also after a reload.
 - Ticks continue after a reload with the same data.
 - The first tick comes after one `period`.
-- There are no catch-up bursts.
+- There are no catch-up bursts (if T5 was run).
 
 Change, for **infinite** time repeats only:
 1. In `DCheckParameters`: when `repeat == kInfiteRepeat` and `DScript.HasEngine("SqRootScript.SetPeriodicTimer")`
    (cached in a class-level slot), arm `SetPeriodicTimer(_script+"Delayed", delay, payload)` and
-   store `InfRepeat` as `ScriptAction + "P"`. Today it is the integer action, or `"<action>F<key>"`
-   for per-frame repeats.
-2. In the three `OnTimer`s: when `ar[2] == kInfiteRepeat` and `InfRepeat` ends in `"P"`, don't re-arm.
-   Saves made before the change carry a one-shot chain, and those keep re-arming (old-save compatibility).
-3. In `DStopInfRepeat` / `ExclusiveDelay` / `StopRepeat`: leave them unchanged if `KillTimer` works
-   on periodic handles. Teach the T-123 `started` decode and `DFrameIsOff` the `"P"` suffix: today
-   `typeof started == "string"` means per-frame, so `"1P"` must not be read as per-frame.
+   mark it in a **separate** data key, `SetData(_script+"PeriodicRepeat")`.
+   - Keep `InfRepeat` the integer action, as for timer repeats today.
+   - Don't encode the marker in `InfRepeat`. A string `InfRepeat` means a frame registration in
+     several places:
+     - `DBaseTrap.OnBeginScript` and `DHub.OnBeginScript` would `PerMidFrame_ReRegister` a `"1P"`
+       after every load, so the action would run every frame.
+     - The T-38 guard (`GetData(InfRepeat) == ScriptAction`) would never match. `ExclusiveDelay`
+       would then kill the timer while `InfRepeat` stays set, which wedges the trap.
+     - `DStopInfRepeat` has a string branch for every-frame registrations.
+2. In the two re-arm sites (`DBaseTrap.OnTimer`, `DTrigger.OnTimer`; DHub delegates): when
+   `ar[2] == kInfiteRepeat` and `PeriodicRepeat` is set, don't re-arm. Saves made before the change
+   carry a one-shot chain without the key, and those keep re-arming (old-save compatibility).
+3. Clear `PeriodicRepeat` in each place that ends the repeat: `DStopInfRepeat`, `ExclusiveDelay`,
+   and DHub `StopRepeat`. If `KillTimer` works on periodic handles, the kills themselves stay
+   unchanged.
 4. Tests:
    - An API 12 mock in `tools/dstest/engine/mock_api12_persist.nut` (a `SetPeriodicTimer` that
      re-queues itself in the virtual clock) with the semantics **the evals observed**.
-   - One test per site (DBaseTrap, DTrigger, DHub): API 11 vs API 12 produce the same tick count,
-     data and stop behaviour, including a mid-run save/load.
+   - One test each for DBaseTrap, DTrigger and DHub: API 11 vs API 12 produce the same tick count,
+     data and stop behaviour, including a mid-run save/load and `ExclusiveDelay` with the same
+     action (T-38).
 
    A mock with invented semantics would only test itself, which is why nothing was mocked yet.
 
