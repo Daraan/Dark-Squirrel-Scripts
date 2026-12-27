@@ -82,6 +82,7 @@ Each parameter can target multiple objects also more than one special effect can
 					//Here the fancy stuff: Adjust SFX size to distance.
 					local h = ::vector(vconnect.x,vconnect.y,0).GetNormalized()		//Normalization of the projected connecting vector
 					local facing = null
+					local pos = vfrom					// where the effect object goes
 					if (type != 0)	//Scaling Type 1: Increases the lifetime of the particles. Looks more like a shooter.
 					{
 						//Only change if distance changed.
@@ -100,6 +101,7 @@ Each parameter can target multiple objects also more than one special effect can
 						//new length
 						local extra = vel_max * time_max	//Particles can start at the side and drift outwards of it by this extra distance.
 						local newb = (d - extra)/ 2	//Distance from the center, therefore half the size of the area the particles can actually appear.
+						pos = vfrom + vconnect / 2	//Box center coordinates. T-266: per target, also when the size is unchanged.
 
 						// Only update box size when, the size changes.
 						if (box_max.x != newb){
@@ -107,8 +109,6 @@ Each parameter can target multiple objects also more than one special effect can
 							box_min.x = -newb
 							::Property.Set(sfxobj, "PGLaunchInfo", "Box Max", box_max)
 							::Property.Set(sfxobj, "PGLaunchInfo", "Box Min", box_min)
-								
-							vfrom += vconnect / 2				//new Box center coordiantes
 								
 							//Scale up the amount of needed particles
 							local n = vel_max*time_max + abs(box_min.x) + box_max.x //Absolute length of the area the particles can appear
@@ -135,7 +135,7 @@ Each parameter can target multiple objects also more than one special effect can
 					// else
 					
 					//Move the object to it's new position and rotate it to match the new alignment.
-					Object.Teleport(sfxobj,vfrom,facing)
+					Object.Teleport(sfxobj,pos,facing)
 				}
 			}
 		}	

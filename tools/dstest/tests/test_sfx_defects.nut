@@ -1,4 +1,4 @@
-// T-250 DPortal, T-251 DDrunkPlayerTrap, T-252 DRenameItem, T-253 DModelByCount, T-265 DRay.
+// T-250 DPortal, T-251 DDrunkPlayerTrap, T-252 DRenameItem, T-253 DModelByCount, T-265, T-266 DRay.
 
 dofile("tools/dstest/tests/_params_rig.nut", true)
 
@@ -182,5 +182,19 @@ DTest("T-265: DRayFrom by name - the from object is not rayed to itself", functi
 	AssertEq(Count(a), 1)
 	World.Send(0, trap, "TurnOff")
 	AssertEq(Count(a), 0)
+})
+
+DTest("T-266: Scaling=0 - each effect sits between From and its own target, on every TurnOn", function () {
+	local a = World.NewObj("Marker"), b = World.NewObj("Marker")
+	World.Obj(a).pos = vector(11, 0, 0)
+	World.Obj(b).pos = vector(0, 21, 0)
+	local trap = Ray("DRayTo=+" + a + "+" + b)
+	for (local i = 0; i < 2; i++) {
+		World.Send(0, trap, "TurnOn")
+		local fx = Effects(trap)
+		AssertEq(Object.Position(fx[a]).x, 5.5, "first, TurnOn " + i)
+		AssertEq(Object.Position(fx[b]).x, 0.0)
+		AssertEq(Object.Position(fx[b]).y, 10.5, "second, TurnOn " + i)
+	}
 })
 
