@@ -1,4 +1,4 @@
-// T-250 DPortal, T-251 DDrunkPlayerTrap, T-252 DRenameItem, T-253 DModelByCount.
+// T-250 DPortal, T-251 DDrunkPlayerTrap, T-252 DRenameItem, T-253 DModelByCount, T-265 DRay.
 
 dofile("tools/dstest/tests/_params_rig.nut", true)
 
@@ -135,3 +135,52 @@ DTest("T-253: DModelByCount falls back to the Trap->Quest Var property", functio
 	World.SendSpecial("Combine", 0, item, { combiner = 0 })
 	AssertEq(Quest.Get("dstest_models_prop"), 4)
 })
+
+// ---------------------------------------------------------------- DRay
+
+local function Ray(dn) {
+	local beam = World.NewArchetype("ParticleBeam")
+	Property.Set(beam, "PGLaunchInfo", "Velocity Max", vector(1, 0, 0))
+	Property.Set(beam, "PGLaunchInfo", "Max time", 1.0)
+	Property.Set(beam, "PGLaunchInfo", "Box Min", vector(-1, 0, 0))
+	Property.Set(beam, "PGLaunchInfo", "Box Max", vector(1, 0, 0))
+	Property.Set(beam, "ParticleGroup", "number of particles", 10)
+	local trap = World.NewObj("Marker")
+	World.SetDN(trap, "DRayOff=TurnOff;DRaySFX=ParticleBeam;" + dn)
+	World.AddScript(trap, "DRay")
+	return trap
+}
+local function Effects(from) {											// created effect objects, by target
+	local out = {}
+	foreach (l in Link.GetAll("ScriptParams", from))
+		out[LinkDest(l)] <- split(LinkTools.LinkGetData(l, ""), "+")[2].tointeger()
+	return out
+}
+local function Count(from) {
+	local n = 0
+	foreach (l in Link.GetAll("ScriptParams", from)) n++
+	return n
+}
+
+DTest("T-265: DRayTo by name - a second TurnOn adds no effect, TurnOff removes it", function () {
+	local b = World.NewObj("Marker", "RayEnd")
+	World.Obj(b).pos = vector(10, 0, 0)
+	local trap = Ray("DRayTo=RayEnd")
+	World.Send(0, trap, "TurnOn")
+	World.Send(0, trap, "TurnOn")
+	AssertEq(Count(trap), 1)
+	World.Send(0, trap, "TurnOff")
+	AssertEq(Count(trap), 0)
+})
+
+DTest("T-265: DRayFrom by name - the from object is not rayed to itself", function () {
+	local a = World.NewObj("Marker", "RayStart"), b = World.NewObj("Marker")
+	World.Obj(b).pos = vector(10, 0, 0)
+	local trap = Ray("DRayFrom=RayStart;DRayTo=+" + a + "+" + b)
+	World.Send(0, trap, "TurnOn")
+	World.Send(0, trap, "TurnOn")
+	AssertEq(Count(a), 1)
+	World.Send(0, trap, "TurnOff")
+	AssertEq(Count(a), 0)
+})
+

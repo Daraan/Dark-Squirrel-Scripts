@@ -19,10 +19,23 @@ DRayAttach	(not implemented) will attach one end of the ray to the from object v
 Each parameter can target multiple objects also more than one special effect can be used at the same time.
 ####################################################################*/
 {
+	function GetRayEnds(param, DN)
+	{
+	/* T-265: object ids, so a name compares equal to LinkDest. Unknown names are dropped - 0 matches every link. */
+		local ids = []
+		foreach (obj in DGetParam(_script + param, self, DN, kReturnArray))
+		{
+			local id = ::DScript.StringToObjID(obj)
+			if (id)
+				ids.append(id)
+		}
+		return ids
+	}
+
 	function DoOn(DN)
 	{
-		local fromset = DGetParam(_script + "From",	self,DN,kReturnArray)
-		local toset   = DGetParam(_script + "To",	self,DN,kReturnArray)
+		local fromset = GetRayEnds("From", DN)
+		local toset   = GetRayEnds("To", DN)
 		local type    = DGetParam(_script + "Scaling",0 , DN)
 		local attach  = DGetParam(_script + "Attach", false, DN)
 		foreach (sfx in DGetParam(_script + "SFX","ParticleBeam",DN,kReturnArray))
@@ -130,7 +143,7 @@ Each parameter can target multiple objects also more than one special effect can
 
 	function DoOff(DN)
 	{
-		foreach (from in DGetParam(_script + "From",self,DN,kReturnArray))
+		foreach (from in GetRayEnds("From", DN))
 		{
 			foreach (link in ::Link.GetAll("ScriptParams", from))
 			{
