@@ -27,3 +27,20 @@ DTest("T-285: DSpy, which never sets SourceObj elsewhere, replies too", function
 	Ping("DSpy", false)
 	AssertContains(::gCaught, "DPingingBack")
 })
+
+// a "/" chain or a script can ping itself in the middle of an activation
+class SelfPing extends DBaseTrap {
+	function DoOn(DN) {
+		SendMessage(self, "DPingBack", false, false, World.NewObj("Marker"))	// data3: the reply goes elsewhere
+		::gCaught.append(SourceObj)
+	}
+}
+
+DTest("T-285: a DPingBack during an activation leaves its [source] alone", function () {
+	::gCaught = []
+	local obj = World.NewObj("Marker"), sender = World.NewObj("Marker")
+	World.AddScript(obj, "SelfPing")
+	World.Send(sender, obj, "TurnOn")
+	World.Pump()
+	AssertEq(::gCaught[0], sender)
+})

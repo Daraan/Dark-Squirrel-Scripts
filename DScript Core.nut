@@ -2059,7 +2059,7 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 	*/
 		local bmsg = message()
 		BlockMessage()												// Only one DScript should react.
-		SourceObj = bmsg._dFROM										// T-285: DBaseFunction does not run for this message.
+		local source = bmsg._dFROM									// T-285: DBaseFunction does not run for this message, SourceObj is another one's. A local: a self-ping mid-activation must not change [source].
 		local replies = DGetParam("OnDPingBack", false, userparams(), kReturnArray)	// Custom message? This is 'global' for objects. No + _script.
 		if (replies[0] == null)										// If OnPingBack = [null] it will stop here
 			return Reply(FALSE)
@@ -2075,7 +2075,7 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 			ReplyWithObj(self)
 		
 		if (replies[0]){
-			local targets = DGetParam("OnDPingBackTarget", bmsg.data3? bmsg.data3 : SourceObj, userparams(), kReturnArray)		// If the data3 slot is used it will sent to the obj stored there, else the source.
+			local targets = DGetParam("OnDPingBackTarget", bmsg.data3? bmsg.data3 : source, userparams(), kReturnArray)		// If the data3 slot is used it will sent to the obj stored there, else the source.
 			foreach (replywith in replies){
 				if (typeof replywith == "string" && replywith[0] == '\\'){
 					Reply(FALSE)									// When the Parameter starts with \ the internal Reply is used
@@ -2092,10 +2092,10 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 			}
 		} else {													// No reply parameter
 			if (bmsg.data2){										// For the / operator: if the data2 slot is in use it reply the message in data2.
-				SendMessage(bmsg.data3? bmsg.data3 : SourceObj, bmsg.data2)
+				SendMessage(bmsg.data3? bmsg.data3 : source, bmsg.data2)
 				return												// Also the script can't react further to the DPingBack
 			} else {
-				SendMessage(bmsg.data3? bmsg.data3 : SourceObj, "DPingingBack")	// The default reply if nothing special was set.
+				SendMessage(bmsg.data3? bmsg.data3 : source, "DPingingBack")	// The default reply if nothing special was set.
 			}
 		}
 	}
