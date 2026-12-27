@@ -86,7 +86,7 @@ Each parameter can target multiple objects also more than one special effect can
 					if (type != 0)	//Scaling Type 1: Increases the lifetime of the particles. Looks more like a shooter.
 					{
 						//Only change if distance changed.
-						if (time_max != d / vel_max){
+						if (::Property.Get(sfxobj,"PGLaunchInfo","Max time") != d / vel_max){	// T-279: the effect's, not the template's
 							::Property.Set(sfxobj,"PGLaunchInfo", "Min time", d / vel_max)
 							::Property.Set(sfxobj,"PGLaunchInfo", "Max time", d / vel_max)
 						}
@@ -104,7 +104,7 @@ Each parameter can target multiple objects also more than one special effect can
 						pos = vfrom + vconnect / 2	//Box center coordinates. T-266: per target, also when the size is unchanged.
 
 						// Only update box size when, the size changes.
-						if (box_max.x != newb){
+						if (::Property.Get(sfxobj,"PGLaunchInfo","Box Max").x != newb){	// T-279: the effect's box, not the template's
 							box_max.x =  newb
 							box_min.x = -newb
 							::Property.Set(sfxobj, "PGLaunchInfo", "Box Max", box_max)

@@ -1,4 +1,4 @@
-// T-250 DPortal, T-251 DDrunkPlayerTrap, T-252 DRenameItem, T-253 DModelByCount, T-265, T-266 DRay.
+// T-250 DPortal, T-251 DDrunkPlayerTrap, T-252 DRenameItem, T-253 DModelByCount, T-265, T-266, T-279 DRay.
 
 dofile("tools/dstest/tests/_params_rig.nut", true)
 
@@ -196,5 +196,26 @@ DTest("T-266: Scaling=0 - each effect sits between From and its own target, on e
 		AssertEq(Object.Position(fx[b]).x, 0.0)
 		AssertEq(Object.Position(fx[b]).y, 10.5, "second, TurnOn " + i)
 	}
+})
+
+DTest("T-279: Scaling=0 - two targets at the same distance both get the box", function () {
+	local a = World.NewObj("Marker"), b = World.NewObj("Marker")
+	World.Obj(a).pos = vector(10, 0, 0)
+	World.Obj(b).pos = vector(0, 10, 0)
+	local trap = Ray("DRayTo=+" + a + "+" + b)
+	World.Send(0, trap, "TurnOn")
+	local fx = Effects(trap)
+	AssertEq(Property.Get(fx[a], "PGLaunchInfo", "Box Max").x, 4.5)
+	AssertEq(Property.Get(fx[b], "PGLaunchInfo", "Box Max").x, 4.5)
+})
+
+DTest("T-279: Scaling=1 - an effect follows its target back to the template's length", function () {
+	local b = World.NewObj("Marker")
+	World.Obj(b).pos = vector(10, 0, 0)
+	local trap = Ray("DRayScaling=1;DRayTo=" + b)
+	World.Send(0, trap, "TurnOn")
+	World.Obj(b).pos = vector(1, 0, 0)
+	World.Send(0, trap, "TurnOn")
+	AssertEq(Property.Get(Effects(trap)[b], "PGLaunchInfo", "Max time"), 1.0)
 })
 
