@@ -730,7 +730,7 @@ e.g. two `DHudObject`s on different objects.
 `PerMidFrame_Register` attached to a dead updater — the whole subsystem froze.
 
 ```
-DHudObjectOn=FrobInvEnd;DHudObjectOff=FrobInvEnd
+DHudObjectOn=FrobInvEnd
 ```
 
 **Run:** frob the item on, off, on again. Better: toggle it three times.
