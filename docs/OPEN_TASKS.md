@@ -185,6 +185,8 @@ Author's own markers, worth knowing before designing anything nearby.
 | T-85 | P3 | Document the `_dFROM` / `[source]` fix | ☑ done 2026-08-13 — "The _dFROM source fix" section under Configuration files | ☑ |
 | T-87 | P2 | `docs/KNOWN_ISSUES.md` — user-facing list of what is known-broken in the alpha | Generated from the two wave SUMMARYs: non-functional scripts, works-but-wrong scripts, `Copies` breakage, SS2 gaps, the editor-only/`DTestTrap` packaging trap. Keep it in sync when Group B/E rows get fixed | ☑ done — new file |
 | T-86 | P3 | README | Still advertises "v1.0 is coming" and the `scripts-in-progress` branch; should point at V2, the config-file layering, and the Notepad++ language file | ☑ done — rewritten for the alpha, incl. the intended shipped file set and a link to `KNOWN_ISSUES.md` |
+| T-277 | P2 | Check every script's `*` (= no `Copies` support) against the code | The manual marks 7 script headings with `*`. Not verified: whether these really lack copy support, and whether unmarked scripts support it (start with scripts that handle messages themselves and may bypass `RepeatForCopies`). List the mismatches first; change nothing without a decision. | Open |
+| T-278 | P3 | `DRenameItemAppend` without the space before it | `DScript.RenameItemHack` (`DScript Core.nut:273`) always puts a space between name and append. Author note moved from the manual: test whether starting the value with `\b` (backspace) removes it, e.g. for "Arrow" + "s". Untested whether the engine honours it. | Open |
 
 ---
 

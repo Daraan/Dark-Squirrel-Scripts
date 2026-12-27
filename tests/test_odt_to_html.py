@@ -6,7 +6,7 @@ import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
 
-from tools.odt_to_html import NS, SKIP, SRC, convert, q
+from tools.odt_to_html import NS, SKIP, SRC, Styles, convert, merge_code, q
 
 
 def squash(text):
@@ -102,6 +102,56 @@ class OdtToHtmlTest(unittest.TestCase):
         self.assertIn('repeating-linear-gradient', rule('Coded_20_Soft'))
         self.assertIn('text-decoration-style: dotted', rule('Coded_20_Hard'))
 
+    def test_switching_off_one_line_keeps_the_other(self):
+        office = 'xmlns:o="urn:oasis:names:tc:opendocument:xmlns:office:1.0" ' \
+                 'xmlns:s="%s"' % NS['style']
+        root = ET.fromstring(
+            '<o:styles %s><s:style s:name="P" s:family="text"><s:text-properties '
+            's:text-underline-style="solid"/></s:style><s:style s:name="C" s:family="text" '
+            's:parent-style-name="P"><s:text-properties s:text-line-through-style="none"/>'
+            '</s:style></o:styles>' % office)
+        styles = Styles([root])
+        css = styles.declarations(styles.styles['C'], styles.lines('P'))
+        self.assertEqual(css['text-decoration-line'], 'underline')
+
+    def test_underline_switched_off_inside_underlined_text(self):
+        # Only "Values" is dotted in the manual, not the sentence after it.
+        self.assertRegex(self.markup, r'<p class="[^"]*s-P478 no-underline">'
+                                      r'<span class="[^"]*keep-s-P478">Values</span>')
+        self.assertRegex(self.markup, r'\.keep-s-P478 \{[^}]*dotted')
+
+    def test_constant_names_are_orange_like_const(self):
+        # "const Name", six constants in the text and twelve in the configuration table.
+        self.assertEqual(len(re.findall(r'class="[^"]*s-T900[12]\b', self.markup)), 20)
+
+    def test_neighbouring_frames_merge(self):
+        self.assertIn('<div class="frame">', self.markup)
+
+    def test_qvar_tiers_are_a_table_and_defaults_are_underlined(self):
+        self.assertRegex(self.markup, r'(?s)<thead>.{0,400}Tier.{0,800}kIntegerMission')
+        self.assertNotRegex(self.markup, r'default: <code><span class="s-Example">')
+
+    def test_blanks_do_not_split_an_expression(self):
+        self.assertEqual(merge_code('<code>a =</code> <span><code>|| b</code></span>'),
+                         '<code>a = <span>|| b</span></code>')
+        self.assertEqual(merge_code('<code>a</code> and <code>b</code>'), '<code>a</code> and <code>b</code>')
+        self.assertEqual(merge_code('<code>a</code>\t<code>b</code>'), '<code>a</code>\t<code>b</code>')
+
+    def test_example_lines_are_one_code_block(self):
+        blocks = re.findall(r'<pre class="code[^"]*">(.*?)</pre>', self.markup, re.S)
+        watch = next(b for b in blocks if 'DWatchMeOn' in b)
+        self.assertEqual(watch.count('\n'), 2)
+        self.assertNotIn('<code', ''.join(blocks))
+
+    def test_script_groups_and_drunk_player_table(self):
+        heads = [re.sub('<[^>]+>', '', h).split()[0] for h in
+                 re.findall(r'<h[12][^>]*>(.*?)</h[12]>', self.markup, re.S) if re.sub('<[^>]+>', '', h).strip()]
+        order = ['Gameplay', 'DTweqDevice', 'Special', 'DDrunkPlayerTrap', 'Inventory', 'Camera', 'DObjectFaceTarget',
+                 'DObjectPanTo', 'DDirector', 'Teleport', 'Undercover', 'Editor']
+        self.assertEqual([h for h in heads if h in order], order)
+        table = re.search(r'DDrunkPlayerTrap .*?(<table.*?</table>)', self.markup, re.S)[1]
+        self.assertNotIn('<li>', table)
+
     def test_code_tags_follow_the_conventions(self):
         for code in ('[ScriptName]', '{Delay}'):
             self.assertRegex(self.markup, r'<code[^>]*>(<[^>]+>)*%s' % re.escape(code))
@@ -121,6 +171,9 @@ class OdtToHtmlTest(unittest.TestCase):
     def test_adjacent_code_is_one_chip(self):
         self.assertNotRegex(self.markup, r'</code>(</span>|<span class="[^"]*">)*<code')
 
+    def test_linked_image_keeps_its_link(self):
+        self.assertEqual(merge_code('<a href="u"><img src="i"></a>'), '<a href="u"><img src="i"></a>')
+
     def test_tables_count_only_their_own_columns(self):
         for group in re.findall(r'<colgroup>(.*?)</colgroup>', self.markup):
             self.assertLessEqual(group.count('<col '), 4)  # nested ones would give 14
@@ -128,6 +181,70 @@ class OdtToHtmlTest(unittest.TestCase):
     def test_anchor_explains_itself_and_notes_keep_indent(self):
         self.assertIn('class="anchor" tabindex="0" data-tip="Anchor:', self.markup)
         self.assertRegex(self.markup, r'<details class="note" style="margin-left:[\d.]+cm">')
+
+    def test_starred_script_names_explain_the_star(self):
+        starred = re.findall(r'<h\d[^>]*>(?:(?!</h\d>).)*class="star"', self.markup, re.S)
+        self.assertEqual(len(starred), 7)
+        self.assertEqual(self.markup.count('class="star" href="#__RefHeading___D81_dbt_copies"'), 7)
+        self.assertIn('id="__RefHeading___D81_dbt_copies"', self.markup)
+        self.assertEqual(self.markup.count('<span class="star-tip"'), 7)
+
+    def test_parameters_are_a_name_line_and_an_indented_description(self):
+        for name in ('DDirectorPanSpeed', 'DRelayTrapTOn', 'DTrigQVarName'):
+            self.assertRegex(self.markup, r'<p class="[^"]*s-Parameter_20_Term[^"]*"[^>]*>(?:<[^>]+>)*' + name)
+        self.assertRegex(self.markup, r'\.s-Parameter_20_Description \{[^}]*margin-left: 2cm')
+        self.assertNotIn('##NewDark', self.markup)
+        self.assertRegex(self.markup, r'<h4 [^>]*>(?:<[^>]+>)*Script Installation')
+
+    def test_dbasetrap_has_sub_sections(self):
+        subs = re.findall(r'<h([34]) id="__RefHeading___D81_dbt_(\w+)"', self.markup)
+        self.assertEqual(sum(level == '3' for level, _ in subs), 6)
+        self.assertLess([key for _, key in subs].index('exclusive'), [key for _, key in subs].index('debug'))
+        self.assertIn('<a class="l4" href="#__RefHeading___D81_dbt_count">Count</a>', self.markup)
+
+    def test_parameters_have_named_permalinks(self):
+        ids = re.findall(r'<(?:p class="[^"]*"|tr) id="([^"]+)"', self.markup)
+        for ident in ('drelaytrap-ton', 'drelaytrap-target', 'drelaytrap-postmessage', 'dtrigger-ton',
+                      'dtrigger-target', 'dtrigger-tdelay', 'dtrigger-tcondition', 'ddrunkplayertrap-mode'):
+            self.assertIn(ident, ids)
+            self.assertIn('class="param-link" href="#%s"' % ident, self.markup)
+        self.assertEqual([i for i in ids if re.search(r'-\d+$', i)], [])
+        self.assertIn('href="#__RefHeading___D81_dbt_count" title="Permalink"', self.markup)
+
+    def test_trigger_scripts_name_their_parent(self):
+        text = [re.sub(r'<[^>]+>', '', h) for h in re.findall(r'<h2[^>]*>(.*?)</h2>', self.markup, re.S)]
+        for name in ('DHitScanTrap', 'DObjectPanTo', 'DRenameItem'):
+            heading = next(t for t in text if t.startswith(name))
+            self.assertIn('(a DTrigger)', heading)
+        self.assertIn('id="dhitscantrap-tonresult"', self.markup)
+
+    def test_parameters_in_code_are_blue(self):
+        plain = [re.sub('<[^>]+>', '', c) for c in re.findall(r'<code>(.*?)</code>', self.markup, re.S)]
+        self.assertEqual([c for c in plain if re.match(r'\{[A-Z]\w+\}|\[ScriptName\]\w', c)], [])
+        self.assertRegex(self.markup, r'code\.blue \{[^}]*color: #0000ff')
+
+    def test_typed_bullets_are_real_lists(self):
+        body = self.markup.split('</style>')[-1]
+        self.assertNotIn('\u2022', body)
+        self.assertNotIn('important important', body)
+        self.assertIn('id="drenameitem-newname"', body)
+        self.assertIn('id="dhitscantrap-triggers"', body)
+
+    def test_text_box_does_not_inherit_the_style_around_it(self):
+        out = merge_code('<span class="o"><div class="box"><p>x</p></div>y</span>')
+        self.assertEqual(out, '<div class="box"><p>x</p></div><span class="o">y</span>')
+        self.assertNotIn('<pre>', self.markup)
+
+    def test_tabs_only_indent_code(self):
+        body = self.markup.split('</style>')[-1]
+        prose = re.sub(r'<(pre|nav)\b.*?</\1>', '', body, flags=re.S)
+        self.assertNotIn('\t', prose)
+        self.assertIn('DDrunkPlayerTrap', body)
+        self.assertNotRegex(body, r'\bintern\b\)')
+
+    def test_install_table_links_its_sections(self):
+        for mark in ('D81_config', 'D81_fileblob', 'Toc21233_2554033218'):
+            self.assertIn('<a href="#__RefHeading___%s">' % mark, self.markup)
 
     def test_comments_and_notes_fold(self):
         self.assertIn('<details class="comment"><summary>', self.markup)

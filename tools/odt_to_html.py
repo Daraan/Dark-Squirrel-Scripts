@@ -64,7 +64,7 @@ TOKEN = re.compile(r'\w*(?:\[[^\[\]\n]{1,40}\]|\{[^{}\n]{1,40}\})(?:\w+|\[[^\[\]
 CODEISH = re.compile(r'[\[\]{}=_<>+&@$%^#/"\\]|\(\)|[a-z][A-Z]')
 # Headings naming a script; a plural or alias the text uses for the same section.
 NAME = re.compile(r'\b(?:(?!DScript\b)D[A-Z0-9]\w+|dfile|dblob|dCSV|LootSounds)\b')
-ALIASES = {'DHandler': 'DScriptHandler', 'DDrunkPlayerTrap': 'DDrunkPlayer'}
+ALIASES = {'DHandler': 'DScriptHandler', 'DDrunkPlayer': 'DDrunkPlayerTrap'}
 
 ANCHOR = '\u2693'
 ANCHOR_TIP = ('Anchor: this operator can use another object as its reference instead of the '
@@ -77,12 +77,17 @@ INLINE_TAG = re.compile(r'(<span id="[^"]*"></span>)|(<(?:span|a)\b[^>]*>)|(</(?
 def merge_code(markup: str) -> str:
     """One code chip per run: move <code> outside the styled spans it was split by."""
     out, stack, code, chip = [], [], '', ''
+    gap, gap_text = [], ''  # spaces after a chip, until we know whether it goes on
+    boxes = []  # [outer spans, open divs] per text box we are inside
 
     def close():
-        nonlocal chip
+        nonlocal chip, gap_text
         if chip:
             out.append('</code>')
             chip = ''
+        out.extend(gap)
+        gap.clear()
+        gap_text = ''
 
     for match in INLINE_TAG.finditer(markup):
         mark, opening, closing, start, end, other, text = match.groups()
@@ -96,18 +101,133 @@ def merge_code(markup: str) -> str:
             code = ''
         elif other:
             close()
-            out.append(other)
+            # an image inside a link keeps it; the text pieces get theirs below
+            links = [t for t in stack if t.startswith('<a')] if other.startswith('<img') else []
+            out.append(''.join(links) + other + '</a>' * len(links))
+            # a text box does not inherit the style of the run it is anchored in
+            if other == '<div class="box">':
+                boxes.append([stack[:], 0])
+                stack.clear()
+            elif boxes and other.startswith('<div'):
+                boxes[-1][1] += 1
+            elif boxes and other == '</div>':
+                if boxes[-1][1]:
+                    boxes[-1][1] -= 1
+                else:
+                    stack[:] = boxes.pop()[0]
         else:
             piece = mark or text
+            ends = ''.join('</a>' if t.startswith('<a') else '</span>' for t in reversed(stack))
+            wrapped = ''.join(stack) + piece + ends
+            # one expression typed as several runs: only blanks lie between them
+            if chip and not code and (mark and gap or text and not text.strip(' \t')):
+                gap.append(wrapped)
+                gap_text += text or ''
+                continue
+            if gap and code == chip and ('\t' not in gap_text or piece.startswith('=')):
+                out.extend(gap)
+                gap.clear()
+                gap_text = ''
+            elif gap:
+                close()
             if code and not chip:
                 chip = code
                 out.append(chip)
             elif not code and not mark:
                 close()
-            ends = ''.join('</a>' if t.startswith('<a') else '</span>' for t in reversed(stack))
-            out.append(''.join(stack) + piece + ends)
+            out.append(wrapped)
     close()
     return ''.join(out)
+
+
+CODE_LINES = re.compile(r'(?:<p class="[^"]*\bs-Preformatted_20_Text\b[^"]*">(?:(?!</p>).)*</p>(?:\s|<span class="[^"]*">\s*</span>)*)+', re.S)
+
+
+def code_blocks(markup: str) -> str:
+    """Neighbouring "Preformatted Text" paragraphs become one code block."""
+    def block(match):
+        # a paragraph without text is a blank line of the block
+        lines = re.findall(r'<p [^>]*>((?:(?!</p>).)*)</p>', match[0], re.S)
+        # the automatic style of the first line carries the indent under a parameter
+        indent = ''.join(' ' + c for c in re.findall(r'\bs-P\d+\b', match[0].split('>', 1)[0]))
+        text = '\n'.join(lines).replace('<br>', '\n')
+        # the block is code already; only the blue of parameters has to survive
+        text = re.sub(r'<code( class="blue")?>', r'<span\1>', text).replace('</code>', '</span>')
+        return '<pre class="code%s">%s</pre>\n' % (indent, text)
+
+    return CODE_LINES.sub(block, markup)
+
+
+# Headings added inside a script's section (DBaseTrap): parameter lines and groups,
+# listed under a short name and never auto-linked.
+SUB = '__RefHeading___D81_dbt_'
+# links to the Copies entry under DBaseTrap
+STAR = '<a class="star" href="#__RefHeading___D81_dbt_copies" aria-label="No Copies support">'
+PARAMETER = re.compile(
+    r'<h([1-6]) id="([^"]+)"([^>]*)>(.*?)</h\1>'
+    r'|<p class="([^"]*\bs-Parameter_20_Term\b[^"]*)"([^>]*)>(.*?)</p>'
+    r'|<tr([^>]*)>(\s*<td[^>]*>)(.*?)</td>', re.S)
+
+
+def blue_parameters(markup: str) -> str:
+    """{Delay} or [ScriptName]Count is a parameter, so blue, even if typed as plain code."""
+    def colour(match):
+        plain = html.unescape(re.sub('<[^>]+>', '', match[1]))
+        if re.match(r'\{(?:On|Off|ON)?[A-Z]?\w*\}|\[ScriptName\](?:\[On/Off\]|T)?\w', plain) and plain[1] != '}':
+            return '<code class="blue">%s</code>' % match[1]
+        return match[0]
+    return re.sub(r'<code>(.*?)</code>', colour, markup, flags=re.S)
+
+
+def permalinks(markup: str) -> str:
+    """A permalink on every heading and parameter entry. An entry is a term line or the
+    first cell of a parameter table; its id is script-parameter, e.g. drelaytrap-ton."""
+    script, used = None, set()
+
+    def link(ident):
+        # the mark itself is CSS, so titles, search and the ODT text stay clean
+        return '<a class="param-link" href="#%s" title="Permalink" aria-label="Permalink"></a>' % ident
+
+    def entry(inner):
+        text = html.unescape(re.sub(r'<[^>]+>', '', inner)).strip()
+        onoff = '[On/Off]' in text
+        text = re.sub(r'(?i)default:.*|\[(ScriptName|On/Off)\]', '', text, flags=re.S)
+        name = re.search(r'[A-Za-z]\w*', text)[0]
+        if name.startswith(script):
+            name = name[len(script):] or 'value'
+        base = ident = ('%s-%s' % (script, name)).lower()
+        if ident in used and onoff:    # ...Name and ...[On/Off]Name are two parameters
+            base = ident = ('%s-onoff-%s' % (script, name)).lower()
+        number = 1
+        while ident in used:
+            number += 1
+            ident = '%s-%d' % (base, number)
+        used.add(ident)
+        return ident
+
+    def add(match):
+        nonlocal script
+        level, ident, attrs, title, classes, p_attrs, term, tr_attrs, td, cell = match.groups()
+        if level:
+            if level <= '2':
+                found = NAME.search(re.sub(r'<[^>]+>', '', title))
+                script = found[0] if found else None
+            return '<h%s id="%s"%s>%s%s</h%s>' % (level, ident, attrs, title, link(ident), level)
+        if classes is not None:
+            if not script or 'class="blue"' not in term:
+                return match[0]
+            ident = entry(term)
+            return '<p class="%s" id="%s"%s>%s%s</p>' % (classes, ident, p_attrs, term, link(ident))
+        plain_cell = html.unescape(re.sub(r'<[^>]+>', '', cell)).strip()
+        if not (script and 'class="blue"' in cell
+                and re.fullmatch(r'(?s)(\{\w+\}|[A-Za-z]\w*)\s*(Default:.*)?', plain_cell)):
+            return match[0]
+        ident = entry(cell)
+        head, end, tail = cell.rpartition('</p>')
+        cell = head + link(ident) + end + tail if end else cell + link(ident)
+        return '<tr id="%s"%s>%s%s</td>' % (ident, tr_attrs, td, cell)
+
+    return PARAMETER.sub(add, markup)
 
 
 PAGE_CSS = """
@@ -135,7 +255,7 @@ pre { background: #f6f6f6; padding: .5rem; }
 code { font-family: ui-monospace, 'Liberation Mono', Consolas, monospace; font-size: .88em;
   background: rgba(129, 139, 152, .16); border-radius: 6px; padding: .1em .35em;
   box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-code.blue { background: rgba(9, 105, 218, .11); }
+code.blue { background: rgba(9, 105, 218, .11); color: #0000ff; }
 code span { font-size: inherit; font-family: inherit; }
 /* Frames, over whatever the ODT cell style says. */
 table, td table { width: 100% !important; margin: .4em 0; }
@@ -148,11 +268,37 @@ td { border: 1px solid #d0d7de !important; padding: .3em .6em !important; }
   z-index: 2; left: 0; top: 1.6em; width: max-content; max-width: min(24rem, 70vw);
   padding: .5em .7em; border-radius: 6px; background: #1f2328; color: #fff;
   font: normal 14px/1.4 sans-serif; white-space: normal; }
+/* The * after a script name. Empty spans with CSS text, so titles and search stay "*". */
+.star { position: relative; text-decoration: none; }
+.star-tip { display: none; position: absolute; z-index: 2; left: 0; top: 1.6em; width: max-content;
+  padding: .5em .7em; border-radius: 6px; background: #1f2328; color: #fff;
+  font: normal 14px/1.4 sans-serif; }
+.star:hover .star-tip, .star:focus .star-tip { display: block; }
+.star-tip::before { content: "No "; }
+.star-tip span::before { content: "Copies"; font-family: monospace; }
+.star-tip::after { content: " support"; }
+h4.term { font: inherit; }
+.param-link { margin-left: .4em; color: #999; text-decoration: none; opacity: 0; }
+.param-link::after { content: "\\00b6"; }
+.param-link:hover { color: #0969da; }
+*:hover > .param-link, tr:hover .param-link, :target .param-link, .param-link:focus { opacity: 1; }
+@media (hover: none) { .param-link { opacity: .6; } }
 a.ref { color: inherit; text-decoration: none; background: rgba(40, 110, 230, .09); }
 a.ref code { background: none; }
 a.ref:hover, a.ref:focus { background: #dbe8ff; }
 details.comment { display: inline-block; vertical-align: top; max-width: 100%; margin: .1em 0;
   padding: 0 .4em; background: #f3f3f3; border-radius: 3px; }
+.frame { border: 1px solid #000; margin: .5em 0; }
+.frame > p, .frame > div { border: 0 !important; margin-top: 0; margin-bottom: 0; }
+pre.code { white-space: pre-wrap; background: rgba(130, 140, 150, .12); padding: .5em .7em;
+  margin-top: .5em; margin-bottom: .5em; margin-right: 0; }
+pre.code, pre.code span { font-family: 'Liberation Mono', monospace; font-size: 11pt; }
+pre.code .blue { color: #0000ff; }
+pre, pre.code { tab-size: 4; }
+pre.code { font-weight: normal; }   /* a snippet may sit inside a heading */
+/* lists and code blocks under a parameter description keep its indent */
+.s-Parameter_20_Description + ul, .s-Parameter_20_Description + pre.code { margin-left: 2cm; }
+li > p.s-Parameter_20_Description { margin-left: 0; }
 details.note { margin: .5em 0; border: 1px solid #ff8c00; border-radius: 3px; padding: .25em .5em; }
 details.note > p, details.note > div.p { border: 0; margin-left: 0; }
 summary { cursor: pointer; font-family: sans-serif; font-size: .8em; color: #555; }
@@ -189,6 +335,7 @@ class Styles:
                 if len(el) and el[0].tag == q('text:list-level-style-number'):
                     self.ordered_lists.add(el.get(q('style:name')))
         self.used = {}
+        self.kept = set()  # styles whose underline moves to their children
 
     @staticmethod
     def cls(name: str) -> str:
@@ -204,9 +351,19 @@ class Styles:
             self.used[item] = max(depth, self.used.get(item, 0))
         return ' '.join(self.cls(n) for n in chain)
 
-    def declarations(self, style) -> dict:
+    def lines(self, name) -> tuple:
+        """(underline, strike-through) in effect for a style, parents included."""
+        found = [None, None]
+        for item in self.chain(name):
+            for props in self.styles[item]:
+                for i, key in enumerate(('underline', 'line-through')):
+                    found[i] = props.get(q('style:text-%s-style' % key), found[i])
+        return tuple(found)
+
+    def declarations(self, style, inherited=(None, None)) -> dict:
         css = {}
         decoration = []
+        switches = False  # does this style set underline or strike-through at all
         for props in style:
             for name in FO:
                 value = props.get(q('fo:' + name))
@@ -229,19 +386,20 @@ class Styles:
                 css['background-position'] = 'left bottom'
                 css['background-size'] = '12px 1px'
                 css['padding-bottom'] = '1px'
-                css['text-decoration-line'] = 'none'
             elif underline not in (None, 'none'):
                 # Solid, dotted and dashed underlines mean different things in the manual.
-                decoration.append('underline')
                 css['text-decoration-style'] = UNDERLINE.get(underline, 'solid')
                 if props.get(q('style:text-underline-width')) == 'bold':
                     css['text-decoration-thickness'] = '2px'
-            if strike not in (None, 'none'):
-                decoration.append('line-through')
             if underline == 'none':
                 css['background-image'] = 'none'
-            if underline == 'none' or strike == 'none':
-                css.setdefault('text-decoration-line', 'none')
+            if underline or strike:
+                # One CSS property holds both lines, so keep what the parent style has.
+                switches = True
+                under, struck = underline or inherited[0], strike or inherited[1]
+                decoration = ['underline'] if under not in (None, 'none', 'dot-dash', 'long-dash') else []
+                if struck not in (None, 'none'):
+                    decoration.append('line-through')
             position = props.get(q('style:text-position'), '')
             if position.startswith(('super', 'sub')):
                 css['vertical-align'] = position.split()[0]
@@ -254,9 +412,9 @@ class Styles:
         if css.get('color') == HIDDEN:
             css.pop('color')
             css.pop('background-color', None)
-        if decoration:
+        if switches:
             # Longhand only: the shorthand would reset the style to solid.
-            css['text-decoration-line'] = ' '.join(decoration)
+            css['text-decoration-line'] = ' '.join(decoration) or 'none'
         return css
 
     def chain(self, name):
@@ -292,7 +450,15 @@ class Styles:
                 rules.append((selector, self.declarations(self.defaults[family])))
         # Shallow before deep, so a child overrides its parent.
         for name in sorted(self.used, key=lambda n: self.used[n]):
-            rules.append(('.' + self.cls(name), self.declarations(self.styles[name])))
+            parent = self.styles[name].get(q('style:parent-style-name'))
+            rules.append(('.' + self.cls(name),
+                          self.declarations(self.styles[name], self.lines(parent))))
+        for name in sorted(self.kept):
+            look = self.declarations(self.styles[name], self.lines(name))
+            rules.append(('.keep-' + self.cls(name), {
+                k: v for k, v in look.items()
+                if k.startswith(('text-decoration', 'background-'))}))
+        rules.append(('.no-underline', {'background-image': 'none', 'text-decoration-line': 'none'}))
         return ''.join('%s { %s }\n' % (sel, ' '.join('%s: %s;' % kv for kv in decl.items()))
                        for sel, decl in rules)
 
@@ -323,6 +489,7 @@ class Converter:
             el.get(q('form:id')): el.get(q('form:current-value'), '')
             for el in content.iter(q('form:textarea'))
         }
+        self.marks = self.underline_marks()
         self.images = []
         self.headings = []  # (level, id, text)
         self.anchors = {}   # heading element -> id
@@ -335,12 +502,16 @@ class Converter:
             # Some headings carry an explanation after a line break: list the title only.
             text = plain(el).strip().split('\n')[0].strip()
             # Sentences styled as headings are prose, not contents entries.
+            if anchor.startswith(SUB):
+                text = re.sub(r'\[[^\]]*\]|default:.*|\*| [-\u2013] .*', '', text).strip()
             if text and not text.endswith('.'):
                 self.headings.append((int(el.get(q('text:outline-level'), '1')), anchor, text))
 
         self.refs = {}
         phrases = []
         for level, anchor, text in self.headings:
+            if anchor.startswith(SUB):
+                continue
             if level == 1 and NAME.search(text) is None and 'Documentation' in text:
                 continue
             title = text.split('(')[0]
@@ -442,8 +613,34 @@ class Converter:
                 out += self.link(part)
         return out
 
+    def underline_marks(self) -> dict:
+        """Classes for text that switches off an underline around it.
+
+        CSS cannot do that from inside, so the outer element drops the line and
+        its other children draw it instead.
+        """
+        marks = {}
+        for el in self.body.iter():
+            if el.tag not in (q('text:p'), q('text:span')):
+                continue
+            outer = el.get(q('text:style-name'))
+            if self.styles.lines(outer)[0] in (None, 'none'):
+                continue
+            inner = [(kid, self.styles.lines(kid.get(q('text:style-name')))[0]) for kid in el]
+            if all(under != 'none' for _, under in inner):
+                continue
+            # shortcut: text directly in the outer element loses its line too; the
+            # manual has none, wrap it in a span if it ever does.
+            marks.setdefault(el, []).append('no-underline')
+            for kid, under in inner:
+                if under is None and kid.tag == q('text:span'):
+                    marks.setdefault(kid, []).append('keep-' + self.styles.cls(outer))
+                    self.styles.kept.add(outer)
+        return marks
+
     def attr(self, el, key='text:style-name', extra='') -> str:
-        classes = ' '.join(filter(None, (extra, self.styles.classes(el.get(q(key))))))
+        classes = ' '.join(filter(None, (extra, self.styles.classes(el.get(q(key))),
+                                         *self.marks.get(el, ()))))
         return ' class="%s"' % classes if classes else ''
 
     def children(self, el) -> str:
@@ -455,8 +652,8 @@ class Converter:
         return out
 
     def blocks(self, body) -> str:
-        """Top level: consecutive orange-bordered paragraphs fold into one note."""
-        out, note = '', []
+        """Top level: consecutive bordered paragraphs share one box, orange ones a note."""
+        out, note, frame = '', [], []
 
         def flush():
             nonlocal out
@@ -469,15 +666,30 @@ class Converter:
                            ''.join(markup for _, markup in note)))
                 note.clear()
 
+        def close():
+            nonlocal out
+            if len(frame) > 1:  # ODF draws one frame around the run, CSS one per paragraph
+                out += '<div class="frame">\n%s</div>\n' % ''.join(frame)
+            else:
+                out += ''.join(frame)
+            frame.clear()
+
         for child in body:
             markup = self.node(child)
             style = child.get(q('text:style-name'))
-            if child.tag == q('text:p') and NOTE in self.styles.look(style).get('border', ''):
+            border = self.styles.look(style).get('border', 'none') if child.tag == q('text:p') else 'none'
+            if NOTE in border:
+                close()
                 note.append((child, markup))
-            else:
-                flush()
+                continue
+            flush()
+            if border == 'none':
+                close()
                 out += markup
+            else:
+                frame.append(markup)
         flush()
+        close()
         return out
 
     def is_hidden(self, el) -> bool:
@@ -543,12 +755,21 @@ class Converter:
             level = min(int(el.get(q('text:outline-level'), '1')), 6)
             # The heading carries the id, so its own bookmark must not repeat it.
             anchor = self.anchors[el]
+            if anchor.startswith(SUB):
+                # a parameter line that is also a heading: formatted like a paragraph
+                self.find_tokens(el)
+                inner = self.children(el).replace('<span id="%s"></span>' % anchor, '')
+                return '<h%d id="%s"%s>%s</h%d>\n' % (
+                    level, anchor, self.attr(el, extra='term' if level == 4 else ''), inner, level)
             self.section = anchor
             self.heading = True
             inner = self.children(el)
             self.heading = False
-            inner = inner.replace('<span id="%s"></span>' % anchor, '')
-            return '<h%d id="%s"%s>%s</h%d>\n' % (level, anchor, self.attr(el), inner, level)
+            ident = html.escape(anchor)
+            inner = inner.replace('<span id="%s"></span>' % ident, '')
+            # A * after a script name means it has no Copies support (see DBaseTrap).
+            inner = re.sub(r'\*(?![^<>]*>)', STAR + '*</a>', inner)
+            return '<h%d id="%s"%s>%s</h%d>\n' % (level, ident, self.attr(el), inner, level)
         if tag == q('text:span'):
             return '<span%s>%s</span>' % (self.attr(el), self.children(el))
         if tag == q('text:a'):
@@ -575,7 +796,7 @@ class Converter:
         if tag == q('draw:frame'):
             return self.frame(el)
         if tag == q('draw:control'):
-            return '<pre>%s</pre>' % html.escape(
+            return '<pre class="code">%s</pre>' % html.escape(
                 self.controls[el.get(q('draw:control'))], quote=False)
         return self.children(el)
 
@@ -627,6 +848,8 @@ class Converter:
             self.raw -= 1
             return '<div class="box">%s</div>' % inner
         image = el.find('draw:image', NS)
+        if image is None:
+            raise ValueError('frame %r is neither a text box nor an image' % el.get(q('draw:name')))
         source = image.get(q('xlink:href'))
         if '://' not in source:
             self.images.append(source)
@@ -637,16 +860,21 @@ class Converter:
             html.escape(source), html.escape(el.get(q('draw:name'), '')), style)
 
     def page(self) -> str:
-        main = merge_code(self.children(self.body)).replace(ANCHOR, (
+        main = code_blocks(merge_code(self.children(self.body))).replace(ANCHOR, (
             '<span class="anchor" tabindex="0" data-tip="%s">%s</span>'
             % (html.escape(ANCHOR_TIP), ANCHOR)))
-        nav = ''.join('<a class="l%d" href="#%s">%s</a>\n' % (level, anchor, html.escape(text))
+        # added after merge_code, which drops tags without text
+        main = main.replace(STAR + '*</a>', STAR + '*<span class="star-tip" aria-hidden="true">'
+                            '<span></span></span></a>')
+        main = permalinks(blue_parameters(main))
+        nav = ''.join('<a class="l%d" href="#%s">%s</a>\n' % (level, html.escape(anchor), html.escape(text))
                       for level, anchor, text in self.headings)
         return ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
                 '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
                 '<title>DScript Documentation</title>\n<style>%s%s</style>\n</head>\n<body>\n'
                 '<nav aria-label="Contents">\n<a href="%s">Download as ODT</a><hr>\n%s</nav>\n<main>\n%s</main>\n</body>\n</html>\n'
-                % (PAGE_CSS, self.styles.css(), SRC.name, nav, main))
+                % (PAGE_CSS, self.styles.css(),
+                   html.escape(os.path.basename(self.package.filename)), nav, main))
 
 
 def convert(source: Path, out: Path) -> None:
