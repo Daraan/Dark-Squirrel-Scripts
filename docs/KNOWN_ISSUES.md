@@ -132,6 +132,7 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | `DDirector` destroyed mid-ride (T-245) | The camera stayed attached, the HUD hidden and the inventory locked. |
 | `DPortal` without offset and without `ScriptParams` link (T-259) | Teleported by a meaningless offset. |
 | `DRayTo`/`DRayFrom` given as an object name (T-265) | Every TurnOn added one more effect. |
+| `DRay` with `Scaling=0` (default) (T-266) | With several targets, or on a repeated TurnOn, the effect sat in the wrong place. |
 
 ## System Shock 2
 

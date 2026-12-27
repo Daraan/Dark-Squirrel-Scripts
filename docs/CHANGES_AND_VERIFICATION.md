@@ -1290,6 +1290,7 @@ The directors below are the T-247 setup of §10.6 without `DDirectorCycleMode`.
 | T-245 | A running T-247 director; a second trap that destroys it (`DestroyTrap`) | Destroy the camera object mid-ride; then, on a new ride, quicksave mid-ride and quickload | The player view, HUD and inventory return on destroy. After the quickload the ride goes on with the HUD still hidden (the restore also runs when the old mission state is shut down) | The camera and the hidden HUD stayed | `test_director_ride.nut` |
 | T-259 | `DPortal` with no `DPortalXYZ`/`DTp*` and no `ScriptParams` link | Walk in | Nobody moves; `monolog.txt` shows `ERROR: no destination` | The walker is thrown far off | `test_sfx_defects.nut` |
 | T-265 | `DRay`: `DRayTo=<name of an object>;DRayOff=TurnOff` | TurnOn three times, TurnOff | One effect object, removed by TurnOff | Three effects | `test_sfx_defects.nut` |
+| T-266 | `DRay`: `DRayTo=+<objA>+<objB>`, two targets in different directions | TurnOn twice | Each effect spans its own ray, also after the second TurnOn | The second effect started off the ray; the second TurnOn moved both to `From` | `test_sfx_defects.nut` |
 
 ---
 
