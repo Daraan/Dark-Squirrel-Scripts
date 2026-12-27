@@ -2,10 +2,9 @@ class DEditorScripts extends DBaseTrap
 {
 // This is to track these scripts down before shipment.
 	constructor(){
-		if (::Engine.ConfigIsDefined("deditor")  )
-			DPrint("Editor Script here.")
-
-		base.constructor()
+		base.constructor()									// sets _script, which DPrint needs (T-271)
+		if (::Engine.ConfigIsDefined("deditor"))
+			DPrint("Editor Script here.", kDoPrint)
 	}
 }
 
