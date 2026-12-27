@@ -2,10 +2,9 @@ class DEditorScripts extends DBaseTrap
 {
 // This is to track these scripts down before shipment.
 	constructor(){
-		if (::Engine.ConfigIsDefined("deditor")  )
-			DPrint("Editor Script here.")
-
-		base.constructor()
+		base.constructor()									// sets _script, which DPrint needs (T-271)
+		if (::Engine.ConfigIsDefined("deditor"))
+			DPrint("Editor Script here.", kDoPrint)
 	}
 }
 
@@ -67,11 +66,27 @@ static isObject = [
 ]
 
 //Register Object to all Phys Messages
-	function OnBeginScript()
+	// A specific handler suppresses OnMessage, so each one routes to it for the print (T-261).
+	function OnBeginScript(){
 		::Physics.SubscribeMsg(self, kDSpyPhysRegister)
+		base.OnBeginScript()								// ends in OnMessage
+	}
 
-	function OnEndScript()
+	function OnEndScript(){
 		::Physics.UnsubscribeMsg(self,kDSpyPhysRegister)	// I'm not sure why they always clean them up, but I keep it that way.
+		OnMessage()
+		base.OnEndScript()
+	}
+
+	function OnTimer(){
+		OnMessage()
+		base.OnTimer()
+	}
+
+	function OnDPingBack(){
+		OnMessage()
+		return base.OnDPingBack()
+	}
 
 	function InterpretConstants(dataname, datavalue){
 	/* Gives the raw values a sense like Object name or kDoorOpening */
@@ -206,7 +221,8 @@ static isObject = [
 }
 
 # /-- Optional Ingame scripts --\
-if (::IsEditor() || (eDAutoTxtRepl.kUseInGame == 1 && !::Quest.Exists("DAutoTxtReplDone"))){
+if (::IsEditor() || eDAutoTxtRepl.kUseInGame == 2							// 2: in game too, after every load (T-270)
+	|| (eDAutoTxtRepl.kUseInGame == 1 && !::Quest.Exists("DAutoTxtReplDone"))){
 	// If Ingame and const == 1, don't compile next time.
 	if (!::IsEditor() && eDAutoTxtRepl.kUseInGame == 1)
 		Quest.Set("DAutoTxtReplDone", 1, eQuestDataType.kQuestDataMission)
@@ -243,11 +259,17 @@ delegator 	= {
 						return _DataTable[key]
 					throw null
 				}
-				_del = function(key){							// delete TexTable["Category:value"] will delete a single entry.
-					local cat_val = ::slice(key.tolower(),":")
+				_delslot = function(key){						// delete TexTable["Category:value"] will delete a single entry.
+					local cat_val = ::split(key, ":")
 					if (cat_val.len() > 1){
 						local ar = _DataTable[cat_val[0]]
-						ar.remove(ar.find(cat_val[1]))
+						local value = cat_val[1].tolower()		// model names are lowercased by the parser, textures are not
+						foreach (i, entry in ar){
+							if (typeof entry == "string" && entry.tolower() == value){
+								ar.remove(i)
+								break
+							}
+						}
 					}
 					else
 						delete _DataTable[key]
@@ -493,45 +515,48 @@ delegator 	= {
 		// 0 will only work when TurnedOn (standard Trap behavior) Default: TurnOn and script_test ObjID
 		// 1 (Default) Not automatically in game.exe
 		// 2 Every time. PRO: Works on in game.exe created objects CONTRA: Also executes after save game loads. Consider DAutoTxtReplCount=1 (TODO:) No Overwrite option.
-		if (Mode && !(IsEditor() + Mode == 1)){
-			if (!delegator.ParseDone){
-				ModTable.setdelegate(delegator)
-				TexTable.setdelegate(delegator)
-				foreach (entry, file in getconsttable().eDAutoTxtRepl){		// CSV data
-					if (entry != "kSeparator" && entry != "kUseInGame"){
-						ImportCSVData(file, (entry[kGetFirstChar] == '_'))				// Overwrite already present data.
-					}
-				}
-				// Parse Tables, remove sugar code.
-				foreach (k,v in ModTable._DataTable)
-					DParseTexArray("ModTable",v)
-				foreach (k,v in TexTable._DataTable){
-					if (typeof(v) == "array")
-						DParseTexArray("TexTable",v)
-					else { //another table TexTable={	k= v={	k2=v2[index i=entry]	} }
-						foreach (v2 in v)
-						{
-							if (typeof(v2) != "array")	//KeepIndex. THIS IS THE PARSER
-								continue
-							DParseTexArray("TexTable",v2)
-						}
-					}
-				}		
-				#DEBUG POINT Print result for control
-				if (DPrint() && IsEditor()){
-					#DEBUG POINT
-					DumpTable(ModTable._DataTable)
-					DumpTable(TexTable._DataTable)
-				}
-				delegator.ParseDone = true
-			}
+		if (Mode && !(IsEditor() + Mode == 1))
 			DoOn(DN)
+	}
+
+#	|-- Parse the tables, once. On the first DoOn, so Mode=0 has parsed tables too (T-270) --|
+	function ParseTables(){
+		ModTable.setdelegate(delegator)
+		TexTable.setdelegate(delegator)
+		foreach (entry, file in getconsttable().eDAutoTxtRepl){		// CSV data
+			if (entry != "kSeparator" && entry != "kUseInGame"){
+				ImportCSVData(file, (entry[kGetFirstChar] == '_'))				// Overwrite already present data.
+			}
 		}
+		// Parse Tables, remove sugar code.
+		foreach (k,v in ModTable._DataTable)
+			DParseTexArray("ModTable",v)
+		foreach (k,v in TexTable._DataTable){
+			if (typeof(v) == "array")
+				DParseTexArray("TexTable",v)
+			else { //another table TexTable={	k= v={	k2=v2[index i=entry]	} }
+				foreach (v2 in v)
+				{
+					if (typeof(v2) != "array")	//KeepIndex. THIS IS THE PARSER
+						continue
+					DParseTexArray("TexTable",v2)
+				}
+			}
+		}		
+		#DEBUG POINT Print result for control
+		if (DPrint() && IsEditor()){
+			#DEBUG POINT
+			DumpTable(ModTable._DataTable)
+			DumpTable(TexTable._DataTable)
+		}
+		delegator.ParseDone = true
 	}
 
 ############################################
 	function DoOn(DN)											// TexTable = {k=v[index i=entry] }
 	{
+		if (!delegator.ParseDone)
+			ParseTables()
 		# Selection
 		local type = DGetParam("DAutoTxtReplType",false,DN)		// T-255: without local this overwrote the root type()
 		if (!type)

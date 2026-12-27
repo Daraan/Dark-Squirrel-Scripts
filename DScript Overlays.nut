@@ -58,6 +58,8 @@ if (kUseIngameLog) {
 			Rescanning 770 bytes and rebuilding the string per frame was the single hottest
 			loop in the framework; file.len() on an open read stream does see the file grow,
 			so length is a sufficient invalidation key. */
+			if (!Logfile.myblob)						// T-264: the file did not open, dfile holds no stream.
+				return
 			local curlen = Logfile.len()
 			if (curlen != LastLen){
 				LastLen    = curlen
@@ -96,12 +98,12 @@ if (kUseIngameLog) {
 // Add Black background if wanted.
 if (kGameLogAlpha){
 	cDIngameLogOverlay.DrawTOverlay <- function(){
-	if (::gGameOverlay.BeginTOverlayUpdate(blackbg)){
+	if (Logfile.myblob && ::gGameOverlay.BeginTOverlayUpdate(blackbg)){
 		//::gGameOverlay.UpdateTOverlaySize(blackbg, SizeX.tointeger(), SizeY.tointeger())
 		::gGameOverlay.FillTOverlay(0);
 		::gGameOverlay.EndTOverlayUpdate()
 	}
-	::gGameOverlay.DrawTOverlayItem(blackbg)	
+	if (Logfile.myblob) ::gGameOverlay.DrawTOverlayItem(blackbg)
 	}
 }	
 	

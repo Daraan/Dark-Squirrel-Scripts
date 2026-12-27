@@ -681,8 +681,17 @@ DObjectPanToTOn=TurnOff;DObjectPanToOnTarget=<B>
 ```
 
 TurnOn the Marker and wait until it faces the player. **Pass:** B turns on. **Old:** B got TurnOff.
-Do not add `DObjectPanToTDelay`: a delayed `SingleOff` still sends `TOn` (T-273).
+Leave `DObjectPanToTDelay` out here; the delayed case is 5.6.
 dstest: `test_trigger_singleoff.nut`.
+
+### 5.6 A delayed `TSingleOff` keeps its name (T-273, `edc51b4`)
+
+*Was:* the delay timer and the per-frame key stored only On/Off, so a delayed `SingleOff` sent `TOn`.
+
+The rig of 5.5 plus `DObjectPanToTDelay=2`: B turns on about 2 s after the Marker faces the player.
+Save during the delay, load: B still turns on. **Old:** B got TurnOff. Repeat with
+`DObjectPanToTDelay=10F` (a per-frame repeat, B is switched on every 10th frame).
+dstest: `test_trigger_singleoff_delay.nut`.
 
 ---
 
@@ -1087,6 +1096,12 @@ sword; repeat with an arrow. **Pass:** `AI_Team` returns to the old value both t
 another AI leaves it at 0. **Engine check:** if the arrow case fails, the culprit is the arrow and it
 has no `~CulpableFor` link to the player. dstest: `test_notsusp_culprit.nut`.
 
+### 9.10 `DCompileTrap` without code (T-263, `dbaaf4a`)
+
+A Marker with `DCompileTrap`, Design Note `DCompileTrapOn=Test` (no `Code`); `script_test` it.
+**Pass:** monolog prints `ERROR: DCompileTrapCode is not set.` **Old:** nothing happened.
+dstest: `test_compiletrap_nocode.nut`.
+
 ## 10. `DScript SFX.nut`
 
 ### 10.1 `DRay`, `DArmAttachment`, `DObjectPanTo`, `DDirector`
@@ -1302,6 +1317,14 @@ Set `kUseIngameLog = true` and a negative Y offset in `DSConfigMyFM.nut`, then t
 constructor path (mission start) and the `OnUIEnterMode` path (mode change).
 
 ---
+
+### 11.3 In-game log without a log file (T-264, `8bf6d69`)
+
+*Was:* `DrawHUD` called `len()` on the missing stream every frame.
+
+With `kUseIngameLog` on, make the log file unreadable or rename it for the run (in the game exe,
+start without a `Thief2.log`). **Pass:** no script error, no log text and no background box.
+dstest: `test_ingamelog_missing.nut`.
 
 ## 12. Cross-cutting design hardening
 
@@ -1646,6 +1669,36 @@ delete it with `DTrapDeleteQVarType=-3`. **Pass:** `Quest.BinExists("<name>")` i
 `DMCPBridge` on a marker, game mode, `Dromed(root).call("ping")`. **Pass:** `status ok` within a
 second, no error from `DMCPBridge.OnBeginScript` in `monolog.txt`. **Old:** "the index '_script'
 does not exist" at `BeginScript`, and `ping` timed out (only `script_test` worked).
+
+### 12.11 Modding tools (T-271, T-274, T-270, T-261)
+
+**`deditor` announce (T-271, `eba6739`).** `set deditor`, place any editor script (`DSpy`,
+`DDumpModels`) and `script_reload`. **Pass:** monolog prints `Editor Script here.` once per object.
+**Old:** nothing. dstest: `test_editor_announce.nut`.
+
+**Deleting one table entry (T-274, `22770ef`).** Place a `DAutoTxtRepl` object and `script_reload`
+(this reads the tables), then run the MCP bridge `eval`
+`delete ::gDTexTable["Pictures:Paint1"]`. **Pass:** no error, and
+`eval` of `::gDTexTable["Pictures"].find("Paint1")` returns null: `Paint1` is gone from `Pictures`.
+**Old:** "the index does not exist". dstest: `test_autotxt_delete.nut`.
+
+**`Mode=0` and `kUseInGame=2` (T-270, `bb194c8`).** `DAutoTxtReplMode=0;DAutoTxtReplType=Pictures`
+on a picture, after `script_reload` with no other `DAutoTxtRepl` object: TurnOn it. **Pass:** the
+texture changes. **Old:** script error. Then set `kUseInGame=2` in `DSConfigDefAutoTxt.nut`, give
+the object `DAutoTxtReplMode=2` and start the mission in the game exe. **Pass:** the texture is set.
+**Old:** the script class did not exist. dstest: `test_autotxt_ondemand.nut`.
+
+**`DSpy` handlers (T-261, `41cd8c3`).** A Marker with `DSpy`, `DSpyIgnore=0`: enter game mode, send
+it `DPingBack`, let a stim or script start a timer on it, leave game mode. **Pass:** monolog prints
+`BeginScript`, `DPingBack`, `Timer` and `EndScript`. **Old:** none of the four.
+dstest: `test_dspy_handlers.nut`.
+
+### 12.12 The `DPingBack` reply goes to the sender (T-285, `577f9f8`)
+
+Marker A with any DScript (`DRelayTrap`). Marker B with `DRelayTrap` and `DSpy`, ControlDevice link
+B to A, `DRelayTrapTOn=DPingBack;DSpyIgnore=0`. TurnOn B. **Pass:** B's spy prints `DPingingBack`.
+**Old:** nothing arrives (or the sender of A's previous message gets it).
+dstest: `test_pingback_source.nut`.
 
 ## 13. `DScript File&Blob.nut` — `dfile` / `dblob` / `dCSV`
 
