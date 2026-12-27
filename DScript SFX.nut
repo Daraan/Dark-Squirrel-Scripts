@@ -1661,6 +1661,7 @@ class DDirector extends DObjectPanTo
 {
 	Path 		= null
 	DefOff		= null
+	ending		= false		// T-245: set by OnEndScript, the camera must not be re-attached. Not SetData: a quickload resumes the ride.
 	
 	/* T-246: data "Waypoint" is the ride: the waypoint index, set while a ride runs. "Active" belongs to DObjectPanTo
 		(pan timer handle / per-frame key), which overwrites and clears it - the two must not share a slot. */
@@ -1915,6 +1916,7 @@ class DDirector extends DObjectPanTo
 	}
 	
 	function OnBeginScript(){
+		ending = false
 		local DN = userparams()
 		if (IsDataSet("Waypoint")){
 			GetPath()
@@ -1946,6 +1948,8 @@ class DDirector extends DObjectPanTo
 	}
 	
 	function OnCameraDetach(){
+		if (ending)
+			return
 		if (IsDataSet("Waypoint")){
 			if (DGetParam(_script + "AllowCancel") != 2){
 				if (DGetParam(GetClassName() + "Freelook", false))
@@ -2017,8 +2021,10 @@ class DDirector extends DObjectPanTo
 
 	function OnEndScript(){
 	/* T-245: a director destroyed mid-ride gets no DoOff. Also sent when the mission or game mode ends. */
-		if (IsDataSet("Waypoint"))
+		if (IsDataSet("Waypoint")){
+			ending = true								// ForceCameraReturn may send CameraDetach synchronously
 			RestorePlayer()
+		}
 		base.OnEndScript()
 	}
 

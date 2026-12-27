@@ -114,3 +114,18 @@ DTest("T-245: destroying an idle director leaves the player view alone", functio
 	AssertEq(Quest.Get("HIDE_UI_ELEMENTS"), 7)
 	AssertEq(World.TraceCalls("Camera", "ForceCameraReturn").len(), 0)
 })
+
+DTest("T-245: a CameraDetach sent by the restore itself does not re-attach the camera", function () {
+	local r = Rig("")
+	Send(r.dir, "TurnOn")
+	local camera = ::Camera, attached = 0
+	::Camera <- {														// engine may detach synchronously
+		function ForceCameraReturn() { World.Send(0, r.dir, "CameraDetach") }
+		function StaticAttach(o) { attached++ }
+		function DynamicAttach(o) { attached++ }
+	}
+	try Object.Destroy(r.dir)
+	catch (e) { ::Camera <- camera; throw e }
+	::Camera <- camera
+	AssertEq(attached, 0)
+})
