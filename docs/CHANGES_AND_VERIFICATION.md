@@ -1279,6 +1279,14 @@ T-250 also: `DPortal` **without** `DPortalTarget`, walk in. Pass: the walker is 
 shows that `[source]` on `PhysEnter` is the entering object (it relies on the message's `collType`
 and `contactType` being 0).
 
+### 10.7 `DDirector`, `DPortal`, `DRay` (T-245, T-259, T-265, T-266, T-275, T-276)
+
+The directors below are the T-247 setup of §10.6 without `DDirectorCycleMode`.
+
+| Ticket | Object and Design Note | Do | Pass | Old | dstest |
+|---|---|---|---|---|---|
+| T-275 | `TPath` speed -5 on `w1`->`w2`; `OnLeavingWaypoint0Target=<lamp>` | TurnOn; TurnOn again | The camera waits at `w1`; the second TurnOn starts it. With `DDirectorDebug=1`, `monolog.txt` shows one "Stage 1" for each TurnOn and the lamp gets TurnOff once | No wait at `w1`, the lamp gets TurnOff twice | `test_director_pause.nut` |
+
 ---
 
 ## 11. Overlays

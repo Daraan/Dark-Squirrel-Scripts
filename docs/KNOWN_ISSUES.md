@@ -52,7 +52,6 @@ yet, or the review found smaller problems than the ones below.
 | `Copies` above 9 | Now parses, but nothing has confirmed the higher suffixes behave. `DTeleportStatic` is still read under a hard-coded name (T-100). |
 | `DHudCompass` while leaning (T-162) | In the default mode the compass may tilt the wrong way while you lean; `ExactRotation=1` keeps it level instead. Which one is right is unknown until tested in DromEd. |
 | `DObjectPanTo` with a large `Offset` (T-165) | In the default (basic) mode an `Offset` beyond ±180 pans the long way round. Use `ExactRotation=1` or keep offsets within ±180. |
-| `DDirector` pause on the first link or around a jump (T-275) | The ride does not stop there; `LeavingWaypoint<n>` is sent twice at the start and after a jump. |
 | `DDirector` jump (`Speed=0`) onto the last waypoint (T-276) | Without `CycleMode` the ride does not end. |
 | `DTrapDeleteQVar` (T-272) | Deleting a QVar does not fire `DTrigQVar`. |
 | `DTrigger` delayed `SingleOff` (T-273) | `DObjectPanToTSingleOff` with `DObjectPanToTDelay` sends the `TOn` messages instead. |
@@ -129,6 +128,7 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | `>` file operator with `$` (T-184) | `>strings>lvl$.str>key` (difficulty) and `>strings>$qvar$x.str>key` threw; only `a$qvar$b` worked. All three forms work. |
 | Empty fields in `>`, `<x,y,z>` and the `{(x,y,z)` box (T-117, T-104) | `split()` dropped empty fields, so `>strings/>file.txt>Key>>1,0` lost its empty offset field and `<1,,3>` its middle component; the fields after them moved up one place. An empty field now keeps its place: in `>` it skips that field (an empty file or key field is a `wrong format` ERROR; **behaviour change:** `>[me]>>objnames` with a doubled `>` used to read the name and is a `wrong format` ERROR now — write `>[me]>objnames`), in a vector it is 0, in a `{` box it leaves that axis unchecked. `<1,2,>` threw; it is `(1,2,0)` now. The `{` box read the anchor and object positions as `pos[0]`; the engine documents only `.x` `.y` `.z` on a vector (and the test mock throws on `[0]`), so the box form probably never worked. It reads `.x` `.y` `.z` now. **Behaviour change (T-213):** `{>(x,y,z)` (outside the box) dropped an object inside on any one checked axis, so it kept only objects outside on every axis; it now keeps every object outside the box (outside on at least one checked axis). `{<` is unchanged. |
 | `DHudObject` / `DHudCompass` rotation | An earlier rewrite (`37d551d`) made `DHudObject` stop following the view. The original behaviour is the default again. `ExactRotation=1` (also for the `Offset` of `DObjectFaceTarget` / `DObjectPanTo`) combines rotations on several axes correctly. DromEd test: [`HUD_ROTATION.md`](HUD_ROTATION.md). |
+| `DDirector` pause on the first link or around a jump (T-275) | The ride did not stop there; `LeavingWaypoint<n>` was sent twice at the start and after a jump. |
 
 ## System Shock 2
 
