@@ -66,11 +66,27 @@ static isObject = [
 ]
 
 //Register Object to all Phys Messages
-	function OnBeginScript()
+	// A specific handler suppresses OnMessage, so each one routes to it for the print (T-261).
+	function OnBeginScript(){
 		::Physics.SubscribeMsg(self, kDSpyPhysRegister)
+		base.OnBeginScript()								// ends in OnMessage
+	}
 
-	function OnEndScript()
+	function OnEndScript(){
 		::Physics.UnsubscribeMsg(self,kDSpyPhysRegister)	// I'm not sure why they always clean them up, but I keep it that way.
+		OnMessage()
+		base.OnEndScript()
+	}
+
+	function OnTimer(){
+		OnMessage()
+		base.OnTimer()
+	}
+
+	function OnDPingBack(){
+		OnMessage()
+		return base.OnDPingBack()
+	}
 
 	function InterpretConstants(dataname, datavalue){
 	/* Gives the raw values a sense like Object name or kDoorOpening */

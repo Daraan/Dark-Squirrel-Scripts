@@ -1077,7 +1077,7 @@ class _MockService {
 	function MPrint(...) {
 		local s = ""
 		foreach (v in vargv) s += (s == "" ? "" : " ") + v
-		print("[MPrint] " + s + "\n")
+		::print("[MPrint] " + s + "\n")
 	}
 	function Log(...)     { ::World.Trace("Debug", "Log", vargv) }
 	function Command(...) { ::World.Trace("Debug", "Command", vargv) }
