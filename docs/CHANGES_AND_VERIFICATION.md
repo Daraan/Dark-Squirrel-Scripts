@@ -681,8 +681,17 @@ DObjectPanToTOn=TurnOff;DObjectPanToOnTarget=<B>
 ```
 
 TurnOn the Marker and wait until it faces the player. **Pass:** B turns on. **Old:** B got TurnOff.
-Do not add `DObjectPanToTDelay`: a delayed `SingleOff` still sends `TOn` (T-273).
+Leave `DObjectPanToTDelay` out here; the delayed case is 5.6.
 dstest: `test_trigger_singleoff.nut`.
+
+### 5.6 A delayed `TSingleOff` keeps its name (T-273, `edc51b4`)
+
+*Was:* the delay timer and the per-frame key stored only On/Off, so a delayed `SingleOff` sent `TOn`.
+
+The rig of 5.5 plus `DObjectPanToTDelay=2`: B turns on about 2 s after the Marker faces the player.
+Save during the delay, load: B still turns on. **Old:** B got TurnOff. Repeat with
+`DObjectPanToTDelay=10F` (a per-frame repeat, B is switched on every 10th frame).
+dstest: `test_trigger_singleoff_delay.nut`.
 
 ---
 

@@ -55,7 +55,6 @@ yet, or the review found smaller problems than the ones below.
 | `DDirector` pause on the first link or around a jump (T-275) | The ride does not stop there; `LeavingWaypoint<n>` is sent twice at the start and after a jump. |
 | `DDirector` jump (`Speed=0`) onto the last waypoint (T-276) | Without `CycleMode` the ride does not end. |
 | `DTrapDeleteQVar` (T-272) | Deleting a QVar does not fire `DTrigQVar`. |
-| `DTrigger` delayed `SingleOff` (T-273) | `DObjectPanToTSingleOff` with `DObjectPanToTDelay` sends the `TOn` messages instead. |
 | `DAutoTxtRepl` table edits (T-274) | `delete TexTable["Category:value"]` throws. Editor only. |
 
 ## Fixed on this branch — unverified, please test
@@ -67,7 +66,7 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | `@` on a meta property, `LootSounds` total (T-242) | An object reached along two inheritance paths (meta property on the object and on its archetype) was returned twice: double relays, double loot total, `?` picked it twice as often. Now each object once, in first-seen order. |
 | `DStdButton` press (T-248) | `[source]`, `[culprit]` and `ToQVar` saw the sender of the last message (or nothing), not the presser or the colliding object. |
 | `DNotSuspAI` damage (T-254) | The attacker was looked up from the last sender, so player damage could miss and not end the disguise. |
-| `DTrigger` `SingleOff` (T-249) | `DObjectPanTo` sent the `TOn` messages when a viewer arrived and never read `TSingleOff`. With `TDelay` it still does (T-273). |
+| `DTrigger` `SingleOff` (T-249) | `DObjectPanTo` sent the `TOn` messages when a viewer arrived and never read `TSingleOff`. With `TDelay` (seconds or frames) it did so until T-273. |
 | `DAutoTxtRepl` in the editor (T-255) | Placing it overwrote Squirrel's `type()`, which other DScript code calls. |
 | `DHitScanTrap` | Dead in both directions: `DoOff()` had the wrong signature so every TurnOff threw, TurnOn threw unless *both* `TOnResult` and `TOffResult` were set, and a vector `From` never reached the raycast. |
 | Persistent save (`DPersistentSave`, `DPersistentSaveSimple`, `DPersistentSaveTrap`) | Four independent fatal faults in the read/parse/relay chain, each sufficient on its own. Still the least-trustworthy area here — do not build campaign-persistent state on it without testing first. |
