@@ -2059,6 +2059,7 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 	*/
 		local bmsg = message()
 		BlockMessage()												// Only one DScript should react.
+		SourceObj = bmsg._dFROM										// T-285: DBaseFunction does not run for this message.
 		local replies = DGetParam("OnDPingBack", false, userparams(), kReturnArray)	// Custom message? This is 'global' for objects. No + _script.
 		if (replies[0] == null)										// If OnPingBack = [null] it will stop here
 			return Reply(FALSE)
