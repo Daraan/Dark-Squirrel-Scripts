@@ -739,7 +739,7 @@ e.g. two `DHudObject`s on different objects.
 `PerMidFrame_Register` attached to a dead updater — the whole subsystem froze.
 
 ```
-DHudObjectOn=FrobInvEnd;DHudObjectOff=FrobInvEnd
+DHudObjectOn=FrobInvEnd
 ```
 
 **Run:** frob the item on, off, on again. Better: toggle it three times.
@@ -1293,6 +1293,21 @@ closing link by itself (that `TPathNext` moves on to `w1`); dstest moves no terr
 T-250 also: `DPortal` **without** `DPortalTarget`, walk in. Pass: the walker is teleported, which
 shows that `[source]` on `PhysEnter` is the entering object (it relies on the message's `collType`
 and `contactType` being 0).
+
+### 10.7 `DDirector`, `DPortal`, `DRay` (T-245, T-259, T-262, T-265, T-266, T-275, T-276, T-279)
+
+The directors below are the T-247 setup of §10.6 without `DDirectorCycleMode`.
+
+| Ticket | Object and Design Note | Do | Pass | Old | dstest |
+|---|---|---|---|---|---|
+| T-275 | `TPath` speed -5 on `w1`->`w2`; `OnLeavingWaypoint0Target=<lamp>` | TurnOn; TurnOn again | The camera waits at `w1`; the second TurnOn starts it. With `DDirectorDebug=1`, `monolog.txt` shows one "Stage 1" for each TurnOn and the lamp gets TurnOff once | No wait at `w1`, the lamp gets TurnOff twice | `test_director_pause.nut` |
+| T-276 | `TPath` speed 5 on `w1`->`w2`, 0 on `w2`->`w3`; repeat with "Pause (ms)" 1000 on the `w2`->`w3` link | TurnOn; at `w2` TurnOn again | The camera jumps to `w3` and the player view returns, after 1 s in the second run | The camera stays attached at `w3` | `test_director_pause.nut` |
+| T-245 | A running T-247 director; a second trap that destroys it (`DestroyTrap`) | Destroy the camera object mid-ride and look around for a few seconds; then, on a new ride, quicksave mid-ride and quickload | The player view, HUD and inventory return on destroy, and the view **stays** with the player (no jump back to the dying camera). After the quickload the ride goes on with the HUD still hidden (the restore also runs when the old mission state is shut down). Known limitation: if the engine sends `EndScript` and later `BeginScript` on the same data mid-ride (possibly leaving and re-entering game mode, unverified), the player view is restored but `Waypoint` stays set, so the ride carries on unseen. `script_reload` sends neither message (`DOC/squirrel_script/ReadMe.txt`), so the restore does not run there | The camera and the hidden HUD stayed | `test_director_ride.nut` |
+| T-259 | `DPortal` with no `DPortalXYZ`/`DTp*` and no `ScriptParams` link | Walk in | Nobody moves; `monolog.txt` shows `ERROR: no destination` | The walker is thrown far off | `test_sfx_defects.nut` |
+| T-265 | `DRay`: `DRayTo=<name of an object>;DRayOff=TurnOff` | TurnOn three times, TurnOff | One effect object, removed by TurnOff | Three effects | `test_sfx_defects.nut` |
+| T-266 | `DRay`: `DRayTo=+<objA>+<objB>`, two targets in different directions | TurnOn twice | Each effect spans its own ray, also after the second TurnOn | The second effect started off the ray; the second TurnOn moved both to `From` | `test_sfx_defects.nut` |
+| T-279 | `DRay` with two targets at the same distance | TurnOn | Both rays have the full length | The second ray kept the template's size | `test_sfx_defects.nut` |
+| T-262 | `DHudObject`: `DHudObjectOn=FrobInvEnd` (the recipes no longer add `…Off=FrobInvEnd`) | Frob the item twice | First frob shows the object, second removes it | With `…Off` it never stayed | none |
 
 ---
 

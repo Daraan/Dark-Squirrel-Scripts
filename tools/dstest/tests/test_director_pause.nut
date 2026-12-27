@@ -1,4 +1,4 @@
-// T-275, T-276: DDirector pauses and jumps that a TurnOn runs into. Not fixed.
+// T-275, T-276: DDirector pauses and jumps that a TurnOn runs into.
 // The mock moves no terrain: each MovingTerrainWaypoint below is one arrival at the next point.
 
 local function Send(o, msg) {
@@ -33,5 +33,18 @@ DTest("T-276: a jump onto the last waypoint ends the ride", function () {
 	Send(r.dir, "MovingTerrainWaypoint")								// at w2, pauses before the jump to w3
 	Link.Create("TPathNext", r.dir, r.w[2])								// the engine's link to the next point
 	Send(r.dir, "TurnOn")
+	AssertEq(Quest.Get("HIDE_UI_ELEMENTS"), 0)
+})
+
+DTest("T-276: a jump onto a last waypoint with a pause ends after the pause", function () {
+	local r = Rig(5, 0)
+	Send(r.dir, "TurnOn")
+	LinkTools.LinkSetData(Link.GetOne("TPath", r.w[1]), "Pause (ms)", 1000)
+	Send(r.dir, "MovingTerrainWaypoint")
+	Link.Create("TPathNext", r.dir, r.w[2])
+	Send(r.dir, "TurnOn")
+	AssertFalse(Property.Get(r.dir, "MovingTerrain", "active"), "waits at the last point")
+	AssertEq(Quest.Get("HIDE_UI_ELEMENTS"), 255)
+	World.Advance(1.1)
 	AssertEq(Quest.Get("HIDE_UI_ELEMENTS"), 0)
 })

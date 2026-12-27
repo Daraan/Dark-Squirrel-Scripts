@@ -19,10 +19,25 @@ DRayAttach	(not implemented) will attach one end of the ray to the from object v
 Each parameter can target multiple objects also more than one special effect can be used at the same time.
 ####################################################################*/
 {
+	function GetRayEnds(param, DN)
+	{
+	/* T-265: object ids, so a name compares equal to LinkDest. Unknown names are dropped - 0 matches every link. */
+		local ids = []
+		foreach (obj in DGetParam(_script + param, self, DN, kReturnArray))
+		{
+			if (obj == null || obj == "")					// [null], empty value: StringToObjID would throw on str[0]
+				continue
+			local id = ::DScript.StringToObjID(obj)
+			if (id)
+				ids.append(id)
+		}
+		return ids
+	}
+
 	function DoOn(DN)
 	{
-		local fromset = DGetParam(_script + "From",	self,DN,kReturnArray)
-		local toset   = DGetParam(_script + "To",	self,DN,kReturnArray)
+		local fromset = GetRayEnds("From", DN)
+		local toset   = GetRayEnds("To", DN)
 		local type    = DGetParam(_script + "Scaling",0 , DN)
 		local attach  = DGetParam(_script + "Attach", false, DN)
 		foreach (sfx in DGetParam(_script + "SFX","ParticleBeam",DN,kReturnArray))
@@ -69,10 +84,11 @@ Each parameter can target multiple objects also more than one special effect can
 					//Here the fancy stuff: Adjust SFX size to distance.
 					local h = ::vector(vconnect.x,vconnect.y,0).GetNormalized()		//Normalization of the projected connecting vector
 					local facing = null
+					local pos = vfrom					// where the effect object goes
 					if (type != 0)	//Scaling Type 1: Increases the lifetime of the particles. Looks more like a shooter.
 					{
 						//Only change if distance changed.
-						if (time_max != d / vel_max){
+						if (::Property.Get(sfxobj,"PGLaunchInfo","Max time") != d / vel_max){	// T-279: the effect's, not the template's
 							::Property.Set(sfxobj,"PGLaunchInfo", "Min time", d / vel_max)
 							::Property.Set(sfxobj,"PGLaunchInfo", "Max time", d / vel_max)
 						}
@@ -87,15 +103,14 @@ Each parameter can target multiple objects also more than one special effect can
 						//new length
 						local extra = vel_max * time_max	//Particles can start at the side and drift outwards of it by this extra distance.
 						local newb = (d - extra)/ 2	//Distance from the center, therefore half the size of the area the particles can actually appear.
+						pos = vfrom + vconnect / 2	//Box center coordinates. T-266: per target, also when the size is unchanged.
 
 						// Only update box size when, the size changes.
-						if (box_max.x != newb){
+						if (::Property.Get(sfxobj,"PGLaunchInfo","Box Max").x != newb){	// T-279: the effect's box, not the template's
 							box_max.x =  newb
 							box_min.x = -newb
 							::Property.Set(sfxobj, "PGLaunchInfo", "Box Max", box_max)
 							::Property.Set(sfxobj, "PGLaunchInfo", "Box Min", box_min)
-								
-							vfrom += vconnect / 2				//new Box center coordiantes
 								
 							//Scale up the amount of needed particles
 							local n = vel_max*time_max + abs(box_min.x) + box_max.x //Absolute length of the area the particles can appear
@@ -122,7 +137,7 @@ Each parameter can target multiple objects also more than one special effect can
 					// else
 					
 					//Move the object to it's new position and rotate it to match the new alignment.
-					Object.Teleport(sfxobj,vfrom,facing)
+					Object.Teleport(sfxobj,pos,facing)
 				}
 			}
 		}	
@@ -130,7 +145,7 @@ Each parameter can target multiple objects also more than one special effect can
 
 	function DoOff(DN)
 	{
-		foreach (from in DGetParam(_script + "From",self,DN,kReturnArray))
+		foreach (from in GetRayEnds("From", DN))
 		{
 			foreach (link in ::Link.GetAll("ScriptParams", from))
 			{
@@ -1590,6 +1605,10 @@ DPortalTarget="+player+#88+@M-MySpecialAIs"
 		if (message().name == "GoPortal"){
 			local dest = GetTeleportVector();
 			if (dest == null){	// T-45: GetTeleportVector returns null, not false - the ScriptParams fallback never ran.
+				if (!Link.AnyExist("ScriptParams", self)){		// T-259: LinkDest(0) would teleport by minus the portal position
+					DPrint("ERROR: no destination. Set " + _script + "XYZ, or link the destination with ScriptParams.", kDoPrint, ePrintTo.kUI | ePrintTo.kMonolog)
+					return base.OnTimer()
+				}
 				dest = (Object.Position( LinkDest(Link.GetOne("ScriptParams", self))) - Object.Position(self));
 			}
 			local targets = DGetTimerData(message().data)
@@ -1642,6 +1661,7 @@ class DDirector extends DObjectPanTo
 {
 	Path 		= null
 	DefOff		= null
+	ending		= false		// T-245: set by OnEndScript, the camera must not be re-attached. Not SetData: a quickload resumes the ride.
 	
 	/* T-246: data "Waypoint" is the ride: the waypoint index, set while a ride runs. "Active" belongs to DObjectPanTo
 		(pan timer handle / per-frame key), which overwrites and clears it - the two must not share a slot. */
@@ -1833,6 +1853,12 @@ class DDirector extends DObjectPanTo
 		return DGetParam(_script + "CycleMode") && ::Link.AnyExist("TPath", Path.top(), Path[0])
 	}
 	
+	function ForwardWaypoint(){
+	/* T-275: DoOn calls OnMovingTerrainWaypoint too - forwarding its TurnOn would run it a second time. */
+		if (message().message == "MovingTerrainWaypoint")
+			base.OnMessage()
+	}
+
 	function OnMovingTerrainWaypoint(){
 		local index = GetData("Waypoint")+1
 		if (index == Path.len())									// T-247: back at the first point, via the closing link
@@ -1841,8 +1867,10 @@ class DDirector extends DObjectPanTo
 		SendMessage(self, "ReachedWaypoint" + index, index, FALSE, Path[index])
 		# Check if end.
 		if (index == Path.len() -1){
-			if (!IsCycleRide())
-				return DoOff(userparams(), true)
+			if (!IsCycleRide()){
+				DoOff(userparams(), true)
+				return false		// T-276: DoOff may return a timer id (last pause) - OnContinue must not restart the terrain
+			}
 			SendMessage(self, "ReachedEndpoint", Path.len(), TRUE, Path.top())	// next round: carry on like at any waypoint
 		}
 		SetNextTarget(Path[index])
@@ -1854,11 +1882,11 @@ class DDirector extends DObjectPanTo
 				SetData("Jump",Path[(index + 1) % Path.len()])
 			else
 				LinkTools.LinkSetData(next_link, "Speed", -speed)
-			base.OnMessage()
+			ForwardWaypoint()
 			return false			// Stops
 		}
 		SendMessage(self, "LeavingWaypoint"+index, index, TRUE, Path[index])
-		base.OnMessage()
+		ForwardWaypoint()
 		return true					// Does continue.
 	}
 	
@@ -1877,19 +1905,18 @@ class DDirector extends DObjectPanTo
 			if (!IsDataSet("Waypoint"))
 				return
 			local after = GetData("Waypoint")+2
-			if (after >= Path.len()){
-				if (!IsCycleRide())									// case we jumped to last.
-					return
+			if (after >= Path.len() && IsCycleRide())
 				after %= Path.len()
-			}
-			Link.Create("TPathNext", self, Path[after])
+			if (after < Path.len())									// else the jump went to the last point: DoOff relinks
+				Link.Create("TPathNext", self, Path[after])
 			if (!OnMovingTerrainWaypoint())
-				return												// Pause
+				return												// Pause or end
 		}
 		Property.Set(self,"MovingTerrain","active", TRUE);
 	}
 	
 	function OnBeginScript(){
+		ending = false
 		local DN = userparams()
 		if (IsDataSet("Waypoint")){
 			GetPath()
@@ -1921,6 +1948,8 @@ class DDirector extends DObjectPanTo
 	}
 	
 	function OnCameraDetach(){
+		if (ending)
+			return
 		if (IsDataSet("Waypoint")){
 			if (DGetParam(_script + "AllowCancel") != 2){
 				if (DGetParam(GetClassName() + "Freelook", false))
@@ -1983,6 +2012,22 @@ class DDirector extends DObjectPanTo
 			Property.Set(self,"MovingTerrain","active",TRUE)
 	}
 
+	function RestorePlayer(){
+	/* Gives the player back what the ride took. Shared by DoOff and OnEndScript. */
+		Quest.Delete("HIDE_UI_ELEMENTS")
+		::Camera.ForceCameraReturn()
+		::Link.Destroy(::Link.GetOne("Contains",::PlayerID, -1))
+	}
+
+	function OnEndScript(){
+	/* T-245: a director destroyed mid-ride gets no DoOff. Also sent when the mission or game mode ends. */
+		if (IsDataSet("Waypoint")){
+			ending = true								// ForceCameraReturn may send CameraDetach synchronously
+			RestorePlayer()
+		}
+		base.OnEndScript()
+	}
+
 	function DoOff(DN = null, notcanceled = false){
 		::Property.Set(self,"MovingTerrain","active",FALSE)
 		// Some last delay?
@@ -2014,10 +2059,7 @@ class DDirector extends DObjectPanTo
 		# End Terrain stuff
 		::DHandler.PerFrame_DeRegister(this)
 		
-		# Restore Player
-		Quest.Delete("HIDE_UI_ELEMENTS")
-		::Camera.ForceCameraReturn()
-		::Link.Destroy(::Link.GetOne("Contains",::PlayerID, -1))
+		RestorePlayer()
 		local pos = DGetParam(_script + "PlayerEndPos")
 		local rot = DGetParam(_script + "PlayerEndRot")
 		if (pos){
