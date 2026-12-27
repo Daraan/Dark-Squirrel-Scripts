@@ -1,4 +1,5 @@
 // T-246: DDirector's waypoint index and DObjectPanTo's pan timer no longer share the "Active" data.
+// T-245: a director destroyed mid-ride gives the player view back.
 
 dofile("tools/dstest/tests/_params_rig.nut", true)
 
@@ -89,3 +90,27 @@ foreach (dn in ["", "DDirectorFixedTime=0"]) {
 		AssertFalse(Property.Get(r.dir, "MovingTerrain", "active"))
 	})
 }
+
+local function Held() {
+	local n = 0
+	foreach (l in Link.GetAll("Contains", ::PlayerID)) n++
+	return n
+}
+
+DTest("T-245: a director destroyed mid-ride gives the player view back", function () {
+	local r = Rig("")
+	Send(r.dir, "TurnOn")
+	AssertEq(Held(), 1)
+	Object.Destroy(r.dir)
+	AssertEq(Quest.Get("HIDE_UI_ELEMENTS"), 0)
+	AssertEq(World.TraceCalls("Camera", "ForceCameraReturn").len(), 1)
+	AssertEq(Held(), 0)
+})
+
+DTest("T-245: destroying an idle director leaves the player view alone", function () {
+	local r = Rig("")
+	Quest.Set("HIDE_UI_ELEMENTS", 7)									// someone else's
+	Object.Destroy(r.dir)
+	AssertEq(Quest.Get("HIDE_UI_ELEMENTS"), 7)
+	AssertEq(World.TraceCalls("Camera", "ForceCameraReturn").len(), 0)
+})

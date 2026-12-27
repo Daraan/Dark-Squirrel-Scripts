@@ -1989,6 +1989,20 @@ class DDirector extends DObjectPanTo
 			Property.Set(self,"MovingTerrain","active",TRUE)
 	}
 
+	function RestorePlayer(){
+	/* Gives the player back what the ride took. Shared by DoOff and OnEndScript. */
+		Quest.Delete("HIDE_UI_ELEMENTS")
+		::Camera.ForceCameraReturn()
+		::Link.Destroy(::Link.GetOne("Contains",::PlayerID, -1))
+	}
+
+	function OnEndScript(){
+	/* T-245: a director destroyed mid-ride gets no DoOff. Also sent when the mission or game mode ends. */
+		if (IsDataSet("Waypoint"))
+			RestorePlayer()
+		base.OnEndScript()
+	}
+
 	function DoOff(DN = null, notcanceled = false){
 		::Property.Set(self,"MovingTerrain","active",FALSE)
 		// Some last delay?
@@ -2020,10 +2034,7 @@ class DDirector extends DObjectPanTo
 		# End Terrain stuff
 		::DHandler.PerFrame_DeRegister(this)
 		
-		# Restore Player
-		Quest.Delete("HIDE_UI_ELEMENTS")
-		::Camera.ForceCameraReturn()
-		::Link.Destroy(::Link.GetOne("Contains",::PlayerID, -1))
+		RestorePlayer()
 		local pos = DGetParam(_script + "PlayerEndPos")
 		local rot = DGetParam(_script + "PlayerEndRot")
 		if (pos){
