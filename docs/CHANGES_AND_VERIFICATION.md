@@ -1292,14 +1292,7 @@ The directors below are the T-247 setup of §10.6 without `DDirectorCycleMode`.
 | T-265 | `DRay`: `DRayTo=<name of an object>;DRayOff=TurnOff` | TurnOn three times, TurnOff | One effect object, removed by TurnOff | Three effects | `test_sfx_defects.nut` |
 | T-266 | `DRay`: `DRayTo=+<objA>+<objB>`, two targets in different directions | TurnOn twice | Each effect spans its own ray, also after the second TurnOn | The second effect started off the ray; the second TurnOn moved both to `From` | `test_sfx_defects.nut` |
 | T-279 | `DRay` with two targets at the same distance | TurnOn | Both rays have the full length | The second ray kept the template's size | `test_sfx_defects.nut` |
-
-### 10.7 `DDirector`, `DPortal`, `DRay` (T-245, T-259, T-265, T-266, T-275, T-276)
-
-The directors below are the T-247 setup of §10.6 without `DDirectorCycleMode`.
-
-| Ticket | Object and Design Note | Do | Pass | Old | dstest |
-|---|---|---|---|---|---|
-| T-262 | Docs only: the `DHudObject` recipes above no longer set `…Off=FrobInvEnd` | Frob the item twice | First frob shows the object, second removes it | With `…Off` it never stayed | none |
+| T-262 | `DHudObject`: `DHudObjectOn=FrobInvEnd` (the recipes no longer add `…Off=FrobInvEnd`) | Frob the item twice | First frob shows the object, second removes it | With `…Off` it never stayed | none |
 
 ---
 
