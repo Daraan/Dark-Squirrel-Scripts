@@ -129,6 +129,7 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | `DHudObject` / `DHudCompass` rotation | An earlier rewrite (`37d551d`) made `DHudObject` stop following the view. The original behaviour is the default again. `ExactRotation=1` (also for the `Offset` of `DObjectFaceTarget` / `DObjectPanTo`) combines rotations on several axes correctly. DromEd test: [`HUD_ROTATION.md`](HUD_ROTATION.md). |
 | `DDirector` pause on the first link or around a jump (T-275) | The ride did not stop there; `LeavingWaypoint<n>` was sent twice at the start and after a jump. |
 | `DDirector` jump (`Speed=0`) onto the last waypoint (T-276) | Without `CycleMode` the ride did not end. |
+| `DDirector` destroyed mid-ride (T-245) | The camera stayed attached, the HUD hidden and the inventory locked. |
 
 ## System Shock 2
 
