@@ -48,6 +48,21 @@ DTest("T-250: DPortalDelay with DPortalTarget", function () {
 	AssertEq(Object.Position(r.walker).x, 1.0, "only the target moves")
 })
 
+DTest("T-259: no offset and no ScriptParams link - nobody is teleported", function () {
+	local r = { portal = World.NewObj("Marker"), walker = World.NewObj("Marker") }
+	World.Obj(r.portal).pos = vector(5, 5, 5)
+	World.Obj(r.walker).pos = vector(1, 2, 3)
+	World.SetDN(r.portal, "")
+	World.AddScript(r.portal, "DPortal")
+	Enter(r)
+	World.Advance(0.2)
+	AssertEq(Object.Position(r.walker).x, 1.0)
+	Link.Create("ScriptParams", r.portal, World.NewObj("Marker"))		// with the link: relative to it (at the origin)
+	Enter(r)
+	World.Advance(0.2)
+	AssertEq(Object.Position(r.walker).x, -4.0)
+})
+
 // ---------------------------------------------------------------- DDrunkPlayerTrap (T-251)
 
 local function Drunk(dn) {

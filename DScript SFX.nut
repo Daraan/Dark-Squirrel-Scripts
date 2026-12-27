@@ -1590,6 +1590,10 @@ DPortalTarget="+player+#88+@M-MySpecialAIs"
 		if (message().name == "GoPortal"){
 			local dest = GetTeleportVector();
 			if (dest == null){	// T-45: GetTeleportVector returns null, not false - the ScriptParams fallback never ran.
+				if (!Link.AnyExist("ScriptParams", self)){		// T-259: LinkDest(0) would teleport by minus the portal position
+					DPrint("ERROR: no destination. Set " + _script + "XYZ, or link the destination with ScriptParams.", kDoPrint, ePrintTo.kUI | ePrintTo.kMonolog)
+					return base.OnTimer()
+				}
 				dest = (Object.Position( LinkDest(Link.GetOne("ScriptParams", self))) - Object.Position(self));
 			}
 			local targets = DGetTimerData(message().data)
