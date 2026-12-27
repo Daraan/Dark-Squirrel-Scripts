@@ -1,4 +1,4 @@
-// T-275, T-276: DDirector pauses and jumps that a TurnOn runs into. Not fixed.
+// T-276: a DDirector jump that a TurnOn runs into. Not fixed.
 // The mock moves no terrain: each MovingTerrainWaypoint below is one arrival at the next point.
 
 local function Send(o, msg) {
@@ -20,12 +20,6 @@ local function Rig(speed1, speed2) {
 	World.AddScript(r.dir, "DDirector")
 	return r
 }
-
-DTest("T-275: a pause on the first link holds at the start of the ride", function () {
-	local r = Rig(-5, 5)
-	Send(r.dir, "TurnOn")
-	AssertFalse(Property.Get(r.dir, "MovingTerrain", "active"))
-})
 
 DTest("T-276: a jump onto the last waypoint ends the ride", function () {
 	local r = Rig(5, 0)

@@ -1833,6 +1833,12 @@ class DDirector extends DObjectPanTo
 		return DGetParam(_script + "CycleMode") && ::Link.AnyExist("TPath", Path.top(), Path[0])
 	}
 	
+	function ForwardWaypoint(){
+	/* T-275: DoOn calls OnMovingTerrainWaypoint too - forwarding its TurnOn would run it a second time. */
+		if (message().message == "MovingTerrainWaypoint")
+			base.OnMessage()
+	}
+
 	function OnMovingTerrainWaypoint(){
 		local index = GetData("Waypoint")+1
 		if (index == Path.len())									// T-247: back at the first point, via the closing link
@@ -1854,11 +1860,11 @@ class DDirector extends DObjectPanTo
 				SetData("Jump",Path[(index + 1) % Path.len()])
 			else
 				LinkTools.LinkSetData(next_link, "Speed", -speed)
-			base.OnMessage()
+			ForwardWaypoint()
 			return false			// Stops
 		}
 		SendMessage(self, "LeavingWaypoint"+index, index, TRUE, Path[index])
-		base.OnMessage()
+		ForwardWaypoint()
 		return true					// Does continue.
 	}
 	
