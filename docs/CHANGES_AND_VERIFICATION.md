@@ -1279,7 +1279,7 @@ T-250 also: `DPortal` **without** `DPortalTarget`, walk in. Pass: the walker is 
 shows that `[source]` on `PhysEnter` is the entering object (it relies on the message's `collType`
 and `contactType` being 0).
 
-### 10.7 `DDirector`, `DPortal`, `DRay` (T-245, T-259, T-265, T-266, T-275, T-276)
+### 10.7 `DDirector`, `DPortal`, `DRay` (T-245, T-259, T-265, T-266, T-275, T-276, T-279)
 
 The directors below are the T-247 setup of §10.6 without `DDirectorCycleMode`.
 
@@ -1291,6 +1291,7 @@ The directors below are the T-247 setup of §10.6 without `DDirectorCycleMode`.
 | T-259 | `DPortal` with no `DPortalXYZ`/`DTp*` and no `ScriptParams` link | Walk in | Nobody moves; `monolog.txt` shows `ERROR: no destination` | The walker is thrown far off | `test_sfx_defects.nut` |
 | T-265 | `DRay`: `DRayTo=<name of an object>;DRayOff=TurnOff` | TurnOn three times, TurnOff | One effect object, removed by TurnOff | Three effects | `test_sfx_defects.nut` |
 | T-266 | `DRay`: `DRayTo=+<objA>+<objB>`, two targets in different directions | TurnOn twice | Each effect spans its own ray, also after the second TurnOn | The second effect started off the ray; the second TurnOn moved both to `From` | `test_sfx_defects.nut` |
+| T-279 | `DRay` with two targets at the same distance | TurnOn | Both rays have the full length | The second ray kept the template's size | `test_sfx_defects.nut` |
 
 ---
 

@@ -133,6 +133,7 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | `DPortal` without offset and without `ScriptParams` link (T-259) | Teleported by a meaningless offset. |
 | `DRayTo`/`DRayFrom` given as an object name (T-265) | Every TurnOn added one more effect. |
 | `DRay` with `Scaling=0` (default) (T-266) | With several targets, or on a repeated TurnOn, the effect sat in the wrong place. |
+| `DRay` with several targets or a moving target (T-279) | An effect could keep the template's size or an old lifetime. |
 
 ## System Shock 2
 

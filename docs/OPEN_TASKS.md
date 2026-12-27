@@ -557,3 +557,9 @@ Checked against the current code by a review subagent; "probed" = shown in dstes
 |---|---|---|---|---|---|
 | T-275 | P2 | `DDirector.OnMovingTerrainWaypoint` `base.OnMessage()` (`DScript SFX.nut`) | Called during a `TurnOn` (ride start, and after a `Speed=0` jump), it dispatches that `TurnOn` again: a nested `DoOn` runs `OnContinue`, which sets `MovingTerrain active` and consumes `Jump`. So a pause on the first link is skipped, and `LeavingWaypoint<n>` is sent twice (both shown in dstest). By reading, a jump or pause right after a jump is skipped too, and the nested pass also runs the `Count`/`Capacitor`/`Delay` checks | Forward to `base.OnMessage()` only when `message()` is `MovingTerrainWaypoint` (test `tests/test_director_pause.nut`) | ☑ fixed 8707220, pending DromEd |
 | T-276 | P3 | `DDirector.OnContinue` jump onto the last point (`DScript SFX.nut`) | Without `CycleMode`, a `Speed=0` link into the last waypoint: `TurnOn` teleports there and returns, so `ReachedWaypoint<last>` is never sent and the ride never ends (camera stays attached). Shown in dstest | Call `OnMovingTerrainWaypoint` for the last point too (test `tests/test_director_pause.nut`) | ☑ fixed 0ba0765, pending DromEd |
+
+## Group Y — found by lane X-SFX while fixing T-266 (2026-12-27)
+
+| ID | P | Where | Problem | Fix | Status |
+|---|---|---|---|---|---|
+| T-279 | P3 | `DRay.DoOn` size check (`DScript SFX.nut`) (found fixing T-266, shown in dstest) | The new size is compared with the template's `Box Max` / `Max time`, not the effect's: a second target at the same distance keeps the template's box, and with `Scaling=1` an effect whose target returns to the template's length keeps the old lifetime | Read both from the effect object (test `tests/test_sfx_defects.nut`) | ☑ fixed e082150, pending DromEd |
