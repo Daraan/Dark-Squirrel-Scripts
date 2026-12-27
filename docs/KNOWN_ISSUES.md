@@ -55,7 +55,8 @@ yet, or the review found smaller problems than the ones below.
 | `DDirector` pause on the first link or around a jump (T-275) | The ride does not stop there; `LeavingWaypoint<n>` is sent twice at the start and after a jump. |
 | `DDirector` jump (`Speed=0`) onto the last waypoint (T-276) | Without `CycleMode` the ride does not end. |
 | `DTrapDeleteQVar` (T-272) | Deleting a QVar does not fire `DTrigQVar`. |
-| `DAutoTxtRepl` table edits (T-274) | `delete TexTable["Category:value"]` throws. Editor only. |
+| `DAutoTxtRepl` CSV `{…}` cells (T-286) | The fields are all written to one slot named `key`, so they are lost. |
+| `DAutoTxtRepl` in game (T-287) | `kUseInGame` alone does not run it at mission start; the object also needs `DAutoTxtReplMode=2`. |
 
 ## Fixed on this branch — unverified, please test
 
@@ -70,6 +71,10 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | `DCompileTrap` without `DCompileTrapCode` (T-263) | Did nothing and said nothing. Now prints an error. |
 | In-game log without its log file (T-264) | Threw a script error on every frame. |
 | `set deditor` announce (T-271) | Editor-only scripts never announced themselves. |
+| `DPingBack` reply (T-285) | Went to the sender of an earlier message, or nowhere, instead of to the object that pinged. |
+| `DSpy` (T-261) | Did not print `BeginScript`, `EndScript`, `Timer` or `DPingBack`. With the default `DSpyIgnore` it now prints `Timer` and `EndScript`. |
+| `DAutoTxtRepl` `Mode=0`, `kUseInGame=2` (T-270) | TurnOn threw on unparsed tables; `kUseInGame=2` left the script out of the game. |
+| `delete TexTable["Category:value"]` (T-274) | Threw "the index does not exist". Editor and config use; works once a `DAutoTxtRepl` has read the tables. |
 | `DAutoTxtRepl` in the editor (T-255) | Placing it overwrote Squirrel's `type()`, which other DScript code calls. |
 | `DHitScanTrap` | Dead in both directions: `DoOff()` had the wrong signature so every TurnOff threw, TurnOn threw unless *both* `TOnResult` and `TOffResult` were set, and a vector `From` never reached the raycast. |
 | Persistent save (`DPersistentSave`, `DPersistentSaveSimple`, `DPersistentSaveTrap`) | Four independent fatal faults in the read/parse/relay chain, each sufficient on its own. Still the least-trustworthy area here — do not build campaign-persistent state on it without testing first. |
