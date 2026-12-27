@@ -67,6 +67,9 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | `DStdButton` press (T-248) | `[source]`, `[culprit]` and `ToQVar` saw the sender of the last message (or nothing), not the presser or the colliding object. |
 | `DNotSuspAI` damage (T-254) | The attacker was looked up from the last sender, so player damage could miss and not end the disguise. |
 | `DTrigger` `SingleOff` (T-249) | `DObjectPanTo` sent the `TOn` messages when a viewer arrived and never read `TSingleOff`. With `TDelay` (seconds or frames) it did so until T-273. |
+| `DCompileTrap` without `DCompileTrapCode` (T-263) | Did nothing and said nothing. Now prints an error. |
+| In-game log without its log file (T-264) | Threw a script error on every frame. |
+| `set deditor` announce (T-271) | Editor-only scripts never announced themselves. |
 | `DAutoTxtRepl` in the editor (T-255) | Placing it overwrote Squirrel's `type()`, which other DScript code calls. |
 | `DHitScanTrap` | Dead in both directions: `DoOff()` had the wrong signature so every TurnOff threw, TurnOn threw unless *both* `TOnResult` and `TOffResult` were set, and a vector `From` never reached the raycast. |
 | Persistent save (`DPersistentSave`, `DPersistentSaveSimple`, `DPersistentSaveTrap`) | Four independent fatal faults in the read/parse/relay chain, each sufficient on its own. Still the least-trustworthy area here — do not build campaign-persistent state on it without testing first. |

@@ -1096,6 +1096,12 @@ sword; repeat with an arrow. **Pass:** `AI_Team` returns to the old value both t
 another AI leaves it at 0. **Engine check:** if the arrow case fails, the culprit is the arrow and it
 has no `~CulpableFor` link to the player. dstest: `test_notsusp_culprit.nut`.
 
+### 9.10 `DCompileTrap` without code (T-263, `dbaaf4a`)
+
+A Marker with `DCompileTrap`, Design Note `DCompileTrapOn=Test` (no `Code`); `script_test` it.
+**Pass:** monolog prints `ERROR: DCompileTrapCode is not set.` **Old:** nothing happened.
+dstest: `test_compiletrap_nocode.nut`.
+
 ## 10. `DScript SFX.nut`
 
 ### 10.1 `DRay`, `DArmAttachment`, `DObjectPanTo`, `DDirector`
@@ -1311,6 +1317,14 @@ Set `kUseIngameLog = true` and a negative Y offset in `DSConfigMyFM.nut`, then t
 constructor path (mission start) and the `OnUIEnterMode` path (mode change).
 
 ---
+
+### 11.3 In-game log without a log file (T-264, `8bf6d69`)
+
+*Was:* `DrawHUD` called `len()` on the missing stream every frame.
+
+With `kUseIngameLog` on, make the log file unreadable or rename it for the run (in the game exe,
+start without a `Thief2.log`). **Pass:** no script error, no log text and no background box.
+dstest: `test_ingamelog_missing.nut`.
 
 ## 12. Cross-cutting design hardening
 
@@ -1655,6 +1669,12 @@ delete it with `DTrapDeleteQVarType=-3`. **Pass:** `Quest.BinExists("<name>")` i
 `DMCPBridge` on a marker, game mode, `Dromed(root).call("ping")`. **Pass:** `status ok` within a
 second, no error from `DMCPBridge.OnBeginScript` in `monolog.txt`. **Old:** "the index '_script'
 does not exist" at `BeginScript`, and `ping` timed out (only `script_test` worked).
+
+### 12.11 Modding tools (T-271)
+
+**`deditor` announce (T-271, `eba6739`).** `set deditor`, place any editor script (`DSpy`,
+`DDumpModels`) and `script_reload`. **Pass:** monolog prints `Editor Script here.` once per object.
+**Old:** nothing. dstest: `test_editor_announce.nut`.
 
 ## 13. `DScript File&Blob.nut` — `dfile` / `dblob` / `dCSV`
 
