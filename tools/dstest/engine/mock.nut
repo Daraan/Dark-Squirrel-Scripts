@@ -886,8 +886,8 @@ class _MockService {
 	function Get(o, prop, field = null) {
 		local v = ::World._PropLookup(::_ObjID(o), prop)
 		if (v == null) return 0
-		if (field != null && typeof v == "table") return (field in v) ? v[field] : 0
-		return v
+		if (field != null && typeof v == "table") v = (field in v) ? v[field] : 0
+		return typeof v == "vector" ? clone v : v		// engine: a copy, writing to it changes no property
 	}
 	function Possessed(o, prop) {
 		local r = ::World.Obj(o); if (!r) return false
@@ -1077,7 +1077,7 @@ class _MockService {
 	function MPrint(...) {
 		local s = ""
 		foreach (v in vargv) s += (s == "" ? "" : " ") + v
-		print("[MPrint] " + s + "\n")
+		::print("[MPrint] " + s + "\n")
 	}
 	function Log(...)     { ::World.Trace("Debug", "Log", vargv) }
 	function Command(...) { ::World.Trace("Debug", "Command", vargv) }

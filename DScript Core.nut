@@ -1895,7 +1895,7 @@ SubVersion 	= 0.77
 _script 	  = null	//  Used as artificial ClassName for Copies
 SourceObj 	  = null	//	The actual source of a message.
 _dSlots		  = null	//	P-2, effective name -> Count/Capacitor slot bits (DSlots). Created per instance by ConstructSlots.
-_dFrameOff	  = null	//	P-1, effective name -> FrameUpdate runs the Off action. Cleared by DScriptHandler's (Re/De)Register.
+_dFrameAction = null	//	P-1, effective name -> action FrameUpdate runs. Cleared by DScriptHandler's (Re/De)Register.
 _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Created per instance on first use.
 
 	# |-- Constructor --| #
@@ -2050,7 +2050,7 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 		The FrameUpdate is performed by the ::DHandler by directly calling this function with the correct _script.*/
 		_script = whichscript		// set
 		try {
-			if (DFrameIsOff(_script))	// T-70: leading 0 of the InfRepeat data = per-frame Off action.
+			if (DFrameAction(_script) == "Off")
 				DoOff(userparams())
 			else
 				DoOn(userparams())
@@ -2062,17 +2062,25 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 		_script = GetClassName()	// and reset.
 	}
 	
-	function DFrameIsOff(name){
-	/* P-1: whether name's per-frame repeat runs the Off action - the leading 0 of its InfRepeat data (T-70).
+	function DFrameAction(name){
+	/* P-1: the action name's per-frame repeat runs, from its InfRepeat data "<0|1>F<key>[+<name>]": "Off" for a
+		leading 0 (T-70), else "On" or the custom TriggerMessages name behind the separator (T-273).
 		Read from the data once per registration: DScriptHandler's (Re/De)Register functions clear the memo. */
-		if (_dFrameOff && (name in _dFrameOff))
-			return _dFrameOff[name]
+		if (_dFrameAction && (name in _dFrameAction))
+			return _dFrameAction[name]
 		local frdata = IsDataSet(name + "InfRepeat")? GetData(name + "InfRepeat") : null
-		local off	 = typeof frdata == "string" && frdata[kGetFirstChar] == '0'
-		if (!_dFrameOff)
-			_dFrameOff = {}
-		_dFrameOff[name] <- off
-		return off
+		local action = "On"
+		if (typeof frdata == "string"){
+			local sep = frdata.find(eSeparator.kTimerSimple)		// never part of the "F<objid>_<script>" key
+			if (frdata[kGetFirstChar] == '0')
+				action = "Off"
+			else if (sep != null)
+				action = frdata.slice(sep + 1)
+		}
+		if (!_dFrameAction)
+			_dFrameAction = {}
+		_dFrameAction[name] <- action
+		return action
 	}
 
 	["On" + kResetCountMsg] = function(){				#NOTE: This is how to declare a function with a variable name.
@@ -2095,6 +2103,7 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 	*/
 		local bmsg = message()
 		BlockMessage()												// Only one DScript should react.
+		local source = bmsg._dFROM									// T-285: DBaseFunction does not run for this message, SourceObj is another one's. A local: a self-ping mid-activation must not change [source].
 		local replies = DGetParam("OnDPingBack", false, userparams(), kReturnArray)	// Custom message? This is 'global' for objects. No + _script.
 		if (replies[0] == null)										// If OnPingBack = [null] it will stop here
 			return Reply(FALSE)
@@ -2110,7 +2119,7 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 			ReplyWithObj(self)
 		
 		if (replies[0]){
-			local targets = DGetParam("OnDPingBackTarget", bmsg.data3? bmsg.data3 : SourceObj, userparams(), kReturnArray)		// If the data3 slot is used it will sent to the obj stored there, else the source.
+			local targets = DGetParam("OnDPingBackTarget", bmsg.data3? bmsg.data3 : source, userparams(), kReturnArray)		// If the data3 slot is used it will sent to the obj stored there, else the source.
 			foreach (replywith in replies){
 				if (typeof replywith == "string" && replywith[0] == '\\'){
 					Reply(FALSE)									// When the Parameter starts with \ the internal Reply is used
@@ -2127,10 +2136,10 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 			}
 		} else {													// No reply parameter
 			if (bmsg.data2){										// For the / operator: if the data2 slot is in use it reply the message in data2.
-				SendMessage(bmsg.data3? bmsg.data3 : SourceObj, bmsg.data2)
+				SendMessage(bmsg.data3? bmsg.data3 : source, bmsg.data2)
 				return												// Also the script can't react further to the DPingBack
 			} else {
-				SendMessage(bmsg.data3? bmsg.data3 : SourceObj, "DPingingBack")	// The default reply if nothing special was set.
+				SendMessage(bmsg.data3? bmsg.data3 : source, "DPingingBack")	// The default reply if nothing special was set.
 			}
 		}
 	}
@@ -2322,12 +2331,13 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 	}
 
 	# |-- 		Is a Capacitor set 		--|
-	function DCheckParameters(DN, ScriptAction){
+	function DCheckParameters(DN, ScriptAction, actionName = null){
 	/* Does all the checks and delays before the execution of a Script.
 		Checks if a Capacitor is set and if its Threshold is reached with the function above. ScriptAction=1 means a TurnOn
 		Strange to look at it with the null statements. But this setup enables that a On/Off capacitor can't interfere with the general one.
 		Abuses (null==null)==true, Once abort is false it can't be true anymore.
 		As a little reminder Capacitors should abort until they are full.
+		actionName: a custom TriggerMessages name, kept with a delayed activation (T-273).
 	*/	
 		local slots = DSlots()			// P-2: Count/Capacitor slot bits, no engine call
 		if (!slots && DIsKeyless(DN)){
@@ -2417,7 +2427,8 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 			DPrint("Stage 5B - ("+ScriptAction+") Activation will be executed after a delay of "+ delay + (doPerNFrames? " ." : " seconds."))
 			if (doPerNFrames){
 				// The handler returns a key / linkID that will be the key for this _script.
-				SetData(_script+"InfRepeat", ScriptAction + ::DHandler.PerFrame_Register(this, doPerNFrames))	// T-70: leading 0/1 stores the Off/On action for FrameUpdate.
+				SetData(_script+"InfRepeat", ScriptAction + ::DHandler.PerFrame_Register(this, doPerNFrames)	// T-70: leading 0/1 stores the Off/On action for FrameUpdate.
+					+ (actionName? eSeparator.kTimerSimple + actionName : ""))
 				// {Off} support: the action is stored as the leading character of the InfRepeat data (T-70).
 				return false
 				
@@ -2426,7 +2437,7 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 			if (repeat == kInfiteRepeat)
 				SetData(_script+"InfRepeat", ScriptAction)						//If infinite repeat store if they are ON or OFF.
 			// Store the Timer inside the ObjectsData, and start it with all necessary information inside the timers name.
-			SetData(_script+"DelayTimer", DSetTimerData(_script+"Delayed", delay, ScriptAction, SourceObj, repeat, delay) )
+			SetData(_script+"DelayTimer", DSetTimerData(_script+"Delayed", delay, ScriptAction, SourceObj, repeat, actionName? delay + eSeparator.kTimerSimple + actionName : delay) )
 			return false
 		}
 		//No Delay. Execute the scripts ON or OFF functions.
@@ -2640,20 +2651,21 @@ class DTrigger extends DRelayTrap
 			if (owner != null){
 				local ar 	 = DGetTimerData(message().data)
 				local action = ar[0].tointeger()
+				local custom = ar.len() > 4? ar[4] : null		// T-273: a custom TriggerMessages name
 				SourceObj 	 = ar[1].tointeger()
 				ar[2] 		 = ar[2].tointeger()
 				_script  = owner + "T"
 				_TModus  = true
 				if (ar[2] != 0){							// Repeats left? Reschedule under the T namespace.
 					ar[3] = ar[3].tofloat()
-					SetData(_script+"DelayTimer", DSetTimerData(_script+"Delayed", ar[3], action, SourceObj, (ar[2] != kInfiteRepeat? ar[2] - 1 : kInfiteRepeat), ar[3]))
+					SetData(_script+"DelayTimer", DSetTimerData(_script+"Delayed", ar[3], action, SourceObj, (ar[2] != kInfiteRepeat? ar[2] - 1 : kInfiteRepeat), custom? ar[3] + eSeparator.kTimerSimple + custom : ar[3]))
 				}
 				else
 					ClearData(_script+"DelayTimer")
 				_script  = owner							// relay under the owner's own TOn/Target parameters.
 				_TModus  = false
 				BlockMessage()
-				local result = DRelayMessages(action? "On" : "Off", userparams())
+				local result = DRelayMessages(custom? custom : (action? "On" : "Off"), userparams())
 				_script  = typeof this
 				return result
 			}
@@ -2678,7 +2690,7 @@ class DTrigger extends DRelayTrap
 	function FrameUpdate(whichscript){
 		local owner = TOwner(whichscript, "T")
 		if (owner != null){							// T-namespace per-frame repeat (base or copy): relay the trigger messages.
-			local action = DFrameIsOff(whichscript)? "Off" : "On"
+			local action = DFrameAction(whichscript)
 			local result = null
 			_script = owner
 			try
@@ -2728,6 +2740,7 @@ class DTrigger extends DRelayTrap
 		}
 		else
 			ScriptAction = ScriptAction? kScriptTurnOn : kScriptTurnOff	// a bool (DDirector) never equals 1/0, and "trueF…" broke the repeat data
+		local custom = OnOff
 		if (!OnOff)
 			OnOff = ScriptAction? "On" : "Off"
 		local entry = _script
@@ -2735,7 +2748,7 @@ class DTrigger extends DRelayTrap
 		_script = _script + "T"
 		try {
 			if (DCheckCondition(DGetParamRaw(_script + OnOff + "Condition", DGetParamRaw(_script+"Condition", true, DN), DN))){
-				local dotrigger = DCheckParameters(DN, ScriptAction)		// #NOTE Delays are triggered within
+				local dotrigger = DCheckParameters(DN, ScriptAction, custom)	// #NOTE Delays are triggered within
 				if (dotrigger){
 					_script = _script.slice(0,-1)							// Need to remove the T before going back to DRelayTrap
 					_TModus = false
@@ -2904,9 +2917,9 @@ class DScriptHandler extends DRelayTrap
 
 // |-- PerFrame_ Updates
 	function ForgetFrameAction(instance){
-	/* P-1: a (re/de)registration may change the action DBaseTrap.FrameUpdate memoised (DFrameIsOff). */
-		if ("_dFrameOff" in instance)
-			instance._dFrameOff = null
+	/* P-1: a (re/de)registration may change the action DBaseTrap.FrameUpdate memoised (DFrameAction). */
+		if ("_dFrameAction" in instance)
+			instance._dFrameAction = null
 	}
 
 	function PerFrame_DeRegister(instance){	

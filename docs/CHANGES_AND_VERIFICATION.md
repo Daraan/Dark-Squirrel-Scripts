@@ -681,8 +681,17 @@ DObjectPanToTOn=TurnOff;DObjectPanToOnTarget=<B>
 ```
 
 TurnOn the Marker and wait until it faces the player. **Pass:** B turns on. **Old:** B got TurnOff.
-Do not add `DObjectPanToTDelay`: a delayed `SingleOff` still sends `TOn` (T-273).
+Leave `DObjectPanToTDelay` out here; the delayed case is 5.6.
 dstest: `test_trigger_singleoff.nut`.
+
+### 5.6 A delayed `TSingleOff` keeps its name (T-273, `edc51b4`)
+
+*Was:* the delay timer and the per-frame key stored only On/Off, so a delayed `SingleOff` sent `TOn`.
+
+The rig of 5.5 plus `DObjectPanToTDelay=2`: B turns on about 2 s after the Marker faces the player.
+Save during the delay, load: B still turns on. **Old:** B got TurnOff. Repeat with
+`DObjectPanToTDelay=10F` (a per-frame repeat, B is switched on every 10th frame).
+dstest: `test_trigger_singleoff_delay.nut`.
 
 ---
 
@@ -730,7 +739,7 @@ e.g. two `DHudObject`s on different objects.
 `PerMidFrame_Register` attached to a dead updater — the whole subsystem froze.
 
 ```
-DHudObjectOn=FrobInvEnd;DHudObjectOff=FrobInvEnd
+DHudObjectOn=FrobInvEnd
 ```
 
 **Run:** frob the item on, off, on again. Better: toggle it three times.
@@ -1087,6 +1096,12 @@ sword; repeat with an arrow. **Pass:** `AI_Team` returns to the old value both t
 another AI leaves it at 0. **Engine check:** if the arrow case fails, the culprit is the arrow and it
 has no `~CulpableFor` link to the player. dstest: `test_notsusp_culprit.nut`.
 
+### 9.10 `DCompileTrap` without code (T-263, `dbaaf4a`)
+
+A Marker with `DCompileTrap`, Design Note `DCompileTrapOn=Test` (no `Code`); `script_test` it.
+**Pass:** monolog prints `ERROR: DCompileTrapCode is not set.` **Old:** nothing happened.
+dstest: `test_compiletrap_nocode.nut`.
+
 ## 10. `DScript SFX.nut`
 
 ### 10.1 `DRay`, `DArmAttachment`, `DObjectPanTo`, `DDirector`
@@ -1279,6 +1294,21 @@ T-250 also: `DPortal` **without** `DPortalTarget`, walk in. Pass: the walker is 
 shows that `[source]` on `PhysEnter` is the entering object (it relies on the message's `collType`
 and `contactType` being 0).
 
+### 10.7 `DDirector`, `DPortal`, `DRay` (T-245, T-259, T-262, T-265, T-266, T-275, T-276, T-279)
+
+The directors below are the T-247 setup of §10.6 without `DDirectorCycleMode`.
+
+| Ticket | Object and Design Note | Do | Pass | Old | dstest |
+|---|---|---|---|---|---|
+| T-275 | `TPath` speed -5 on `w1`->`w2`; `OnLeavingWaypoint0Target=<lamp>` | TurnOn; TurnOn again | The camera waits at `w1`; the second TurnOn starts it. With `DDirectorDebug=1`, `monolog.txt` shows one "Stage 1" for each TurnOn and the lamp gets TurnOff once | No wait at `w1`, the lamp gets TurnOff twice | `test_director_pause.nut` |
+| T-276 | `TPath` speed 5 on `w1`->`w2`, 0 on `w2`->`w3`; repeat with "Pause (ms)" 1000 on the `w2`->`w3` link | TurnOn; at `w2` TurnOn again | The camera jumps to `w3` and the player view returns, after 1 s in the second run | The camera stays attached at `w3` | `test_director_pause.nut` |
+| T-245 | A running T-247 director; a second trap that destroys it (`DestroyTrap`) | Destroy the camera object mid-ride and look around for a few seconds; then, on a new ride, quicksave mid-ride and quickload | The player view, HUD and inventory return on destroy, and the view **stays** with the player (no jump back to the dying camera). After the quickload the ride goes on with the HUD still hidden (the restore also runs when the old mission state is shut down). Known limitation: if the engine sends `EndScript` and later `BeginScript` on the same data mid-ride (possibly leaving and re-entering game mode, unverified), the player view is restored but `Waypoint` stays set, so the ride carries on unseen. `script_reload` sends neither message (`DOC/squirrel_script/ReadMe.txt`), so the restore does not run there | The camera and the hidden HUD stayed | `test_director_ride.nut` |
+| T-259 | `DPortal` with no `DPortalXYZ`/`DTp*` and no `ScriptParams` link | Walk in | Nobody moves; `monolog.txt` shows `ERROR: no destination` | The walker is thrown far off | `test_sfx_defects.nut` |
+| T-265 | `DRay`: `DRayTo=<name of an object>;DRayOff=TurnOff` | TurnOn three times, TurnOff | One effect object, removed by TurnOff | Three effects | `test_sfx_defects.nut` |
+| T-266 | `DRay`: `DRayTo=+<objA>+<objB>`, two targets in different directions | TurnOn twice | Each effect spans its own ray, also after the second TurnOn | The second effect started off the ray; the second TurnOn moved both to `From` | `test_sfx_defects.nut` |
+| T-279 | `DRay` with two targets at the same distance | TurnOn | Both rays have the full length | The second ray kept the template's size | `test_sfx_defects.nut` |
+| T-262 | `DHudObject`: `DHudObjectOn=FrobInvEnd` (the recipes no longer add `…Off=FrobInvEnd`) | Frob the item twice | First frob shows the object, second removes it | With `…Off` it never stayed | none |
+
 ---
 
 ## 11. Overlays
@@ -1302,6 +1332,14 @@ Set `kUseIngameLog = true` and a negative Y offset in `DSConfigMyFM.nut`, then t
 constructor path (mission start) and the `OnUIEnterMode` path (mode change).
 
 ---
+
+### 11.3 In-game log without a log file (T-264, `8bf6d69`)
+
+*Was:* `DrawHUD` called `len()` on the missing stream every frame.
+
+With `kUseIngameLog` on, make the log file unreadable or rename it for the run (in the game exe,
+start without a `Thief2.log`). **Pass:** no script error, no log text and no background box.
+dstest: `test_ingamelog_missing.nut`.
 
 ## 12. Cross-cutting design hardening
 
@@ -1646,6 +1684,36 @@ delete it with `DTrapDeleteQVarType=-3`. **Pass:** `Quest.BinExists("<name>")` i
 `DMCPBridge` on a marker, game mode, `Dromed(root).call("ping")`. **Pass:** `status ok` within a
 second, no error from `DMCPBridge.OnBeginScript` in `monolog.txt`. **Old:** "the index '_script'
 does not exist" at `BeginScript`, and `ping` timed out (only `script_test` worked).
+
+### 12.11 Modding tools (T-271, T-274, T-270, T-261)
+
+**`deditor` announce (T-271, `eba6739`).** `set deditor`, place any editor script (`DSpy`,
+`DDumpModels`) and `script_reload`. **Pass:** monolog prints `Editor Script here.` once per object.
+**Old:** nothing. dstest: `test_editor_announce.nut`.
+
+**Deleting one table entry (T-274, `22770ef`).** Place a `DAutoTxtRepl` object and `script_reload`
+(this reads the tables), then run the MCP bridge `eval`
+`delete ::gDTexTable["Pictures:Paint1"]`. **Pass:** no error, and
+`eval` of `::gDTexTable["Pictures"].find("Paint1")` returns null: `Paint1` is gone from `Pictures`.
+**Old:** "the index does not exist". dstest: `test_autotxt_delete.nut`.
+
+**`Mode=0` and `kUseInGame=2` (T-270, `bb194c8`).** `DAutoTxtReplMode=0;DAutoTxtReplType=Pictures`
+on a picture, after `script_reload` with no other `DAutoTxtRepl` object: TurnOn it. **Pass:** the
+texture changes. **Old:** script error. Then set `kUseInGame=2` in `DSConfigDefAutoTxt.nut`, give
+the object `DAutoTxtReplMode=2` and start the mission in the game exe. **Pass:** the texture is set.
+**Old:** the script class did not exist. dstest: `test_autotxt_ondemand.nut`.
+
+**`DSpy` handlers (T-261, `41cd8c3`).** A Marker with `DSpy`, `DSpyIgnore=0`: enter game mode, send
+it `DPingBack`, let a stim or script start a timer on it, leave game mode. **Pass:** monolog prints
+`BeginScript`, `DPingBack`, `Timer` and `EndScript`. **Old:** none of the four.
+dstest: `test_dspy_handlers.nut`.
+
+### 12.12 The `DPingBack` reply goes to the sender (T-285, `577f9f8`)
+
+Marker A with any DScript (`DRelayTrap`). Marker B with `DRelayTrap` and `DSpy`, ControlDevice link
+B to A, `DRelayTrapTOn=DPingBack;DSpyIgnore=0`. TurnOn B. **Pass:** B's spy prints `DPingingBack`.
+**Old:** nothing arrives (or the sender of A's previous message gets it).
+dstest: `test_pingback_source.nut`.
 
 ## 13. `DScript File&Blob.nut` — `dfile` / `dblob` / `dCSV`
 

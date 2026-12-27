@@ -1,4 +1,4 @@
-// T-250 DPortal, T-251 DDrunkPlayerTrap, T-252 DRenameItem, T-253 DModelByCount.
+// T-250 DPortal, T-251 DDrunkPlayerTrap, T-252 DRenameItem, T-253 DModelByCount, T-265, T-266, T-279 DRay.
 
 dofile("tools/dstest/tests/_params_rig.nut", true)
 
@@ -46,6 +46,21 @@ DTest("T-250: DPortalDelay with DPortalTarget", function () {
 	World.Advance(1.5)
 	AssertEq(Object.Position(other).x, 10.0)
 	AssertEq(Object.Position(r.walker).x, 1.0, "only the target moves")
+})
+
+DTest("T-259: no offset and no ScriptParams link - nobody is teleported", function () {
+	local r = { portal = World.NewObj("Marker"), walker = World.NewObj("Marker") }
+	World.Obj(r.portal).pos = vector(5, 5, 5)
+	World.Obj(r.walker).pos = vector(1, 2, 3)
+	World.SetDN(r.portal, "")
+	World.AddScript(r.portal, "DPortal")
+	Enter(r)
+	World.Advance(0.2)
+	AssertEq(Object.Position(r.walker).x, 1.0)
+	Link.Create("ScriptParams", r.portal, World.NewObj("Marker"))		// with the link: relative to it (at the origin)
+	Enter(r)
+	World.Advance(0.2)
+	AssertEq(Object.Position(r.walker).x, -4.0)
 })
 
 // ---------------------------------------------------------------- DDrunkPlayerTrap (T-251)
@@ -119,4 +134,107 @@ DTest("T-253: DModelByCount falls back to the Trap->Quest Var property", functio
 	Link.Create("Contains", ::PlayerID, item)
 	World.SendSpecial("Combine", 0, item, { combiner = 0 })
 	AssertEq(Quest.Get("dstest_models_prop"), 4)
+})
+
+// ---------------------------------------------------------------- DRay
+
+local function Ray(dn) {
+	local beam = World.NewArchetype("ParticleBeam")
+	Property.Set(beam, "PGLaunchInfo", "Velocity Max", vector(1, 0, 0))
+	Property.Set(beam, "PGLaunchInfo", "Max time", 1.0)
+	Property.Set(beam, "PGLaunchInfo", "Box Min", vector(-1, 0, 0))
+	Property.Set(beam, "PGLaunchInfo", "Box Max", vector(1, 0, 0))
+	Property.Set(beam, "ParticleGroup", "number of particles", 10)
+	local trap = World.NewObj("Marker")
+	World.SetDN(trap, "DRayOff=TurnOff;DRaySFX=ParticleBeam;" + dn)
+	World.AddScript(trap, "DRay")
+	return trap
+}
+local function Effects(from) {											// created effect objects, by target
+	local out = {}
+	foreach (l in Link.GetAll("ScriptParams", from))
+		out[LinkDest(l)] <- split(LinkTools.LinkGetData(l, ""), "+")[2].tointeger()
+	return out
+}
+local function Count(from) {
+	local n = 0
+	foreach (l in Link.GetAll("ScriptParams", from)) n++
+	return n
+}
+
+DTest("T-265: DRayTo by name - a second TurnOn adds no effect, TurnOff removes it", function () {
+	local b = World.NewObj("Marker", "RayEnd")
+	World.Obj(b).pos = vector(10, 0, 0)
+	local trap = Ray("DRayTo=RayEnd")
+	World.Send(0, trap, "TurnOn")
+	World.Send(0, trap, "TurnOn")
+	AssertEq(Count(trap), 1)
+	World.Send(0, trap, "TurnOff")
+	AssertEq(Count(trap), 0)
+})
+
+DTest("T-265: DRayFrom by name - the from object is not rayed to itself", function () {
+	local a = World.NewObj("Marker", "RayStart"), b = World.NewObj("Marker")
+	World.Obj(b).pos = vector(10, 0, 0)
+	local trap = Ray("DRayFrom=RayStart;DRayTo=+" + a + "+" + b)
+	World.Send(0, trap, "TurnOn")
+	World.Send(0, trap, "TurnOn")
+	AssertEq(Count(a), 1)
+	World.Send(0, trap, "TurnOff")
+	AssertEq(Count(a), 0)
+})
+
+DTest("T-266: Scaling=0 - each effect sits between From and its own target, on every TurnOn", function () {
+	local a = World.NewObj("Marker"), b = World.NewObj("Marker")
+	World.Obj(a).pos = vector(11, 0, 0)
+	World.Obj(b).pos = vector(0, 21, 0)
+	local trap = Ray("DRayTo=+" + a + "+" + b)
+	for (local i = 0; i < 2; i++) {
+		World.Send(0, trap, "TurnOn")
+		local fx = Effects(trap)
+		AssertEq(Object.Position(fx[a]).x, 5.5, "first, TurnOn " + i)
+		AssertEq(Object.Position(fx[b]).x, 0.0)
+		AssertEq(Object.Position(fx[b]).y, 10.5, "second, TurnOn " + i)
+	}
+})
+
+DTest("T-279: Scaling=0 - two targets at the same distance both get the box", function () {
+	local a = World.NewObj("Marker"), b = World.NewObj("Marker")
+	World.Obj(a).pos = vector(10, 0, 0)
+	World.Obj(b).pos = vector(0, 10, 0)
+	local trap = Ray("DRayTo=+" + a + "+" + b)
+	World.Send(0, trap, "TurnOn")
+	local fx = Effects(trap)
+	AssertEq(Property.Get(fx[a], "PGLaunchInfo", "Box Max").x, 4.5)
+	AssertEq(Property.Get(fx[b], "PGLaunchInfo", "Box Max").x, 4.5)
+})
+
+DTest("T-279: Scaling=1 - an effect follows its target back to the template's length", function () {
+	local b = World.NewObj("Marker")
+	World.Obj(b).pos = vector(10, 0, 0)
+	local trap = Ray("DRayScaling=1;DRayTo=" + b)
+	World.Send(0, trap, "TurnOn")
+	World.Obj(b).pos = vector(1, 0, 0)
+	World.Send(0, trap, "TurnOn")
+	AssertEq(Property.Get(Effects(trap)[b], "PGLaunchInfo", "Max time"), 1.0)
+})
+
+DTest("T-265: an empty or [null] entry is skipped, not an error", function () {
+	local b = World.NewObj("Marker")
+	World.Obj(b).pos = vector(10, 0, 0)
+	foreach (dn in ["DRayTo=[null]", "DRayTo=", "DRayFrom=[null];DRayTo=" + b]) {
+		local trap = Ray(dn)
+		World.Send(0, trap, "TurnOn")
+		World.Send(0, trap, "TurnOff")
+		AssertEq(Count(trap), 0, dn)
+	}
+	foreach (empty in [null, ""]) {
+		local trap = Ray("DRayTo=" + b)
+		World.GetScript(trap, "DRay").userparams().DRayTo = empty
+		World.Send(0, trap, "TurnOn")
+		AssertEq(Count(trap), 0, "raw " + typeof empty)
+	}
+	local trap = Ray("DRayTo=" + b)										// still works after all that
+	World.Send(0, trap, "TurnOn")
+	AssertEq(Count(trap), 1)
 })

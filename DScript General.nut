@@ -337,7 +337,10 @@ class DCompileTrap extends DBaseTrap
 ######################################### 
 {
 	function DoOn(DN){	
-		DCheckString("_" + DGetParamRaw(_script + "Code"))
+		local code = DGetParamRaw(_script + "Code", null, DN)
+		if (code == null || code == "")									// T-263: "_null" compiled and did nothing, silently.
+			return DPrint("ERROR: " + _script + "Code is not set.", kDoPrint, ePrintTo.kMonolog | ePrintTo.kUI | ePrintTo.kLog)
+		DCheckString("_" + code)
 	}
 }
 

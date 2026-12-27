@@ -271,7 +271,7 @@ and `CameraToWorld`/`WorldToObject` (the mock does not rotate).
 
 ```
 Scripts: DHudObject
-Design Note: DHudObjectOn=FrobInvEnd;DHudObjectOff=FrobInvEnd;DHudObjectMaxSize=0.25;DHudObjectRotation=<0,0,0
+Design Note: DHudObjectOn=FrobInvEnd;DHudObjectMaxSize=0.25;DHudObjectRotation=<0,0,0
 ```
 
 - Toggle the HUD object by using the item from the inventory.
@@ -329,7 +329,8 @@ wrong. Record what you see.
 
 ### D — `DHudCompass`, defaults (`Rotation <0,0,90>`), lean test (T-162)
 
-Defaults: `DHudCompassOn=FrobInvEnd;DHudCompassOff=FrobInvEnd;DHudCompassMaxSize=0.25`.
+Defaults (no Design Note entry needed): `DHudCompassOn=FrobInvEnd` toggles (there is no Off message),
+`DHudCompassMaxSize=0.2`, `DHudCompassPosition=<0.6,0,-70>`.
 
 | Do | Basic | Exact |
 |---|---|---|
