@@ -131,6 +131,7 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | `DDirector` jump (`Speed=0`) onto the last waypoint (T-276) | Without `CycleMode` the ride did not end. |
 | `DDirector` destroyed mid-ride (T-245) | The camera stayed attached, the HUD hidden and the inventory locked. |
 | `DPortal` without offset and without `ScriptParams` link (T-259) | Teleported by a meaningless offset. |
+| `DRayTo`/`DRayFrom` given as an object name (T-265) | Every TurnOn added one more effect. |
 
 ## System Shock 2
 
