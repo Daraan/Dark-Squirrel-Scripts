@@ -1279,7 +1279,7 @@ T-250 also: `DPortal` **without** `DPortalTarget`, walk in. Pass: the walker is 
 shows that `[source]` on `PhysEnter` is the entering object (it relies on the message's `collType`
 and `contactType` being 0).
 
-### 10.7 `DDirector`, `DPortal`, `DRay` (T-245, T-259, T-265, T-266, T-275, T-276, T-279)
+### 10.7 `DDirector`, `DPortal`, `DRay` (T-245, T-259, T-262, T-265, T-266, T-275, T-276, T-279)
 
 The directors below are the T-247 setup of §10.6 without `DDirectorCycleMode`.
 
