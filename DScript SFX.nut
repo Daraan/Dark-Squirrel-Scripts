@@ -1847,8 +1847,10 @@ class DDirector extends DObjectPanTo
 		SendMessage(self, "ReachedWaypoint" + index, index, FALSE, Path[index])
 		# Check if end.
 		if (index == Path.len() -1){
-			if (!IsCycleRide())
-				return DoOff(userparams(), true)
+			if (!IsCycleRide()){
+				DoOff(userparams(), true)
+				return false		// T-276: DoOff may return a timer id (last pause) - OnContinue must not restart the terrain
+			}
 			SendMessage(self, "ReachedEndpoint", Path.len(), TRUE, Path.top())	// next round: carry on like at any waypoint
 		}
 		SetNextTarget(Path[index])
@@ -1883,14 +1885,12 @@ class DDirector extends DObjectPanTo
 			if (!IsDataSet("Waypoint"))
 				return
 			local after = GetData("Waypoint")+2
-			if (after >= Path.len()){
-				if (!IsCycleRide())									// case we jumped to last.
-					return
+			if (after >= Path.len() && IsCycleRide())
 				after %= Path.len()
-			}
-			Link.Create("TPathNext", self, Path[after])
+			if (after < Path.len())									// else the jump went to the last point: DoOff relinks
+				Link.Create("TPathNext", self, Path[after])
 			if (!OnMovingTerrainWaypoint())
-				return												// Pause
+				return												// Pause or end
 		}
 		Property.Set(self,"MovingTerrain","active", TRUE);
 	}
