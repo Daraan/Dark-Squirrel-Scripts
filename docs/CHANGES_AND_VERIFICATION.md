@@ -1677,9 +1677,9 @@ does not exist" at `BeginScript`, and `ping` timed out (only `script_test` worke
 **Old:** nothing. dstest: `test_editor_announce.nut`.
 
 **Deleting one table entry (T-274, `22770ef`).** Place a `DAutoTxtRepl` object and `script_reload`
-(this reads the tables), then run a `DCompileTrap` with
-`DCompileTrapCode=delete ::gDTexTable["Pictures:Paint1"]`. **Pass:** no error, and
-`DAutoTxtReplDebug=1` or a second `DCompileTrap` shows `Paint1` gone from `Pictures`.
+(this reads the tables), then run the MCP bridge `eval`
+`delete ::gDTexTable["Pictures:Paint1"]`. **Pass:** no error, and
+`eval` of `::gDTexTable["Pictures"].find("Paint1")` returns null: `Paint1` is gone from `Pictures`.
 **Old:** "the index does not exist". dstest: `test_autotxt_delete.nut`.
 
 **`Mode=0` and `kUseInGame=2` (T-270, `bb194c8`).** `DAutoTxtReplMode=0;DAutoTxtReplType=Pictures`
@@ -1695,9 +1695,9 @@ dstest: `test_dspy_handlers.nut`.
 
 ### 12.12 The `DPingBack` reply goes to the sender (T-285, `577f9f8`)
 
-Marker A with any DScript, marker B with `DSpy`. From B, send `DPingBack` to A (MCP bridge `eval`:
-`SendMessage(<A>, "DPingBack")` from the bridge object, or a `/` chain). **Pass:** the asker receives
-`DPingingBack`. **Old:** the sender of A's previous message received it, or nobody.
+Marker A with any DScript (`DRelayTrap`). Marker B with `DRelayTrap` and `DSpy`, ControlDevice link
+B to A, `DRelayTrapTOn=DPingBack;DSpyIgnore=0`. TurnOn B. **Pass:** B's spy prints `DPingingBack`.
+**Old:** nothing arrives (or the sender of A's previous message gets it).
 dstest: `test_pingback_source.nut`.
 
 ## 13. `DScript File&Blob.nut` — `dfile` / `dblob` / `dCSV`
