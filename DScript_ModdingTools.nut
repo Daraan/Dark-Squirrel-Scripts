@@ -242,11 +242,17 @@ delegator 	= {
 						return _DataTable[key]
 					throw null
 				}
-				_del = function(key){							// delete TexTable["Category:value"] will delete a single entry.
-					local cat_val = ::slice(key.tolower(),":")
+				_delslot = function(key){						// delete TexTable["Category:value"] will delete a single entry.
+					local cat_val = ::split(key, ":")
 					if (cat_val.len() > 1){
 						local ar = _DataTable[cat_val[0]]
-						ar.remove(ar.find(cat_val[1]))
+						local value = cat_val[1].tolower()		// model names are lowercased by the parser, textures are not
+						foreach (i, entry in ar){
+							if (typeof entry == "string" && entry.tolower() == value){
+								ar.remove(i)
+								break
+							}
+						}
 					}
 					else
 						delete _DataTable[key]
