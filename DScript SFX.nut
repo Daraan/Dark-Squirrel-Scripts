@@ -25,6 +25,8 @@ Each parameter can target multiple objects also more than one special effect can
 		local ids = []
 		foreach (obj in DGetParam(_script + param, self, DN, kReturnArray))
 		{
+			if (obj == null || obj == "")					// [null], empty value: StringToObjID would throw on str[0]
+				continue
 			local id = ::DScript.StringToObjID(obj)
 			if (id)
 				ids.append(id)

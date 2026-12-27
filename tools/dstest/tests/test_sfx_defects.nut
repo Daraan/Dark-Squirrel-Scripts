@@ -219,3 +219,22 @@ DTest("T-279: Scaling=1 - an effect follows its target back to the template's le
 	AssertEq(Property.Get(Effects(trap)[b], "PGLaunchInfo", "Max time"), 1.0)
 })
 
+DTest("T-265: an empty or [null] entry is skipped, not an error", function () {
+	local b = World.NewObj("Marker")
+	World.Obj(b).pos = vector(10, 0, 0)
+	foreach (dn in ["DRayTo=[null]", "DRayTo=", "DRayFrom=[null];DRayTo=" + b]) {
+		local trap = Ray(dn)
+		World.Send(0, trap, "TurnOn")
+		World.Send(0, trap, "TurnOff")
+		AssertEq(Count(trap), 0, dn)
+	}
+	foreach (empty in [null, ""]) {
+		local trap = Ray("DRayTo=" + b)
+		World.GetScript(trap, "DRay").userparams().DRayTo = empty
+		World.Send(0, trap, "TurnOn")
+		AssertEq(Count(trap), 0, "raw " + typeof empty)
+	}
+	local trap = Ray("DRayTo=" + b)										// still works after all that
+	World.Send(0, trap, "TurnOn")
+	AssertEq(Count(trap), 1)
+})
