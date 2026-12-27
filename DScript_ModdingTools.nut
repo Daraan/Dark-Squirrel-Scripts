@@ -4,7 +4,7 @@ class DEditorScripts extends DBaseTrap
 	constructor(){
 		base.constructor()									// sets _script, which DPrint needs (T-271)
 		if (::Engine.ConfigIsDefined("deditor"))
-			DPrint("Editor Script here.", kDoPrint)
+			DPrint("Editor Script here.", kDoPrint, ePrintTo.kMonolog)	// monolog only (author, 2026-12-28)
 	}
 }
 
