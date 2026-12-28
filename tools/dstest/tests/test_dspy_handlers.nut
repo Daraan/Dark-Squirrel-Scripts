@@ -40,3 +40,14 @@ DTest("T-261: Timer, DPingBack, ResetCount and EndScript are printed once each",
 		World.Pump()
 	}), "Timer,DPingBack,ResetCount,EndScript")
 })
+
+DTest("T-261: the default DSpyIgnore prints Timer but not EndScript", function () {
+	local obj = World.NewObj("Marker")
+	World.AddScript(obj, "DSpy")
+	AssertEq(Spied(function () {
+		World.SetTimer(obj, "DstTimer", 0.5, null)
+		World.Advance(1)
+		World.Send(0, obj, "EndScript")
+		World.Pump()
+	}), "Timer")
+})

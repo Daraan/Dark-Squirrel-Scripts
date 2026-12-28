@@ -33,6 +33,7 @@ enum eDAutoTxtRepl
 	// 2 Will be done after each reload, in game and in editor.
 		# With the DAutoTextReplLock parameter you can disable this manually on the objects.
 		# This option is the only method which allows the AutoTxtRepl to be used on newly created objects during game time after a save game load.
+	// With 1 or 2 the default DAutoTxtReplMode is 2, so the objects also run in game; DAutoTxtReplMode=1 on an object opts it out.
 	kUseInGame	= false
 }
 
