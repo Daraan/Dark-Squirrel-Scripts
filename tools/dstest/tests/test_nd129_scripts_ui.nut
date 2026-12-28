@@ -124,6 +124,21 @@ DTest("T-228: DImUndercover with slot 4 taken uses a Script link only in link mo
 	}, { kDAddScriptViaLink = true })
 })
 
+DTest("T-228: DImUndercover turned on twice at the same level keeps its link, no metaproperty fallback", function () {
+	WithApi12(function () {
+		local ai = World.NewObj("Marker")
+		Property.Add(ai, "AI_Alertness"); Property.Set(ai, "AI_Alertness", "Level", 0)
+		Property.Add(ai, "Scripts"); Property.Set(ai, "Scripts", "Script 3", "ForeignScript")
+		local trap = World.NewObj("Marker")
+		World.SetDN(trap, "DImUndercoverOn=TurnOn;DImUndercoverMode=4;DImUndercoverAutoOff=1;DImUndercoverSelfLit=0;DImUndercoverTarget=" + ai)
+		World.AddScript(trap, "DImUndercover")
+		On(trap)
+		On(trap)
+		AssertEq(ScriptLinks(ai).len(), 1)
+		AssertFalse(Object.HasMetaProperty(ai, "M-DUndercover8"), "the same level again is no reason for the fallback")
+	}, { kDAddScriptViaLink = true })
+})
+
 // ---- T-230
 
 // Two existing directories stand in for mod paths: one given with a trailing slash, one without.

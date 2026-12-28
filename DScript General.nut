@@ -707,7 +707,7 @@ DefOn="FrobInvEnd"			//Default using the object with the script in your inventor
 						{
 							Property.Set(t,"Scripts","Script 3","DNotSuspAI"+maxAlert)
 						}
-						else if (!(typeof i == "string" && ::startswith(i, "DNotSuspAI")) && ::DAddScript.UseScriptLink() && !UndercoverLinks(t).len())	// T-228: slot taken by a foreign script - a Script link needs no free slot. Not beside another DNotSuspAI level.
+						else if (!(typeof i == "string" && ::startswith(i, "DNotSuspAI")) && ::DAddScript.UseScriptLink() && !UndercoverLinks(t, "DNotSuspAI"+maxAlert).len())	// T-228: slot taken by a foreign script - a Script link needs no free slot. Not beside another DNotSuspAI level; the same level again is a no-op.
 							::DAddScript.AddScriptLink(t, "DNotSuspAI"+maxAlert)
 						else
 						{
@@ -749,11 +749,11 @@ DefOn="FrobInvEnd"			//Default using the object with the script in your inventor
 			{DoOff(userparams())}
 	}
 
-	function UndercoverLinks(t){								// T-228: the DNotSuspAI* Script links on t
+	function UndercoverLinks(t, except = null){				// T-228: the DNotSuspAI* Script links on t, other than `except`
 		local out = []
 		foreach (l in Link.GetAll("Script", t, t)){
 			local name = LinkTools.LinkGetData(l, "")
-			if (typeof name == "string" && ::startswith(name, "DNotSuspAI"))
+			if (typeof name == "string" && ::startswith(name, "DNotSuspAI") && name != except)
 				out.append(l)
 		}
 		return out
