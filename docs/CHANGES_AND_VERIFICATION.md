@@ -1305,6 +1305,7 @@ The directors below are the T-247 setup of §10.6 without `DDirectorCycleMode`.
 | T-245 | A running T-247 director; a second trap that destroys it (`DestroyTrap`) | Destroy the camera object mid-ride and look around for a few seconds; then, on a new ride, quicksave mid-ride and quickload; on a third ride press Esc, resume, then Esc and load a save | The player view, HUD and inventory return on destroy, and the view **stays** with the player (no jump back to the dying camera). After the quickload the ride goes on with the HUD still hidden (the restore also runs when the old mission state is shut down). Esc and resume is a game-mode suspend, not `EndScript`: only `AllowCancel` may end the ride there; loading a save from the Esc menu behaves like the quickload. Known limitation: if the engine sends `EndScript` and later `BeginScript` on the same data mid-ride (possibly leaving and re-entering game mode, unverified), the player view is restored but `Waypoint` stays set, so the ride carries on unseen. `script_reload` sends neither message (`DOC/squirrel_script/ReadMe.txt`), so the restore does not run there | The camera and the hidden HUD stayed | `test_director_ride.nut` |
 | T-259 | `DPortal` with no `DPortalXYZ`/`DTp*` and no `ScriptParams` link | Walk in | Nobody moves; `monolog.txt` shows `ERROR: no destination` | The walker is thrown far off | `test_sfx_defects.nut` |
 | T-265 | `DRay`: `DRayTo=<name of an object>;DRayOff=TurnOff` | TurnOn three times, TurnOff | One effect object, removed by TurnOff | Three effects | `test_sfx_defects.nut` |
+| T-265 | `DRay`: `DRayTo=NoSuchThing` | TurnOn in DromEd, then in the game exe | DromEd: no effect, `monolog.txt` shows `WARNING: DRayTo: no object 'NoSuchThing', skipped.` once per TurnOn (with `DRayRepeat` it may repeat). Game: no such line (the older `is not an object. Using 0 instead.` line still prints) | No warning from `DRay` | `test_sfx_defects.nut` |
 | T-266 | `DRay`: `DRayTo=+<objA>+<objB>`, two targets in different directions | TurnOn twice | Each effect spans its own ray, also after the second TurnOn | The second effect started off the ray; the second TurnOn moved both to `From` | `test_sfx_defects.nut` |
 | T-279 | `DRay` with two targets at the same distance | TurnOn | Both rays have the full length | The second ray kept the template's size | `test_sfx_defects.nut` |
 | T-262 | `DHudObject`: `DHudObjectOn=FrobInvEnd` (the recipes no longer add `…Off=FrobInvEnd`) | Frob the item twice | First frob shows the object, second removes it | With `…Off` it never stayed | none |
@@ -1696,6 +1697,11 @@ does not exist" at `BeginScript`, and `ping` timed out (only `script_test` worke
 `delete ::gDTexTable["Pictures:Paint1"]`. **Pass:** no error, and
 `eval` of `::gDTexTable["Pictures"].find("Paint1")` returns null: `Paint1` is gone from `Pictures`.
 **Old:** "the index does not exist". dstest: `test_autotxt_delete.nut`.
+
+**The same before any parse (T-274, `a62060d`).** A mission with no `DAutoTxtRepl` object,
+`script_reload`, then `eval` `delete ::gDModTable["Pictures:QuaintMain"]`. **Pass:** no error, and
+`::gDModTable.Pictures.find("QuaintMain")` returns null. **Old:** "the index does not exist".
+dstest: `test_autotxt_early.nut`.
 
 **`Mode=0` and `kUseInGame=2` (T-270, `bb194c8`).** `DAutoTxtReplMode=0;DAutoTxtReplType=Pictures`
 on a picture, after `script_reload` with no other `DAutoTxtRepl` object: TurnOn it. **Pass:** the
