@@ -520,8 +520,6 @@ delegator 	= {
 
 #	|-- Parse the tables, once. On the first DoOn, so Mode=0 has parsed tables too (T-270) --|
 	function ParseTables(){
-		ModTable.setdelegate(delegator)
-		TexTable.setdelegate(delegator)
 		foreach (entry, file in getconsttable().eDAutoTxtRepl){		// CSV data
 			if (entry != "kSeparator" && entry != "kUseInGame"){
 				ImportCSVData(file, (entry[kGetFirstChar] == '_'))				// Overwrite already present data.
@@ -615,8 +613,9 @@ delegator 	= {
 	}
 	//*/
 }
-::gDTexTable = DAutoTxtRepl.TexTable
-::gDModTable = DAutoTxtRepl.ModTable
+// T-274: the delegate is attached here, not at the first parse, so later files can already use these.
+::gDTexTable = DAutoTxtRepl.TexTable.setdelegate(DAutoTxtRepl.delegator)
+::gDModTable = DAutoTxtRepl.ModTable.setdelegate(DAutoTxtRepl.delegator)
 
 
 } // END OF DAutoTxtRepl enclosure.

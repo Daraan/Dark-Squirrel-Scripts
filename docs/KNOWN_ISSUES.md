@@ -75,7 +75,7 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | `DAutoTxtRepl` with `KeepIndex` (T-288) | Every detected model of such a category threw a script error. |
 | `DAutoTxtRepl` in game (T-287) | `kUseInGame` alone did not run it; each object also needed `DAutoTxtReplMode=2`. |
 | `DAutoTxtRepl` `Mode=0`, `kUseInGame=2` (T-270) | TurnOn threw on unparsed tables; `kUseInGame=2` left the script out of the game. |
-| `delete TexTable["Category:value"]` (T-274) | Threw "the index does not exist". Editor and config use; works once a `DAutoTxtRepl` has read the tables. |
+| `delete TexTable["Category:value"]` (T-274) | Threw "the index does not exist". Editor and config use; works in files loading after `DScript_ModdingTools.nut` and at runtime. In `DSConfig*` files the tables are plain Squirrel tables. Before the first `DAutoTxtRepl` TurnOn they hold no CSV values. |
 | `DAutoTxtRepl` in the editor (T-255) | Placing it overwrote Squirrel's `type()`, which other DScript code calls. |
 | `DHitScanTrap` | Dead in both directions: `DoOff()` had the wrong signature so every TurnOff threw, TurnOn threw unless *both* `TOnResult` and `TOffResult` were set, and a vector `From` never reached the raycast. |
 | Persistent save (`DPersistentSave`, `DPersistentSaveSimple`, `DPersistentSaveTrap`) | Four independent fatal faults in the read/parse/relay chain, each sufficient on its own. Still the least-trustworthy area here — do not build campaign-persistent state on it without testing first. |
@@ -141,7 +141,7 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | `DDirector` jump (`Speed=0`) onto the last waypoint (T-276) | Without `CycleMode` the ride did not end. |
 | `DDirector` destroyed mid-ride (T-245) | The camera stayed attached, the HUD hidden and the inventory locked. |
 | `DPortal` without offset and without `ScriptParams` link (T-259) | Teleported by a meaningless offset. |
-| `DRayTo`/`DRayFrom` given as an object name (T-265) | Every TurnOn added one more effect. |
+| `DRayTo`/`DRayFrom` given as an object name (T-265) | Every TurnOn added one more effect. An unknown name is skipped, with a monolog warning in the editor. |
 | `DRay` with `Scaling=0` (default) (T-266) | With several targets, or on a repeated TurnOn, the effect sat in the wrong place. |
 | `DRay` with several targets or a moving target (T-279) | An effect could keep the template's size or an old lifetime. |
 

@@ -30,6 +30,8 @@ Each parameter can target multiple objects also more than one special effect can
 			local id = ::DScript.StringToObjID(obj)
 			if (id)
 				ids.append(id)
+			else if (::IsEditor())							// may repeat with DRayRepeat
+				DPrint("WARNING: " + _script + param + ": no object '" + obj + "', skipped.", kDoPrint, ePrintTo.kMonolog)
 		}
 		return ids
 	}
