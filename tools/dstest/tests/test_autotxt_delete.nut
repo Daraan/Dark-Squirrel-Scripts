@@ -1,6 +1,6 @@
 // T-274: the delegate had _del, but Squirrel calls _delslot, so `delete TexTable["Category:value"]` threw.
 
-// the delegate is set by the first DAutoTxtRepl that parses the tables
+// parse the tables first; the case without a DAutoTxtRepl is in test_autotxt_early.nut
 local function Parsed() {
 	World.AddScript(World.NewObj("Marker"), "DAutoTxtRepl")
 }

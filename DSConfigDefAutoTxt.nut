@@ -14,6 +14,11 @@
 	gDModTable.ExistingCategory.extend([values])				// Add values to a already present category
 	
 	There are some other ways to add, delete or only add a texture if it is present. See the documentation for these.
+
+	In DSConfig* files (they load before DScript_ModdingTools.nut) gDModTable / gDTexTable are plain tables: <- and .extend() work,
+	but deleting a single value needs plain Squirrel:	local a = gDModTable.Pictures; a.remove(a.find("name"))
+	delete gDModTable["Pictures:name"] works in files that load later and at runtime. Before the first DAutoTxtRepl TurnOn
+	the tables hold only what the .nut files wrote: CSV values and the expanded #/$ names are added then.
 */ 
 
 enum eDAutoTxtRepl
