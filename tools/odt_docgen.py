@@ -180,6 +180,17 @@ REPLACEMENTS = [
          'identifiers and QVar names such as goal_state_0 are written as they are. One limit: a '
          'name ending in _ directly before an operator character (x_<3, {a=x_}) opens an '
          'operand; put a space after the _. (Before 0.81 every _ was removed.)') + '</text:p>', 1),
+
+    # --- DSpyIgnore: five presets, code default 22, EndScript in preset 2 (T-261) -----
+    ('combinations of these four presets', 'combinations of these five presets', 1),
+    ('the default is </text:span><text:span text:style-name="Parameter_20_Default">6</text:span>.',
+     'the default is </text:span><text:span text:style-name="Parameter_20_Default">22</text:span>.', 1),
+    ('>Using +2+4 is also an alternative.<',
+     '>That is 2+4+16, so Timer is shown by default. Using +2+4+16 is also an alternative.<', 1),
+    # P439 is the visible table; the same list also sits in a tracked deletion (P579)
+    ('"P439">&quot;BeginScript&quot;, &quot;Sim&quot;', '"P439">&quot;BeginScript&quot;, &quot;EndScript&quot;, &quot;Sim&quot;', 1),
+    ('<text:p text:style-name="P444"><text:span text:style-name="Parameter">16</text:span>',
+     '<text:p text:style-name="P444"><text:span text:style-name="Parameter_20_Default">16</text:span>', 1),
 ]
 
 
@@ -562,7 +573,10 @@ def sec_editor_extra() -> str:
           "enum) — for converting a mission to a different texture family, or swapping a "
           "whole model set."),
         param('DAutoTxtReplMode', '',
-              'Which pass to run — see the enum in the config file.'),
+              'When the object replaces its texture by itself: |0| only on ~TurnOn~, |1| also '
+              'when it is created or reloaded in the editor, |2| also in the game. The default '
+              'is |1|, or |2| if |kUseInGame| in the |eDAutoTxtRepl| enum is |1| or |2|. '
+              '|DAutoTxtReplMode=1| keeps one object out of the game.'),
         param('DAutoTxtReplType', '',
               'Restrict the replacement to one texture family.'),
         param('DAutoTxtReplField', '', 'Which property field to rewrite.'),

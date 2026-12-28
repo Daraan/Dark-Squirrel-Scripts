@@ -179,7 +179,7 @@ static isObject = [
 					if (ignore & 1)
 						ignoreset.extend(["Timer"])
 					if (ignore & 2)
-						ignoreset.extend(["BeginScript", "Sim", "DarkGameModeChange"])
+						ignoreset.extend(["BeginScript", "EndScript", "Sim", "DarkGameModeChange"])
 					if (ignore & 4)
 						ignoreset.extend(["PhysFellAsleep", "PhysWokeUp", "PhysMadePhysical", "PhysMadeNonPhysical"])
 					if (ignore & 8)
@@ -274,13 +274,6 @@ delegator 	= {
 					else
 						delete _DataTable[key]
 				}
-				function write(key, val, overwrite){
-					if (overwrite)
-						_DataTable.key = val
-					else
-						_DataTable.key <- val
-				}
-				
 			  }
 # 	|-- CSV Analysis --|
 	function AnalyzeCell(cell){
@@ -331,7 +324,9 @@ delegator 	= {
 
 	function ImportCSVData(filename = eDAutoTxtRepl.kFile, overwrite = false){
 		/* Grabs data from (csv) file and readies it to be used by the other parser functions.
-			Not very efficient. Parsing could be done here.*/
+			Not very efficient. Parsing could be done here.
+			A row of {field=value} cells (textures only) builds a nested category like the ones in DSConfigDefAutoTxt.nut;
+			it always replaces the category. A row that mixes them with plain cells is skipped.*/
 		local currentTable = ModTable
 		
 		local fullpath = ::string()
@@ -347,6 +342,33 @@ delegator 	= {
 				continue
 			}
 			local category = ::strip(line.remove(0))
+			local nested = 0
+			foreach (cell in line){
+				if (cell[kGetFirstChar] == '{')
+					nested++
+			}
+			if (nested){											// T-286, T-101
+				if (nested != line.len() || currentTable != TexTable){
+					DPrint("DScript ERROR: " + filename + " row '" + category + "' skipped: {field=value} cells work only below _TEXTURES_ and can't be mixed with plain cells.", kDoPrint, ePrintTo.kMonolog | ePrintTo.kLog)
+					continue
+				}
+				local subtable = {}
+				foreach (cell in line){
+					local subcells = ::DScript.SplitKeepEmpty(cell, "{=}\n")	// T-94: keeps the leading empty token the i=1 loop start expects.
+					for (local i = 1; i + 1 < subcells.len(); i++){			// T-96: a key without its value ran off the end.
+						local field = ::strip(subcells[i])
+						if (field == "")
+							continue
+						local value = subcells[++i]
+						if (value == "")
+							continue
+						local parsed = AnalyzeCell(value)
+						subtable[field] <- (field == "KeepIndex") ? parsed[0] : parsed
+					}
+				}
+				currentTable._DataTable[category] <- subtable
+				continue
+			}
 			if (category in currentTable){				// Category already present?
 				currentTable[category].extend(line)
 				category = null							// bool to avoid doubles.
@@ -355,47 +377,23 @@ delegator 	= {
 				currentTable[category] <- line
 			for (local idx = 0; idx < line.len(); idx++){
 				local cell = line[idx]
-				if (cell[kGetFirstChar] == '{'){
-					// wanna replace the cell with a subtable, this is wanted for models with multiple fields.
-					local subtable = {}
-					local subcells = ::DScript.SplitKeepEmpty(cell, "{=}\n")	// T-94: keeps the leading empty token the i=1 loop start expects.
-					
-					for (local i = 1; i < subcells.len(); i++){
-						if (subcells[i] != ""){
-							if (i + 1 >= subcells.len())					// T-96: a key without its value ran off the end.
-								break
-							local parsed = AnalyzeCell(subcells[i+1])
-							if (subcells[i] != "KeepIndex")
-								currentTable.write(subcells[i], parsed, overwrite)
-							else if (parsed)								// T-96: AnalyzeCell returns null for an empty value - [0] threw.
-								currentTable.write(subcells[i], parsed[0], overwrite)
-							i++
+				local result = AnalyzeCell(cell)	// result is an array
+				if (result){
+					if (result.len() == 1)
+						line[idx] = result[0]
+					else
+					{
+						foreach (i,res in result){
+							line.insert(idx, res)
+							idx++
 						}
-					}
-					line[idx] = subtable
-					//print(typeof line[idx])
-				}
-				else // Normal cell
-				{
-					local result = AnalyzeCell(cell)	// result is an array
-					if (result){
-						if (result.len() == 1)
-							line[idx] = result[0]
-						else
-						{
-							foreach (i,res in result){
-								line.insert(idx, res)
-								idx++
-							}
-							line.remove(idx)
-							idx--
-						}
-					} else {
 						line.remove(idx)
 						idx--
 					}
+				} else {
+					line.remove(idx)
+					idx--
 				}
-
 			}
 		}
 		//DumpTable(Tables.ModTable)
@@ -510,11 +508,12 @@ delegator 	= {
 	constructor() {
 		base.constructor()
 		local DN 	= userparams()
-		local Mode 	= DGetParam( _script + "Mode", 1, DN)
+		// T-287: kUseInGame 1 or 2 means "also in the game", so it sets the default to 2.
+		local Mode 	= DGetParam( _script + "Mode", eDAutoTxtRepl.kUseInGame ? 2 : 1, DN)
 		
 		// 0 will only work when TurnedOn (standard Trap behavior) Default: TurnOn and script_test ObjID
-		// 1 (Default) Not automatically in game.exe
-		// 2 Every time. PRO: Works on in game.exe created objects CONTRA: Also executes after save game loads. Consider DAutoTxtReplCount=1 (TODO:) No Overwrite option.
+		// 1 (Default if kUseInGame is off) Not automatically in game.exe
+		// 2 (Default if kUseInGame is 1 or 2) Every time. PRO: Works on in game.exe created objects CONTRA: Also executes after save game loads. Consider DAutoTxtReplCount=1 (TODO:) No Overwrite option.
 		if (Mode && !(IsEditor() + Mode == 1))
 			DoOn(DN)
 	}
@@ -581,7 +580,7 @@ delegator 	= {
 					}
 					else //Get Textures from sub table like BookWithSide 
 					{
-						local KeepIndex = ("KeepIndex" in TexTable[k])? KeepIndex = [TexTable[k]["KeepIndex"],-1] : null;	
+						local KeepIndex = ("KeepIndex" in TexTable[k]) ? [TexTable[k]["KeepIndex"],-1] : null
 						foreach (field, entry in TexTable[k])	//TexTable={	k=TexTbl[k]={	field=entry[...]	} }	
 						{
 							//TODO: Does not work for 0
