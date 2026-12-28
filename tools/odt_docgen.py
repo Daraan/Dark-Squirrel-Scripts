@@ -8,7 +8,8 @@ applies a change set to the body of ``content.xml``, in this order:
 1. ``REPLACEMENTS`` - literal corrections to the 0.71 markup;
 2. ``BODY_EDITS`` / ``TOC_EDITS`` - ranges of top-level 0.71 blocks, each replaced by what a
    ``sec_*`` / ``toc_*`` function returns;
-3. ``AUTO_STYLES`` (content.xml) and ``NAMED_STYLES`` (styles.xml) - the styles the new text uses.
+3. ``FINAL_REPLACEMENTS`` - additions inside 0.71 text that step 2 keeps;
+4. ``AUTO_STYLES`` (content.xml) and ``NAMED_STYLES`` (styles.xml) - the styles the new text uses.
 
 Every step asserts what it changes (match count, or a hash of the replaced blocks), so a silent
 no-op or misplaced edit is impossible. All other parts of the package are copied unchanged, and
@@ -218,6 +219,17 @@ REPLACEMENTS = [
          'identifiers and QVar names such as goal_state_0 are written as they are. One limit: a '
          'name ending in _ directly before an operator character (x_<3, {a=x_}) opens an '
          'operand; put a space after the _. (Before 0.81 every _ was removed.)') + '</text:p>', 1),
+
+    # --- DSpyIgnore: five presets, code default 22, EndScript in preset 2 (T-261) -----
+    ('combinations of these four presets', 'combinations of these five presets', 1),
+    ('the default is </text:span><text:span text:style-name="Parameter_20_Default">6</text:span>.',
+     'the default is </text:span><text:span text:style-name="Parameter_20_Default">22</text:span>.', 1),
+    ('>Using +2+4 is also an alternative.<',
+     '>That is 2+4+16, so Timer is shown by default. Using +2+4+16 is also an alternative.<', 1),
+    # P439 is the visible table; the same list also sits in a tracked deletion (P579)
+    ('"P439">&quot;BeginScript&quot;, &quot;Sim&quot;', '"P439">&quot;BeginScript&quot;, &quot;EndScript&quot;, &quot;Sim&quot;', 1),
+    ('<text:p text:style-name="P444"><text:span text:style-name="Parameter">16</text:span>',
+     '<text:p text:style-name="P444"><text:span text:style-name="Parameter_20_Default">16</text:span>', 1),
 ]
 
 
@@ -226,7 +238,7 @@ REPLACEMENTS = [
 # --------------------------------------------------------------------------------------
 
 
-def sec_unknown_author_2020_02() -> str:
+def sec_form_examples() -> str:
     return ''.join([
         x('<office:forms form:automatic-focus="true" form:apply-design-mode="false">'
           '<form:form form:name="unnamed0" form:allow-deletes="false" '
@@ -2780,11 +2792,17 @@ def sec_dautotxtrepl() -> str:
           '|eDAutoTxtRepl| enum) — for converting a mission to a different texture '
           'family, or swapping a whole model set.'),
         term('`DAutoTxtReplMode`'),
-        desc('Which pass to run — see the enum in the config file.'),
+        desc('When the object replaces its texture by itself: |0| only on ~TurnOn~, |1| also '
+             'when it is created or reloaded in the editor, |2| also in the game. The default '
+             'is |1|, or |2| if |kUseInGame| in the |eDAutoTxtRepl| enum is |1| or |2|. '
+             '|DAutoTxtReplMode=1| keeps one object out of the game.'),
         term('`DAutoTxtReplType`'),
         desc('Restrict the replacement to one texture family.'),
         term('`DAutoTxtReplField`'),
         desc('Which property field to rewrite.'),
+        p('In a CSV file, a row of |{field=value}| cells below |_TEXTURES_| builds one nested '
+          'category, like |DBookWithSide|, and replaces it. A row that mixes plain and |{}| '
+          'cells is skipped with an error.'),
         p("''Known limitation:'' sub-tables in the lookup tables are always overwritten "
           'rather than merged, and a |#| range that resolves to 0 is not handled.'),
         h('DEditorTrap', 2, bm('deditortrap')),
@@ -4061,7 +4079,7 @@ NAMED_STYLES = [  # appended to <office:styles> in styles.xml
 ]
 
 BODY_EDITS = [
-    (0, 2, 'c71a486fcf', sec_unknown_author_2020_02),  # was: Unknown Author 2020-02-07T10:33:38.718000000 DHudO bject
+    (0, 2, 'c71a486fcf', sec_form_examples),  # was: Unknown Author 2020-02-07T10:33:38.718000000 DHudO bject
     (4, 0, 'da39a3ee5e', sec_status_of_this_release),
     (5, 1, '1b3c814062', sec_newdark_squirrel_installation),  # was: ##NewDark+Squirrel Installation## 1. Be sure to have at 
     (8, 0, 'da39a3ee5e', sec_which_files_to_install),
@@ -4153,6 +4171,30 @@ TOC_EDITS = [
 
 
 # --------------------------------------------------------------------------------------
+# 3. Additions inside 0.71 text that the edits above keep. (old, new, expected match count)
+# --------------------------------------------------------------------------------------
+
+_SUBSET_CELL = ('<text:p text:style-name="P201"><text:span text:style-name="T521">'
+                'This operator enables specific filtering ')
+_PINGBACK_TARGET = ('<text:span text:style-name="T49">Target</text:span>'
+                    '<text:span text:style-name="T219">.</text:span>')
+
+FINAL_REPLACEMENTS = [
+    # --- the // operator is experimental ----------------------------------------------
+    (_SUBSET_CELL,
+     p("''Experimental:'' the |//| operator is complex, unverified in DromEd and may be "
+       "removed. Feedback from the community on real uses is welcome.", 'P201')
+     + _SUBSET_CELL, 1),
+    # --- [source] inside OnDPingBackTarget ----------------------------------------------
+    (_PINGBACK_TARGET,
+     _PINGBACK_TARGET + '<text:span text:style-name="T281">' + _inline(
+         " In it, `[source]` is the object that sent the DPingBack (in a |//| chain, the "
+         "previous hop); the default target is the chain's origin, or the %anchor%.")
+     + '</text:span>', 1),
+]
+
+
+# --------------------------------------------------------------------------------------
 # Driver
 # --------------------------------------------------------------------------------------
 
@@ -4172,8 +4214,8 @@ class Report:
         print('\n'.join(self.lines))
 
 
-def apply_replacements(xml: str, rep: Report) -> str:
-    for old, new, count in REPLACEMENTS:
+def apply_replacements(xml: str, replacements: list, rep: Report) -> str:
+    for old, new, count in replacements:
         found = xml.count(old)
         if found != count:
             rep.fail('expected %d match(es), found %d: %.70s' % (count, found, old))
@@ -4263,9 +4305,10 @@ def main() -> int:
     styles = source.read('styles.xml').decode('utf-8')
     before = len(xml)
     rep = Report()
-    xml = apply_replacements(xml, rep)
+    xml = apply_replacements(xml, REPLACEMENTS, rep)
     xml = apply_edits(xml, 'office:text', BODY_EDITS, rep)
     xml = apply_edits(xml, 'text:index-body', TOC_EDITS, rep)
+    xml = apply_replacements(xml, FINAL_REPLACEMENTS, rep)
     xml = append_to(xml, 'office:automatic-styles', AUTO_STYLES, rep)
     styles = append_to(styles, 'office:styles', NAMED_STYLES, rep)
     rep.dump()
