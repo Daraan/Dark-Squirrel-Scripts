@@ -69,7 +69,7 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | `DCompileTrap` without `DCompileTrapCode` (T-263) | Did nothing and said nothing. Now prints an error. |
 | In-game log without its log file (T-264) | Threw a script error on every frame. |
 | `set deditor` announce (T-271) | Editor-only scripts never announced themselves. |
-| `DPingBack` reply (T-285) | Went to the sender of an earlier message, or nowhere, instead of to the object that pinged. |
+| `DPingBack` reply (T-285) | Went to the sender of an earlier message, or nowhere, instead of to the object that pinged. `[source]` in the `OnDPingBack…` parameters resolved to that earlier sender too. |
 | `DSpy` (T-261) | Did not print `BeginScript`, `EndScript`, `Timer` or `DPingBack`. With the default `DSpyIgnore` it prints `Timer`; `BeginScript` and `EndScript` are in the hidden set. |
 | `DAutoTxtRepl` CSV `{…}` cells (T-286, T-101) | All fields were written to one slot named `key` and lost. |
 | `DAutoTxtRepl` with `KeepIndex` (T-288) | Every detected model of such a category threw a script error. |

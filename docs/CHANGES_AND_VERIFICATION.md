@@ -1721,11 +1721,16 @@ book number. **Old:** script error. dstest: `test_autotxt_csv.nut`.
 **`DSpy` default (T-261, `36fbf9f`).** A Marker with `DSpy` and no `DSpyIgnore`: let a timer fire on
 it, then leave game mode. **Pass:** `Timer` is printed, `EndScript` is not.
 
-### 12.12 The `DPingBack` reply goes to the sender (T-285, `577f9f8`)
+### 12.12 The `DPingBack` reply goes to the sender (T-285, `577f9f8`, `7feef04`)
 
 Marker A with any DScript (`DRelayTrap`). Marker B with `DRelayTrap` and `DSpy`, ControlDevice link
 B to A, `DRelayTrapTOn=DPingBack;DSpyIgnore=0`. TurnOn B. **Pass:** B's spy prints `DPingingBack`.
 **Old:** nothing arrives (or the sender of A's previous message gets it).
+
+**`[source]` in the parameters (`7feef04`).** Marker B: `DRelayTrap`,
+`OnDPingBack=PingSeen;OnDPingBackTarget=[source]`. Marker A: `DRelayTrap` and `DSpy`,
+`DRelayTrapTOn=DPingBack`, ControlDevice link to B. Marker C: `DRelayTrap` and `DSpy`, ControlDevice
+link to B. TurnOn C, then TurnOn A. **Pass:** only A's spy prints `PingSeen`. **Old:** C's prints it.
 dstest: `test_pingback_source.nut`.
 
 ## 13. `DScript File&Blob.nut` — `dfile` / `dblob` / `dCSV`
