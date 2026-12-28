@@ -76,7 +76,7 @@ Measure first; optimise only what the numbers name.
 | 3.1 | `DHub`: rewritten (T-40); verify in DromEd (`CHANGES_AND_VERIFICATION.md` §15) before 1.0 | T-40 |
 | 3.2 | File&Blob and persistence leftovers | T-76, T-77, T-103, T-118 |
 | 3.3 | Decide implement-or-drop for documented-but-missing features | T-71, T-72, T-73, T-74, T-51 |
-| 3.4 | Modding tools | T-79, T-101, T-119, T-100 |
+| 3.4 | Modding tools | T-79, T-119, T-100, T-289, T-290, T-291 |
 | 3.5 | System Shock 2 gaps — needs an SS2 tester | T-78 |
 | 3.6 | Hygiene | T-04, T-67, T-93 |
 

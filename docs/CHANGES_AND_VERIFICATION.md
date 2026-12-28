@@ -1685,7 +1685,7 @@ delete it with `DTrapDeleteQVarType=-3`. **Pass:** `Quest.BinExists("<name>")` i
 second, no error from `DMCPBridge.OnBeginScript` in `monolog.txt`. **Old:** "the index '_script'
 does not exist" at `BeginScript`, and `ping` timed out (only `script_test` worked).
 
-### 12.11 Modding tools (T-271, T-274, T-270, T-261)
+### 12.11 Modding tools (T-271, T-274, T-270, T-261, T-287, T-286, T-101, T-288)
 
 **`deditor` announce (T-271, `eba6739`).** `set deditor`, place any editor script (`DSpy`,
 `DDumpModels`) and `script_reload`. **Pass:** monolog prints `Editor Script here.` once per object, nothing on screen.
@@ -1707,6 +1707,19 @@ the object `DAutoTxtReplMode=2` and start the mission in the game exe. **Pass:**
 it `DPingBack`, let a stim or script start a timer on it, leave game mode. **Pass:** monolog prints
 `BeginScript`, `DPingBack`, `Timer` and `EndScript`. **Old:** none of the four.
 dstest: `test_dspy_handlers.nut`.
+
+**`kUseInGame` sets `Mode` (T-287, `36fbf9f`).** Set `kUseInGame=2` in `DSConfigDefAutoTxt.nut`; two
+pictures with `DAutoTxtRepl` and `DAutoTxtReplType=Pictures`, one also with `DAutoTxtReplMode=1`.
+Start the mission in the game exe. **Pass:** the first has a new texture, the second does not.
+**Old:** neither. dstest: `test_autotxt_ingame.nut`.
+
+**CSV `{…}` cells and `KeepIndex` (T-286, T-101, T-288, `36fbf9f`).** Add to `DAutoTxtRepl.csv`, below
+`_TEXTURES_`: `DBookWithSide;{0=Book#-0,13}{1=Book#-1,13}{KeepIndex=01}`. `script_reload`, place
+`DAutoTxtRepl` on an object with model `DBook2`. **Pass:** no error; texture 0 and 1 show the same
+book number. **Old:** script error. dstest: `test_autotxt_csv.nut`.
+
+**`DSpy` default (T-261, `36fbf9f`).** A Marker with `DSpy` and no `DSpyIgnore`: let a timer fire on
+it, then leave game mode. **Pass:** `Timer` is printed, `EndScript` is not.
 
 ### 12.12 The `DPingBack` reply goes to the sender (T-285, `577f9f8`)
 
