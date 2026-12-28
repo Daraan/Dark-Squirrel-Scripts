@@ -184,6 +184,32 @@ DTest("T-265: DRayFrom by name - the from object is not rayed to itself", functi
 	AssertEq(Count(a), 0)
 })
 
+// monolog lines go to ::print
+local function RayWarnings(fn) {
+	local orig = ::print, hits = []
+	::print <- function (s) { if (s.find("no object 'NoSuchThing', skipped") != null) hits.append(s) }
+	try fn() catch (e) { ::print <- orig; throw e }
+	::print <- orig
+	return hits.len()
+}
+
+DTest("T-265: unknown DRayTo name - one warning per TurnOn in the editor, no effect", function () {
+	local trap = Ray("DRayTo=NoSuchThing")
+	AssertEq(RayWarnings(function () { World.Send(0, trap, "TurnOn") }), 1)
+	AssertEq(RayWarnings(function () { World.Send(0, trap, "TurnOn") }), 1)
+	AssertEq(Count(trap), 0)
+})
+
+DTest("T-265: unknown DRayTo name - no warning in game", function () {
+	local trap = Ray("DRayTo=NoSuchThing")
+	World.editor = false
+	local n
+	try n = RayWarnings(function () { World.Send(0, trap, "TurnOn") })
+	catch (e) { World.editor = true; throw e }
+	World.editor = true
+	AssertEq(n, 0)
+})
+
 DTest("T-266: Scaling=0 - each effect sits between From and its own target, on every TurnOn", function () {
 	local a = World.NewObj("Marker"), b = World.NewObj("Marker")
 	World.Obj(a).pos = vector(11, 0, 0)
