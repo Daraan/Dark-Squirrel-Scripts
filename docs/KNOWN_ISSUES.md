@@ -53,8 +53,8 @@ yet, or the review found smaller problems than the ones below.
 | `DHudCompass` while leaning (T-162) | In the default mode the compass may tilt the wrong way while you lean; `ExactRotation=1` keeps it level instead. Which one is right is unknown until tested in DromEd. |
 | `DObjectPanTo` with a large `Offset` (T-165) | In the default (basic) mode an `Offset` beyond ±180 pans the long way round. Use `ExactRotation=1` or keep offsets within ±180. |
 | `DTrapDeleteQVar` (T-272) | Deleting a QVar does not fire `DTrigQVar`. |
-| `DAutoTxtRepl` CSV `{…}` cells (T-286) | The fields are all written to one slot named `key`, so they are lost. |
-| `DAutoTxtRepl` in game (T-287) | `kUseInGame` alone does not run it at mission start; the object also needs `DAutoTxtReplMode=2`. |
+| `DAutoTxtRepl` CSV rows (T-289, T-290) | A `_`-prefixed file does not replace a category. A plain row for a category that already exists keeps `a,b` as one entry; on a nested category it aborts the import. |
+| `DAutoTxtReplType=DBookWithSide` (T-291) | A category with fields cannot be named as the type: script error. |
 
 ## Fixed on this branch — unverified, please test
 
@@ -69,8 +69,11 @@ Each of these was confirmed broken by review and has a fix in the source. **None
 | `DCompileTrap` without `DCompileTrapCode` (T-263) | Did nothing and said nothing. Now prints an error. |
 | In-game log without its log file (T-264) | Threw a script error on every frame. |
 | `set deditor` announce (T-271) | Editor-only scripts never announced themselves. |
-| `DPingBack` reply (T-285) | Went to the sender of an earlier message, or nowhere, instead of to the object that pinged. |
-| `DSpy` (T-261) | Did not print `BeginScript`, `EndScript`, `Timer` or `DPingBack`. With the default `DSpyIgnore` it now prints `Timer` and `EndScript`. |
+| `DPingBack` reply (T-285) | Went to the sender of an earlier message, or nowhere, instead of to the object that pinged. `[source]` in the `OnDPingBack…` parameters resolved to that earlier sender too. |
+| `DSpy` (T-261) | Did not print `BeginScript`, `EndScript`, `Timer` or `DPingBack`. With the default `DSpyIgnore` it prints `Timer`; `BeginScript` and `EndScript` are in the hidden set. |
+| `DAutoTxtRepl` CSV `{…}` cells (T-286, T-101) | All fields were written to one slot named `key` and lost. |
+| `DAutoTxtRepl` with `KeepIndex` (T-288) | Every detected model of such a category threw a script error. |
+| `DAutoTxtRepl` in game (T-287) | `kUseInGame` alone did not run it; each object also needed `DAutoTxtReplMode=2`. |
 | `DAutoTxtRepl` `Mode=0`, `kUseInGame=2` (T-270) | TurnOn threw on unparsed tables; `kUseInGame=2` left the script out of the game. |
 | `delete TexTable["Category:value"]` (T-274) | Threw "the index does not exist". Editor and config use; works once a `DAutoTxtRepl` has read the tables. |
 | `DAutoTxtRepl` in the editor (T-255) | Placing it overwrote Squirrel's `type()`, which other DScript code calls. |

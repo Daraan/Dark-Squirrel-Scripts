@@ -2101,9 +2101,24 @@ _dKeyless	  = null	//	P-3 memo, effective name -> [DN, DN.len(), keyless]. Creat
 		
 		A DScript can not react to a DPingBack message.
 	*/
+		// T-285: [source] is the immediate sender for everything evaluated here (replies, targets, the // hop, a \ set).
+		// DBaseFunction does not run for this message. The old value comes back on every exit: a self-ping can sit inside another activation.
+		local previous = SourceObj, result
+		SourceObj = message()._dFROM
+		try
+			result = DAnswerPingBack()
+		catch (err){
+			SourceObj = previous
+			throw err
+		}
+		SourceObj = previous
+		return result
+	}
+
+	function DAnswerPingBack(){
 		local bmsg = message()
 		BlockMessage()												// Only one DScript should react.
-		local source = bmsg._dFROM									// T-285: DBaseFunction does not run for this message, SourceObj is another one's. A local: a self-ping mid-activation must not change [source].
+		local source = SourceObj									// local: an activation this handler causes on itself changes SourceObj.
 		local replies = DGetParam("OnDPingBack", false, userparams(), kReturnArray)	// Custom message? This is 'global' for objects. No + _script.
 		if (replies[0] == null)										// If OnPingBack = [null] it will stop here
 			return Reply(FALSE)

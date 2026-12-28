@@ -1302,7 +1302,7 @@ The directors below are the T-247 setup of §10.6 without `DDirectorCycleMode`.
 |---|---|---|---|---|---|
 | T-275 | `TPath` speed -5 on `w1`->`w2`; `OnLeavingWaypoint0Target=<lamp>` | TurnOn; TurnOn again | The camera waits at `w1`; the second TurnOn starts it. With `DDirectorDebug=1`, `monolog.txt` shows one "Stage 1" for each TurnOn and the lamp gets TurnOff once | No wait at `w1`, the lamp gets TurnOff twice | `test_director_pause.nut` |
 | T-276 | `TPath` speed 5 on `w1`->`w2`, 0 on `w2`->`w3`; repeat with "Pause (ms)" 1000 on the `w2`->`w3` link | TurnOn; at `w2` TurnOn again | The camera jumps to `w3` and the player view returns, after 1 s in the second run | The camera stays attached at `w3` | `test_director_pause.nut` |
-| T-245 | A running T-247 director; a second trap that destroys it (`DestroyTrap`) | Destroy the camera object mid-ride and look around for a few seconds; then, on a new ride, quicksave mid-ride and quickload | The player view, HUD and inventory return on destroy, and the view **stays** with the player (no jump back to the dying camera). After the quickload the ride goes on with the HUD still hidden (the restore also runs when the old mission state is shut down). Known limitation: if the engine sends `EndScript` and later `BeginScript` on the same data mid-ride (possibly leaving and re-entering game mode, unverified), the player view is restored but `Waypoint` stays set, so the ride carries on unseen. `script_reload` sends neither message (`DOC/squirrel_script/ReadMe.txt`), so the restore does not run there | The camera and the hidden HUD stayed | `test_director_ride.nut` |
+| T-245 | A running T-247 director; a second trap that destroys it (`DestroyTrap`) | Destroy the camera object mid-ride and look around for a few seconds; then, on a new ride, quicksave mid-ride and quickload; on a third ride press Esc, resume, then Esc and load a save | The player view, HUD and inventory return on destroy, and the view **stays** with the player (no jump back to the dying camera). After the quickload the ride goes on with the HUD still hidden (the restore also runs when the old mission state is shut down). Esc and resume is a game-mode suspend, not `EndScript`: only `AllowCancel` may end the ride there; loading a save from the Esc menu behaves like the quickload. Known limitation: if the engine sends `EndScript` and later `BeginScript` on the same data mid-ride (possibly leaving and re-entering game mode, unverified), the player view is restored but `Waypoint` stays set, so the ride carries on unseen. `script_reload` sends neither message (`DOC/squirrel_script/ReadMe.txt`), so the restore does not run there | The camera and the hidden HUD stayed | `test_director_ride.nut` |
 | T-259 | `DPortal` with no `DPortalXYZ`/`DTp*` and no `ScriptParams` link | Walk in | Nobody moves; `monolog.txt` shows `ERROR: no destination` | The walker is thrown far off | `test_sfx_defects.nut` |
 | T-265 | `DRay`: `DRayTo=<name of an object>;DRayOff=TurnOff` | TurnOn three times, TurnOff | One effect object, removed by TurnOff | Three effects | `test_sfx_defects.nut` |
 | T-266 | `DRay`: `DRayTo=+<objA>+<objB>`, two targets in different directions | TurnOn twice | Each effect spans its own ray, also after the second TurnOn | The second effect started off the ray; the second TurnOn moved both to `From` | `test_sfx_defects.nut` |
@@ -1685,10 +1685,10 @@ delete it with `DTrapDeleteQVarType=-3`. **Pass:** `Quest.BinExists("<name>")` i
 second, no error from `DMCPBridge.OnBeginScript` in `monolog.txt`. **Old:** "the index '_script'
 does not exist" at `BeginScript`, and `ping` timed out (only `script_test` worked).
 
-### 12.11 Modding tools (T-271, T-274, T-270, T-261)
+### 12.11 Modding tools (T-271, T-274, T-270, T-261, T-287, T-286, T-101, T-288)
 
 **`deditor` announce (T-271, `eba6739`).** `set deditor`, place any editor script (`DSpy`,
-`DDumpModels`) and `script_reload`. **Pass:** monolog prints `Editor Script here.` once per object.
+`DDumpModels`) and `script_reload`. **Pass:** monolog prints `Editor Script here.` once per object, nothing on screen.
 **Old:** nothing. dstest: `test_editor_announce.nut`.
 
 **Deleting one table entry (T-274, `22770ef`).** Place a `DAutoTxtRepl` object and `script_reload`
@@ -1708,11 +1708,29 @@ it `DPingBack`, let a stim or script start a timer on it, leave game mode. **Pas
 `BeginScript`, `DPingBack`, `Timer` and `EndScript`. **Old:** none of the four.
 dstest: `test_dspy_handlers.nut`.
 
-### 12.12 The `DPingBack` reply goes to the sender (T-285, `577f9f8`)
+**`kUseInGame` sets `Mode` (T-287, `36fbf9f`).** Set `kUseInGame=2` in `DSConfigDefAutoTxt.nut`; two
+pictures with `DAutoTxtRepl` and `DAutoTxtReplType=Pictures`, one also with `DAutoTxtReplMode=1`.
+Start the mission in the game exe. **Pass:** the first has a new texture, the second does not.
+**Old:** neither. dstest: `test_autotxt_ingame.nut`.
+
+**CSV `{…}` cells and `KeepIndex` (T-286, T-101, T-288, `36fbf9f`).** Add to `DAutoTxtRepl.csv`, below
+`_TEXTURES_`: `DBookWithSide;{0=Book#-0,13}{1=Book#-1,13}{KeepIndex=01}`. `script_reload`, place
+`DAutoTxtRepl` on an object with model `DBook2`. **Pass:** no error; texture 0 and 1 show the same
+book number. **Old:** script error. dstest: `test_autotxt_csv.nut`.
+
+**`DSpy` default (T-261, `36fbf9f`).** A Marker with `DSpy` and no `DSpyIgnore`: let a timer fire on
+it, then leave game mode. **Pass:** `Timer` is printed, `EndScript` is not.
+
+### 12.12 The `DPingBack` reply goes to the sender (T-285, `577f9f8`, `7feef04`)
 
 Marker A with any DScript (`DRelayTrap`). Marker B with `DRelayTrap` and `DSpy`, ControlDevice link
 B to A, `DRelayTrapTOn=DPingBack;DSpyIgnore=0`. TurnOn B. **Pass:** B's spy prints `DPingingBack`.
 **Old:** nothing arrives (or the sender of A's previous message gets it).
+
+**`[source]` in the parameters (`7feef04`).** Marker B: `DRelayTrap`,
+`OnDPingBack=PingSeen;OnDPingBackTarget=[source]`. Marker A: `DRelayTrap` and `DSpy`,
+`DRelayTrapTOn=DPingBack`, ControlDevice link to B. Marker C: `DRelayTrap` and `DSpy`, ControlDevice
+link to B. TurnOn C, then TurnOn A. **Pass:** only A's spy prints `PingSeen`. **Old:** C's prints it.
 dstest: `test_pingback_source.nut`.
 
 ## 13. `DScript File&Blob.nut` — `dfile` / `dblob` / `dCSV`
