@@ -19,6 +19,9 @@ Writing text: ``p()`` / ``term()`` / ``desc()`` / ``h()`` / ``table()`` take the
 ``x()`` is verbatim ODF for what the mini-markup cannot express. ``patch(i, ...)`` is 0.71 block
 ``i`` with small literal changes.
 
+A new ``REPLACEMENTS`` entry inside a block that ``BODY_EDITS`` covers breaks its hash (and patch
+offsets): change such text in its ``sec_*`` function, or add it to ``FINAL_REPLACEMENTS``.
+
 Usage:
     python3 tools/odt_docgen.py            # writes DOC/squirrel_script/DScript0.81.odt
     python3 tools/odt_docgen.py --check    # dry run, reports the change set only
@@ -2042,7 +2045,7 @@ def sec_tips() -> str:
     ])
 
 
-def sec_dhudo_bject_position_default() -> str:
+def sec_dhudobject_position() -> str:
     return ''.join([
         patch(209, [
             (3160, '<text:tab/><text:tab/>',
@@ -2448,7 +2451,7 @@ def sec_dobjectpanto_a_dtrigger() -> str:
     ])
 
 
-def sec_dobjectpanto_s_ingleofftarget_default() -> str:
+def sec_dobjectpanto_singleofftarget() -> str:
     return ''.join([
         patch(258, [
             (669, ' = </text:span>',
@@ -2510,7 +2513,7 @@ def sec_ddirector_a_dobjectpanto() -> str:
     ])
 
 
-def sec_d_t_eleportplayertrap_a() -> str:
+def sec_dteleportplayertrap() -> str:
     return ''.join([
         p('Base script for the other 3 scripts. Has by itself no use.', 'P29'),
         x('<text:list text:style-name="L1"><text:list-item><text:p '
@@ -3164,7 +3167,7 @@ def sec_the_dscripthandler_instance_can() -> str:
     ])
 
 
-def sec_funiquekey_dhandler_perframe_register() -> str:
+def sec_dhandler_perframe_register() -> str:
     return ''.join([
         patch(330, [
             (248, 'DHandler.PerFrame_Register',
@@ -3300,7 +3303,7 @@ def sec_dcountcapacheck_script_name_design() -> str:
     ])
 
 
-def sec_repeatfor_c_opies_callee() -> str:
+def sec_repeatforcopies() -> str:
     return ''.join([
         patch(358, [
             (492, 'callee()',
@@ -4125,16 +4128,16 @@ BODY_EDITS = [
     (190, 1, '47cbc72dd9', sec_dtweqdevice),
     (196, 1, '4a98ed0609', sec_drayscaling),  # was: DRayScaling : = 0 (Default): For even ly stretched parti
     (199, 1, '70bbfc50b1', sec_tips),  # was: TIPS: • A good template is the ParticleBeam(-3445) • You
-    (209, 1, 'bb41abae1e', sec_dhudo_bject_position_default),  # was: DHudO bject Position Default: <0. 6 , 0, - 70 Adjust the
+    (209, 1, 'bb41abae1e', sec_dhudobject_position),  # was: DHudO bject Position Default: <0. 6 , 0, - 70 Adjust the
     (212, 0, 'da39a3ee5e', sec_0_81_dhudobject_and),
     (224, 2, '275810220f', sec_drenameitem_a_dtrigger),  # was: DRenameItem (a DRelayTrap) Default DRenameItem = [me] {N
     (227, 4, '2ff76a4ecd', sec_drenameitem_default_me),  # was: First for language support will check if there is a name
     (232, 4, '4dc52f794a', sec_drenameitemton_default_null),  # was: When the Countdown reaches 0. The DRenameItemTOff = Turn
     (237, 4, '4cd8a7ad5d', sec_ddrunkplayertrap),  # was: #TODO test with \b for no space within append. DObjectFa
     (244, 2, '760601d628', sec_dobjectpanto_a_dtrigger),  # was: DObjectPanTo * Default: {Viewer} = [me ] {Target} = [me]
-    (258, 1, '0d2565bdb3', sec_dobjectpanto_s_ingleofftarget_default),  # was: DObjectPanTo S ingleOffTarget Default: {Target} = [me] W
+    (258, 1, '0d2565bdb3', sec_dobjectpanto_singleofftarget),  # was: DObjectPanTo S ingleOffTarget Default: {Target} = [me] W
     (260, 6, '07c6c9dde0', sec_ddirector_a_dobjectpanto),  # was: DDrunkPlayer * On TurnOn makes you drunk a TurnOff sober
-    (267, 2, 'fe8bb4323e', sec_d_t_eleportplayertrap_a),  # was: Base script for the other 3 scripts. Has by itself no us
+    (267, 2, 'fe8bb4323e', sec_dteleportplayertrap),  # was: Base script for the other 3 scripts. Has by itself no us
     (270, 6, 'f84c51d1e2', sec_dtrapteleporter_a_dtpbase),  # was: • Upon receiving TurnOn moves the player by the x,y,z va
     (277, 0, 'da39a3ee5e', sec_undercover_scripts),
     (285, 0, 'da39a3ee5e', sec_the_dfrom_source_fix),
@@ -4148,11 +4151,11 @@ BODY_EDITS = [
     (320, 1, 'ce1a70106a', sec_but_now_let_me),  # was: But now let me explain why these functions are important
     (322, 1, '8dfb2d1f8c', sec_we_would_need_to),  # was: We would need to save three values. But SetOneShotTimer 
     (328, 1, '86f20dab40', sec_the_dscripthandler_instance_can),  # was: The DScriptHandler Instance can be accessed by ::DHandle
-    (330, 9, 'ebca2afeaa', sec_funiquekey_dhandler_perframe_register),  # was: FUniqueKey ← ::DHandler.PerFrame_Register( t his , Repea
+    (330, 9, 'ebca2afeaa', sec_dhandler_perframe_register),  # was: FUniqueKey ← ::DHandler.PerFrame_Register( t his , Repea
     (340, 1, 'c0c461a337', sec_a_smaller_thing_this),  # was: A smaller thing this script does as well: It caches the 
     (344, 2, 'ee75061c35', sec_therefore_if_you_use),  # was: Therefore if you use any of these handlers think about i
     (349, 1, '4438b05dd8', sec_dcountcapacheck_script_name_design),  # was: DCountCapaCheck (Script Name, Design Note, 1 / 0 for On 
-    (358, 3, '8205f649fe', sec_repeatfor_c_opies_callee),  # was: RepeatFor C opies ( callee() , parameters…) This functio
+    (358, 3, '8205f649fe', sec_repeatforcopies),  # was: RepeatFor C opies ( callee() , parameters…) This functio
     (362, 3, '2a5c9edf3d', sec_drelaymessages_on_or_off),  # was: DRelayMessages ("On" or "Off", DesignNote, data=null, da
     (384, 0, 'da39a3ee5e', sec_known_issues_at_0),
     (389, 1, '4221d88c35', sec_others),  # was: Others
